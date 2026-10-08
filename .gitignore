@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+build/
+dist/
+bin/
+*.exe
+*.log
+.dart_tool/
+.idea/
+.vscode/
+coverage.out
