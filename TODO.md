@@ -1,8 +1,9 @@
 # TODO
 
 ## Open
-- [ ] Review the Google AI Studio prototype once the owner shares it
-- [ ] Write the vertical-slice plan and get approval
+- [ ] Owner reviews the slice roadmap (docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md)
+- [ ] Write the detailed M0 and M1 plans after approval
+- [ ] Owner creates a free Supabase project (needed for M1) and a Mono account (needed for M3)
 - [ ] Decide tooling versions (Go, Flutter) and scaffold `cmd/api`
 - [ ] Build the backtest harness and seeded Nigerian SME demo data
 - [ ] Ask Mono directly whether a forecasting app qualifies for live access

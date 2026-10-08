@@ -23,8 +23,9 @@ Nothing built, nothing tested.
 
 - Which LLM provider to use for the Phase 2 chatbot. Gemini's free tier states inputs are used to improve Google's products (checked 2026-10-08); Groq and OpenRouter have free tiers but their data terms were not verified.
 
+## Prototype review (2026-10-08)
+The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-memory Express server, no real auth, and a demo-only forecast engine (has a use-before-declare bug at line 197). Keep: screen flows, product ideas, brand art, chart intent, Lane 2 prompts. Discard: data layer and forecast engine. Not run; UI only partially read.
+
 ## Next action
-1. Owner shares the Google AI Studio prototype; review it against the architecture checklist (keep UI
-   and flows, discard its data layer and business logic).
-2. Write the vertical-slice plan (auth, Mono sandbox sync, normalized transactions, dashboard, baseline
-   forecast, low-balance alert) and get owner approval before any code.
+1. Done: AI Studio prototype reviewed.
+2. Owner approves `docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md` (written, awaiting review); then write the detailed M0/M1 plan.
