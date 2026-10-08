@@ -2,7 +2,8 @@
 
 ## Open
 - [ ] Owner reviews the slice roadmap (docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md)
-- [ ] Write the detailed M0 and M1 plans after approval
+- [ ] Owner reviews M0 and M1 plans, approves M1 member-change invariants, chooses execution method
+- [ ] Decide iOS path (Mac or cloud build, Apple developer fee) before M6
 - [ ] Owner creates a free Supabase project (needed for M1) and a Mono account (needed for M3)
 - [ ] Decide tooling versions (Go, Flutter) and scaffold `cmd/api`
 - [ ] Build the backtest harness and seeded Nigerian SME demo data

@@ -66,7 +66,7 @@ docs/                           architecture, plans, security log
 
 **Deliverable:** `go run ./cmd/api` serves `/healthz`, CI runs tests, Docker test DB works.
 
-- Install Go and Flutter (owner approval first; prefer `winget`).
+- Install Go (owner approval first; prefer `winget`). Flutter is installed in M6 instead, so its large Android SDK download happens only when needed.
 - Initialise the Go module, `cmd/api`, config loader with required-env validation.
 - Add dependencies, each pinned after checking the current stable version: `pgx` (Postgres driver), `chi` (router), `golang-jwt` plus a JWKS fetcher (Supabase JWT verification), `goose` (migrations), `testcontainers-go` (throwaway Postgres in tests), `sentry-go`. All are small, widely used libraries; none is installed without the owner seeing this list.
 - GitHub Actions: `go vet`, `go test ./...`, build.
@@ -128,6 +128,7 @@ docs/                           architecture, plans, security log
 
 **Deliverable:** Android app on the API: sign in, demo business, dashboard, forecast chart with band, transactions list, alerts.
 
+- Preview without Android Studio: the installed VS Code extension Mobile Preview (lirobi.phone-preview) can frame the Flutter web build (`flutter run -d web-server`) for quick layout checks. It does not exercise native behavior (secure storage, keyboard, scroll feel), so a real Android device over USB (needs only the SDK command-line tools, not the full Android Studio IDE) or an emulator is still used before M6 exit.
 - Screens from the prototype: onboarding, home, forecast, alerts, transactions, settings.
 - Secure token storage, API client with the response envelope, loading, empty, and error states, offline retry.
 - `fl_chart` rendering API series only; no client-side math.
@@ -157,5 +158,5 @@ Chat and every other Lane 2 feature, Lane 1 ML, Redis, TimescaleDB, invoices and
 
 1. Approve milestone order and scope.
 2. Create a Supabase project (free) and share its project URL.
-3. Confirm Android-only for the demo.
+3. Platforms: Android and iOS are both wanted. Android ships first. iOS builds need macOS (a Mac, or a cloud Mac build service) and installing on real iPhones or publishing needs a paid Apple developer account; Google Play has a one-time registration fee. These are real costs that the free-tier rule cannot avoid for public store distribution, so the free path is: Android APK plus a web build for demos, stores later. Verify current fees before deciding.
 4. Create a Mono account for sandbox keys before M3.

@@ -26,6 +26,12 @@ Nothing built, nothing tested.
 ## Prototype review (2026-10-08)
 The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-memory Express server, no real auth, and a demo-only forecast engine (has a use-before-declare bug at line 197). Keep: screen flows, product ideas, brand art, chart intent, Lane 2 prompts. Discard: data layer and forecast engine. Not run; UI only partially read.
 
+## Plans written (2026-10-08, awaiting owner review)
+- `docs/superpowers/plans/2026-10-08-m0-skeleton.md` and `...-m1-identity-businesses-authz.md`. Code in them is uncompiled (Go not installed yet); each third-party API is flagged for a `go doc` check.
+- M1 proposes three member-change invariants beyond the architecture matrix (owner-only owner changes, no self role change, last owner protected). Needs owner approval. It also needs the Supabase signing-key type (asymmetric vs legacy HS256).
+- Platforms wanted: Android and iOS. Android first.
+- Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
+
 ## Next action
 1. Done: AI Studio prototype reviewed.
-2. Owner approves `docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md` (written, awaiting review); then write the detailed M0/M1 plan.
+2. Owner reviews the roadmap and the M0 and M1 plans, picks an execution method (subagent-driven or native), approves installing Go, and provides a Supabase project.
