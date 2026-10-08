@@ -7,6 +7,8 @@
 - [ ] Build the backtest harness and seeded Nigerian SME demo data
 - [ ] Ask Mono directly whether a forecasting app qualifies for live access
 
+- [ ] Pick the Phase 2 chatbot LLM provider after reading its data terms
+
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
 - [ ] TimescaleDB when time-series volume justifies it

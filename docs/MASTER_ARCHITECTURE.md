@@ -22,6 +22,7 @@ Status: agreed baseline (drafted in a DeepSeek chat, reviewed 2026-10-08). The M
 16. Non-Negotiable Principles
 17. Glossary
 18. Final Architecture Summary
+19. AI Features
 
 ---
 
@@ -753,6 +754,7 @@ Constraint: free tiers only, solo builder, no deadline. The sections above stay 
 | Auth, files | Supabase Auth + Storage | |
 | Bank data | Mono sandbox, CSV import, seeded demo mode | Live Mono (paid plan, needs approval), other providers |
 | Hosting | Render free web service (sleeps after 15 min idle) | Cloud Run or paid hosting |
+| Charts | Flutter fl_chart over pre-shaped API series (Lane 3) | |
 | Observability | Structured logs, Sentry free tier | Prometheus, Grafana, Loki, OpenTelemetry |
 | DB integration tests | Throwaway Postgres in Docker | |
 
@@ -834,3 +836,84 @@ The strongest version of this project is not the one with the most technologies.
 - No S3/GCS is required for MVP.
 
 The next artifact is the code. The architecture is stable.
+
+---
+
+## 19. AI Features
+
+Three lanes. Each has a hard rule so that AI never touches the numbers or the permissions.
+
+### Lane 1: Deterministic ML (later)
+
+Cash flow forecasting beyond the baseline (Prophet, ARIMA, gradient boosting), anomaly detection, transaction categorization, recurring obligation detection, customer payment behavior.
+
+Rule: never an LLM. Must be backtested and versioned. Deferred until the baseline fails to beat the naive forecast on the backtest, or until categorization needs a trained model.
+
+### Lane 2: LLM with guardrails (Phase 2)
+
+Chatbot that explains forecasts. Later candidates: natural-language scenario parsing, alert explanations, invoice/receipt extraction (user-confirmed), weekly digest. Phase 2 ships the chatbot only.
+
+Rules:
+
+- The LLM explains, parses, and summarizes. It never computes money, never queries the database, never triggers jobs, never overrides authorization.
+- Grounded context: the Go API authorizes the request, fetches the figures, and passes only that business's pre-shaped data to the model. The model has no tools and no DB access.
+- Numeric check: every figure in a reply must appear in the context Go supplied. A reply with an unsupported number is rejected and replaced with a safe fallback.
+- Untrusted text: transaction narrations, invoice text, and uploaded receipts are user-controlled. They reach the model as quoted data, never as instructions, and the system prompt says so.
+- Expensive endpoint: chat is rate limited per user and per business, has a per-user daily cap, and a global spend cap.
+- Provider behind an interface (`LLMClient`), so the provider can change without touching callers.
+- Data residency and training: sending real customer financial data to an LLM provider needs consent, and disclosure to non-Nigerian participants needs CBN approval under the open banking guidelines. Free tiers may use inputs to improve the provider's products (Google's Gemini free tier states this). Until that is reviewed, the chatbot runs on seeded demo data only.
+
+Implementation order: Go calls the LLM API directly. No Python is needed for Lane 2.
+
+### Lane 3: Visualization (MVP)
+
+Flutter with `fl_chart`: forecast with confidence band, baseline vs scenario overlay, cash position over time, inflow/outflow bars, category breakdown, invoice aging, forecast accuracy.
+
+Chart rules:
+
+- Actuals solid, forecast dashed, uncertainty band translucent.
+- Never show a forecast line without a confidence band.
+- The danger zone is shaded below the operating reserve, not below zero.
+- Flutter never computes aggregates. The API returns pre-shaped series. Charts render API data.
+
+### Python service plan
+
+One shared `ai-service` (Python/FastAPI) when Lane 1 arrives, hosting forecasting and categorization. Not two services. The LLM client stays in Go unless there is a reason to move it.
+
+### New endpoints
+
+```text
+POST   /api/v1/businesses/{id}/chat
+GET    /api/v1/businesses/{id}/chat/conversations
+GET    /api/v1/businesses/{id}/chat/conversations/{cid}
+DELETE /api/v1/businesses/{id}/chat/conversations/{cid}
+GET    /api/v1/businesses/{id}/charts/cash-position
+GET    /api/v1/businesses/{id}/charts/forecast
+GET    /api/v1/businesses/{id}/charts/cash-flow
+GET    /api/v1/businesses/{id}/charts/categories
+GET    /api/v1/businesses/{id}/charts/forecast-accuracy
+GET    /api/v1/businesses/{id}/charts/invoice-aging
+```
+
+### New authorization actions
+
+| Action | owner | admin | accountant | viewer |
+|---|---|---|---|---|
+| use_chatbot | ✅ | ✅ | ✅ | ✅ |
+| view_charts | ✅ | ✅ | ✅ | ✅ |
+
+### New Neon tables
+
+`chat_conversations`, `chat_messages`, `weekly_digests` (the last one only when the digest ships).
+
+### New job types (Phase 2 and later)
+
+`extract_invoice_data`, `explain_alert`, `generate_weekly_digest`. None ships in the MVP.
+
+### Phasing
+
+| Phase | Ships |
+|---|---|
+| MVP | Lane 3 charts, baseline forecast in Go |
+| Phase 2 | Lane 2 chatbot, called from Go, demo data only |
+| Phase 3 | Lane 1 ML in a shared Python `ai-service`; other Lane 2 features if wanted |

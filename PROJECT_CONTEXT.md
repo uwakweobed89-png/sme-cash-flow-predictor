@@ -18,6 +18,9 @@ The MVP builds the reduced free-tier stack in section 14.1 of that doc.
 - Mono sandbox, CSV import, and seeded demo mode for bank data
 - Render free web service for hosting (sleeps after 15 min idle)
 
+## AI features
+Charts (Lane 3) ship in the MVP. The chatbot (Lane 2) is Phase 2, calls an LLM from Go, and runs on demo data only until the data-residency question is reviewed. ML (Lane 1) is later, in one shared Python service. See architecture section 19.
+
 ## Deferred, not dropped
 Redis, TimescaleDB, the separate Python/FastAPI ML service, the full observability stack, extra providers
 (Plaid, Yodlee, QuickBooks, Xero). Keep cache, rate limiting, and time-series reads behind small
