@@ -2,6 +2,7 @@
 package config
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -68,5 +69,17 @@ func TestLogValueNeverContainsSecrets(t *testing.T) {
 	got := slog.GroupValue(cfg.LogValue().Group()...).String()
 	if strings.Contains(got, "supersecret") || strings.Contains(got, "postgres://") {
 		t.Fatalf("log value leaks the database url: %s", got)
+	}
+}
+
+func TestConfigFormattingNeverContainsDatabaseURL(t *testing.T) {
+	cfg := Config{Env: "development", Port: "8080", DatabaseURL: "postgres://u:supersecret@host/db", SupabaseURL: "https://abc.supabase.co"}
+	for _, got := range []string{
+		fmt.Sprintf("%v", cfg), fmt.Sprintf("%+v", cfg), fmt.Sprintf("%#v", cfg),
+		fmt.Sprintf("%v", &cfg), fmt.Sprintf("%+v", &cfg), fmt.Sprintf("%#v", &cfg),
+	} {
+		if strings.Contains(got, "supersecret") || strings.Contains(got, "postgres://") {
+			t.Fatalf("formatting leaks the database url: %s", got)
+		}
 	}
 }

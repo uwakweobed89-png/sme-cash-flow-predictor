@@ -38,6 +38,12 @@ func Load(getenv func(string) string) (Config, error) {
 	return cfg, errors.Join(problems...)
 }
 
+const redacted = "config{database_url: [REDACTED]}"
+
+// String and GoString keep the database url out of %v, %+v and %#v output.
+func (c Config) String() string   { return redacted }
+func (c Config) GoString() string { return redacted }
+
 // LogValue keeps secrets out of logs when a Config is logged as a whole.
 func (c Config) LogValue() slog.Value {
 	return slog.GroupValue(

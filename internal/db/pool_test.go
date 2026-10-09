@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
@@ -24,5 +25,17 @@ func TestConnectAndPing(t *testing.T) {
 func TestConnectFailsFastOnBadURL(t *testing.T) {
 	if _, err := Connect(context.Background(), "not a url"); err == nil {
 		t.Fatal("expected an error for an invalid url")
+	}
+}
+
+func TestConnectParseErrorDoesNotEchoPassword(t *testing.T) {
+	// Invalid percent escape in the password makes ParseConfig fail.
+	url := "postgres://user:FAKEPW%zz-secret@host/db"
+	_, err := Connect(context.Background(), url)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if strings.Contains(err.Error(), "FAKEPW") || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("error leaks the password: %v", err)
 	}
 }

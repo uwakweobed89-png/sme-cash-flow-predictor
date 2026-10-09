@@ -25,8 +25,7 @@ const (
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(logger); err != nil {
-		logger.Error("api stopped", "error", err)
-		fmt.Fprintln(os.Stderr, "fatal:", err)
+		logger.Error("api stopped", "error", err.Error())
 		os.Exit(1)
 	}
 }
