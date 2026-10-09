@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-09 (M1 complete, branch m1-identity, not merged)
+Summary of M1 (identity, businesses, authz) by area; per-task detail is in the entries below.
+- Schema and DB: businesses, memberships and append-only audit_events (UPDATE, DELETE, TRUNCATE blocked by triggers), goose migration runner with sanitised errors and a 60s timeout, WithTx helper.
+- Identity: ES256-only JWT verifier against the Supabase JWKS (aud, iss, exp, uuid sub required; anonymous users rejected; boot fails if no keys load), bearer middleware with a generic 401.
+- Authorization: role/action matrix (28 actions, default deny), authz.Require middleware, uniform 404 for strangers, 403 plus a denied audit row (detached context) for members lacking the role.
+- Businesses API: /api/v1/me, /api/v1/businesses and members routes; member-change invariants (owner-only owner changes, no self role change, last owner protected under row locks).
+- Hardening: per-user, per-write and failed-auth-per-address rate limits (TRUST_PROXY off by default), cached /readyz, strict JSON decoding with a 1 MiB cap.
+- Tests: 10 end-to-end authz tests with mutation proofs, concurrent last-owner race, route-gating chi.Walk test.
+- Dependencies added: goose v3.28.0, golang-jwt/jwt v5.3.1, MicahParks/keyfunc v3.8.2 (jwkset v0.11.3 indirect), google/uuid v1.6.0, golang.org/x/time v0.15.0. Already present from M0: chi v5.3.2, pgx v5.11.0, testcontainers-go v0.44.0 and modules/postgres v0.44.0.
+- Not yet done: real Supabase token check (owner merge gate), CI on GitHub, Neon test. See PROJECT_STATUS.md.
+
 ## 2026-10-09
 - M1 fix wave (final review): /readyz is no longer rate limited (a shared bucket behind a proxy let outsiders drain it); the DB ping is cached for 3s instead. Migrate and startup now validate the database URL through the sanitised parser, return fixed-text connect errors and run under a 60s timeout. Denied audit rows are written with a detached context (5s bound) so a client disconnect cannot drop them. Tokens with is_anonymous set are rejected; NewJWKSVerifier fails fast when no keys load and its errors carry no URL. SUPABASE_URL must be https (localhost and 127.0.0.1 may use http); TRUST_PROXY uses strconv.ParseBool and junk values stop startup. authz.Require, business.Routes and server.New panic at wiring time without an auditor. Business names reject control characters (422, was a 500 for NUL). No new dependencies.
 - M1 Task 9: added internal/ratelimit (token bucket per key, idle TTL plus 100k-entry LRU cap so client-controlled keys cannot grow memory) and wired it into the server: 600/min per verified user, 60/min writes per user (any method except GET, HEAD, OPTIONS), 60/min per client address charged only for failed authentication, 60/min per address on /readyz, /healthz unlimited. 429 uses the standard envelope with Retry-After. Client address is RemoteAddr unless TRUST_PROXY=true (then the last X-Forwarded-For entry); IPv6 collapses to /64. Dependency: golang.org/x/time v0.15.0 (promoted from indirect).

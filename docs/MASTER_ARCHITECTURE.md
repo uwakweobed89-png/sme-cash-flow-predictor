@@ -405,6 +405,12 @@ viewer      : read-only
 5. The mobile app never decides. It renders what the API returns.
 6. Missing (role, action) means deny. Default deny, always.
 
+### M1 implementation decisions (controller-approved, pending owner sign-off)
+
+Member-change invariants beyond the matrix: only an owner may grant, change or remove an owner role; nobody may change their own role; the last owner can never be demoted or removed (enforced under row locks so concurrent attempts cannot leave zero owners).
+
+Admin power: an admin may change the role of, or remove, any non-owner, including other admins, as the matrix allows change_member_role and remove_member for admin. Not restricted further in M1.
+
 ### Where the rules live
 
 - Facts in the database: `memberships.role`
@@ -657,6 +663,8 @@ Webhooks:        1000 req/min per provider
 ### Audit contract
 
 Every state-changing request writes an audit event, whether allowed or denied.
+
+Implementation note (M1, deviation from a trailing audit middleware): an allowed event is written inside the handler's own database transaction, so it commits or rolls back with the state change. A denied event is written by the authz middleware or the handler failure path outside the rolled-back transaction, with a detached context (`context.WithoutCancel`, 5s bound) so a client disconnect cannot drop it. There is no post-handler audit middleware, because a post-handler write can fail after the state change has already committed. 404, 409 and 400 outcomes write no denied row.
 
 ```json
 {

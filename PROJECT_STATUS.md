@@ -1,9 +1,9 @@
 # Project Status
 
-Last updated: 2026-10-08
+Last updated: 2026-10-09
 
 ## State
-M0 done (pending reviewer pass): Go API skeleton with config validation, /healthz, /readyz, pgx pool, CI workflow. Next is M1.
+M1 (identity, businesses, authz) is BUILT on branch `m1-identity` (head 539552e plus the handoff docs commit). It is NOT merged and NOT pushed. M0 (`m0-skeleton`) is also unmerged and `m1-identity` is stacked on it, so both need review and merging in order. Next: owner runs the real-token check below (a merge gate), reviews, then M2.
 
 ## Decisions (2026-10-08)
 - MVP uses the reduced free-tier stack (see `PROJECT_CONTEXT.md` and architecture section 14.1).
@@ -14,7 +14,36 @@ M0 done (pending reviewer pass): Go API skeleton with config validation, /health
 - Architecture doc fixes applied: job lease and reaper, UUID ids, removed the stray chat section.
 
 ## Testing status
-go vet, build and test pass locally (Docker-backed db test). Entry point verified by hand: missing config exits 1 naming DATABASE_URL and SUPABASE_URL; unreachable DB exits 1 within the 5s connect bound; against a local Postgres container /healthz is ok, /readyz ready, then 503 after the DB stops. CI workflow YAML parses but has never run on GitHub. NOT verified: Neon (pooled endpoint prepared-statement behaviour; if /readyz fails there, fix in M1, likely QueryExecMode).
+Verified (run 2026-10-09 on this machine, Go 1.27.0, Docker Desktop):
+- `go vet ./...` clean. `go test -count=1 ./...`: every package ok, including the Docker Postgres tests (audit, authn, authz, business, config, db, httpx, ratelimit, server). One flake: the first full run failed the three internal/audit tests with "rootless Docker is not supported on Windows, failed to create Docker provider"; the same package passed on its own re-run (ok, 24.8s). Cause not investigated; treat as a Docker Desktop startup flake, unconfirmed.
+- 10 end-to-end authz tests through the real JWT middleware and a real Postgres, with mutation proofs (5 mutations bite).
+- Concurrent last-owner removal race over HTTP; chi.Walk test that every `{business_id}` route needs authn and returns the uniform 404 to strangers.
+- Whole-branch hostile review (Fix first) then a scoped re-review: all findings addressed (see docs/SECURITY_LOG.md).
+- Observed by reading the public JWKS URL of the project (https://lvuqvtcxnwneuzhcwqjy.supabase.co): it publishes one ES256 (P-256) key. No keys or tokens are held.
+
+NOT verified:
+- The real Supabase token check (plan Task 8 Step 4) was NOT run. It needs a real user token the controller must not obtain. It is an owner task and a MERGE GATE (steps below). The JWKS verifier is tested only against an httptest JWKS.
+- CI has never run on GitHub (workflow YAML parses only).
+- Neon was never tested (pooled endpoint with pgx prepared statements, cold start).
+- Render's X-Forwarded-For behaviour is unverified, so TRUST_PROXY stays false (one shared failed-auth bucket of 60/min behind a proxy; valid tokens unaffected).
+- Boot: the API fails to start if the JWKS endpoint is unreachable, and boot can take over a minute (60s migrate timeout plus the JWKS fetch). Check Render's boot deadline before deploying.
+- Token revocation: verification is stateless, so banned or deleted users stay valid until token expiry (about 1 hour).
+
+## Owner decisions still open
+- Sign-off on the three member-change invariants (owner-only owner changes, no self role change, last owner protected). The controller treated them as approved when the owner said "continue to M1"; rework in internal/business if the owner disagrees.
+- Sign-off on admin power: an admin can demote or remove any non-owner, including other admins (the architecture matrix allows change_member_role and remove_member for admin).
+- Member add is by user_id (Decision 3), accepted as written.
+
+## Owner steps: real-token check (merge gate)
+Never paste a token or key into a file or chat. Use shell variables only; the app does not read .env.
+1. In a shell, from the repo worktree: `export DATABASE_URL='<your Neon direct URL>'` and `export SUPABASE_URL='https://lvuqvtcxnwneuzhcwqjy.supabase.co'`. Leave TRUST_PROXY unset.
+2. `go run ./cmd/api`. Expect migrations to run, then the server listening on :8080. If it exits, the message names the problem (JWKS unreachable, bad URL) without echoing the DSN.
+3. Create or sign in a test user (Supabase dashboard, Authentication, Users; or the auth API) and copy its access token: `read -rs TOKEN` then paste (not echoed), `export TOKEN`.
+4. `curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/me`. Expect `{"data":{"user_id":"<uuid>"},...}` where the uuid is the user's id in the dashboard.
+5. Same call with the last character of the token changed: `curl -si -H "Authorization: Bearer ${TOKEN%?}x" localhost:8080/api/v1/me`. Expect HTTP 401 with error code `unauthorized`.
+6. `curl -si -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"My Shop"}' localhost:8080/api/v1/businesses`. Expect 201 with the new business.
+7. Optional: `curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/businesses` lists it; `unset TOKEN` when done.
+Record the result in this file. If step 4 returns 401, the token may be from a project with a different signing key or an anonymous user (rejected on purpose).
 
 ## Unverified
 - Whether Mono will approve a forecasting app for live data.
@@ -28,11 +57,12 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 
 ## Plans written (2026-10-08, awaiting owner review)
 - `docs/superpowers/plans/2026-10-08-m0-skeleton.md` and `...-m1-identity-businesses-authz.md`. Code in them is uncompiled (Go not installed yet); each third-party API is flagged for a `go doc` check.
-- M1 proposes three member-change invariants beyond the architecture matrix (owner-only owner changes, no self role change, last owner protected). Needs owner approval. It also needs the Supabase signing-key type (asymmetric vs legacy HS256).
+- M1 member-change invariants: see Owner decisions still open. Supabase signing key resolved 2026-10-09 (one ES256 key in the JWKS).
 - Platforms wanted: Android and iOS. Android first.
 - Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
 
 ## Next action
-0. M0 done. Next: reviewer pass on the M0 diff, then M1 (identity, businesses, authz).
-1. Done: AI Studio prototype reviewed.
-2. Owner reviews the roadmap and the M0 and M1 plans, picks an execution method (subagent-driven or native), approves installing Go, and provides a Supabase project.
+1. Owner runs the real-token check above and records the result (merge gate).
+2. Owner reviews and merges m0-skeleton, then m1-identity (stacked), and pushes; confirm CI on GitHub.
+3. Owner signs off the member-change invariants and admin power.
+4. Then M2 per the roadmap. Open follow-ups are in TODO.md.

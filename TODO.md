@@ -2,7 +2,8 @@
 
 ## Open
 - [ ] Owner reviews the slice roadmap (docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md)
-- [ ] Owner approves M1 member-change invariants and supplies the Supabase signing-key type (M1 plan)
+- [ ] Owner signs off the M1 member-change invariants and admin power (signing key resolved: ES256 via JWKS)
+- [ ] Owner runs the real Supabase token check (merge gate; steps in PROJECT_STATUS.md)
 - [ ] Decide iOS path (Mac or cloud build, Apple developer fee) before M6
 - [ ] Owner creates a free Supabase project (needed for M1) and a Mono account (needed for M3)
 - [ ] Decide Flutter version (Go 1.27.0 installed, M0 skeleton built on branch m0-skeleton)
@@ -14,10 +15,10 @@
 ## From the M0 final review (carry into M1)
 - [ ] Neon cold start: bounded retry with backoff at boot and set MaxConnIdleTime below the suspend window (unverified, Neon never tested)
 - [x] /readyz caches the DB ping for 3s (done in the M1 fix wave); still point Render health checks at /healthz
-- [ ] Recover: log a truncated panic value plus stack; skip the envelope if headers were already written; add a test through server.New that a panic route returns a request_id
+- [ ] Recover: a nil logger panics in the recover path; log a truncated panic value plus stack; skip the envelope if headers were already written; add a test through server.New that a panic route returns a request_id
 - [ ] 405 uses code bad_request: add method_not_allowed to the spec or note it; HEAD /healthz returns 405 (uptime pingers use HEAD)
 - [ ] Shutdown: call stop() right after ctx.Done so a second SIGTERM works; a Shutdown timeout is reported as a misleading fatal
-- [ ] Validate Port (1-65535) and URL schemes in config.Load; reject sslmode=disable when APP_ENV=production
+- [ ] Validate Port (1-65535) in config.Load and reject sslmode=disable when APP_ENV=production (SUPABASE_URL https check is done)
 - [ ] Tests: unreachable-host db test, a main/run test for the missing DATABASE_URL exit, a stronger envelope-shape leak assertion in server_test.go
 - [ ] CI: SHA-pin actions, add concurrency and timeout-minutes; CI has never run on GitHub
 
@@ -32,6 +33,38 @@
 - [ ] Revisit the ChargeOnDeny cost (verify CPU during a bad-token flood) if CPU becomes an issue; see docs/SECURITY_LOG.md
 - [ ] Verify in the keyfunc/jwkset source that JWKS refresh is rate limited (assumed in the security log, not checked)
 - [ ] Plan an edge or WAF per-IP limit (and Redis when scaled out): in-memory limiting is bypassable by an attacker with a large address space
+
+## From M1 Task 10 and the final review
+Features:
+- [ ] Invite member by email (needs the Supabase admin API; today members are added by user_id)
+- [ ] Idempotency key for business creation
+- [ ] Decide per-IP limit scope (failed-auth only today)
+- [ ] Verify the Neon pooled endpoint with pgx prepared statements (QueryExecMode if /readyz fails)
+
+Hardening and data:
+- [ ] Business cap per user, and LIMIT 100 plus pagination on ListForUser
+- [ ] Denied-audit amplification: a member can write unlimited denied rows (throttle or aggregate)
+- [ ] Down migration drops audit_events (dev only; comment it or remove it)
+- [ ] Advisory lock around Migrate (goose SetBaseFS and SetDialect are globals; two instances booting together)
+- [ ] Reject unicode line separators, zero-width and bidi characters in business names (IsControl misses U+2028, U+2029)
+- [ ] Typed-nil Before/After in audit is stored as jsonb null, not SQL NULL (callers must pass sanitised DTOs)
+- [ ] Business row is locked before authz, so a stranger who knows a UUID can briefly serialise writes
+- [ ] Runtime DB role split (see the Task 1 section above); until then the API role can bypass the audit triggers
+
+HTTP behaviour (decide, then document):
+- [ ] Add WWW-Authenticate: Bearer to 401 responses
+- [ ] Lowercase "bearer" is rejected on purpose (strict, fail closed); revisit if a client breaks
+- [ ] 405 code and HEAD /healthz (see the M0 item above; not repeated)
+- [ ] Token revocation: stateless verification keeps banned users valid until exp (about 1 hour)
+- [ ] Boot time: 60s migrate timeout plus JWKS fetch; check Render's boot deadline
+
+Test weaknesses to fix:
+- [ ] Authz e2e test uses GET for every path instead of each route's method and body
+- [ ] Stranger test does not compare real, fake and bad-id response bodies for equality
+- [ ] Race test should assert exactly one 204 (proves the race actually fired)
+- [ ] Denied-row query should also check the action column
+- [ ] Concurrent-loser ErrForbidden has no deterministic test; route-gating mutation test is fragile on a zero-value T
+- [ ] Authz matrix: package-level role slices are mutable; TestDefaultDeny lacks an empty action and unknown role over all actions
 
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
