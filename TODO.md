@@ -13,7 +13,7 @@
 
 ## From the M0 final review (carry into M1)
 - [ ] Neon cold start: bounded retry with backoff at boot and set MaxConnIdleTime below the suspend window (unverified, Neon never tested)
-- [ ] /readyz hits the DB every call: cache the result for a few seconds; point Render health checks at /healthz
+- [x] /readyz caches the DB ping for 3s (done in the M1 fix wave); still point Render health checks at /healthz
 - [ ] Recover: log a truncated panic value plus stack; skip the envelope if headers were already written; add a test through server.New that a panic route returns a request_id
 - [ ] 405 uses code bad_request: add method_not_allowed to the spec or note it; HEAD /healthz returns 405 (uptime pingers use HEAD)
 - [ ] Shutdown: call stop() right after ctx.Done so a second SIGTERM works; a Shutdown timeout is reported as a misleading fatal
