@@ -40,6 +40,9 @@ func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
 }
 
 func Middleware(v TokenVerifier, logger *slog.Logger) func(http.Handler) http.Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw, reason := bearerToken(r)

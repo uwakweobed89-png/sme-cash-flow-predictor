@@ -141,3 +141,11 @@ func TestMiddlewareLogsReasonClassNeverTheToken(t *testing.T) {
 		}
 	}
 }
+
+func TestMiddlewareNilLoggerDoesNotPanic(t *testing.T) {
+	issuer := testutil.NewIssuer(t)
+	rec, called, _ := runWith(t, issuer.Verifier(), nil, newReq("Bearer not.a.jwt"))
+	if rec.Code != http.StatusUnauthorized || called || !strings.Contains(rec.Body.String(), `"unauthorized"`) {
+		t.Fatalf("code=%d called=%v body=%s", rec.Code, called, rec.Body.String())
+	}
+}
