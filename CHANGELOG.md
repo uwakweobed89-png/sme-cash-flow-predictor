@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-10-09
+- M1 Task 2: added internal/authz role/action matrix (28 actions, default deny, ParseRole). Matches architecture section 9 (26 rows) and section 19 (use_chatbot, view_charts). No new dependencies.
 - M1 Task 1: added core schema (businesses, memberships, audit_events), goose migration runner, WithTx helper. audit_events is append-only (UPDATE, DELETE, TRUNCATE blocked by DB triggers). Dependency: goose v3.28.0 (pgx stdlib is part of pgx v5.11.0).
 - Review fixes: redacted Config formatting, fixed-message DB URL parse error, fatal error logged once, CI token read-only (see docs/SECURITY_LOG.md).
 - M0 complete: added api entry point (config validation, bounded DB connect, graceful shutdown), .env.example, and GitHub Actions CI (actions/checkout v7, actions/setup-go v7).
