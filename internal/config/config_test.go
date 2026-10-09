@@ -1,0 +1,72 @@
+// internal/config/config_test.go
+package config
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+func envFrom(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoadDefaultsAndRequired(t *testing.T) {
+	cfg, err := Load(envFrom(map[string]string{
+		"DATABASE_URL": "postgres://u:p@host/db",
+		"SUPABASE_URL": "https://abc.supabase.co",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Env != "development" || cfg.Port != "8080" {
+		t.Fatalf("defaults wrong: %+v", cfg)
+	}
+}
+
+func TestLoadNamesEveryMissingVariable(t *testing.T) {
+	_, err := Load(envFrom(map[string]string{}))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, name := range []string{"DATABASE_URL", "SUPABASE_URL"} {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("error %q should name %s", err, name)
+		}
+	}
+}
+
+func TestLoadTrimsWhitespaceQuotesAndTrailingSlash(t *testing.T) {
+	cfg, err := Load(envFrom(map[string]string{
+		"DATABASE_URL": `  "postgres://u:p@host/db"  `,
+		"SUPABASE_URL": `'https://abc.supabase.co/'`,
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.DatabaseURL != "postgres://u:p@host/db" {
+		t.Errorf("DatabaseURL not cleaned: %q", cfg.DatabaseURL)
+	}
+	if cfg.SupabaseURL != "https://abc.supabase.co" {
+		t.Errorf("SupabaseURL not cleaned: %q", cfg.SupabaseURL)
+	}
+}
+
+func TestLoadRejectsUnknownEnv(t *testing.T) {
+	_, err := Load(envFrom(map[string]string{
+		"APP_ENV":      "prod",
+		"DATABASE_URL": "postgres://u:p@host/db",
+		"SUPABASE_URL": "https://abc.supabase.co",
+	}))
+	if err == nil || !strings.Contains(err.Error(), "APP_ENV") {
+		t.Fatalf("expected APP_ENV error, got %v", err)
+	}
+}
+
+func TestLogValueNeverContainsSecrets(t *testing.T) {
+	cfg := Config{Env: "development", Port: "8080", DatabaseURL: "postgres://u:supersecret@host/db", SupabaseURL: "https://abc.supabase.co"}
+	got := slog.GroupValue(cfg.LogValue().Group()...).String()
+	if strings.Contains(got, "supersecret") || strings.Contains(got, "postgres://") {
+		t.Fatalf("log value leaks the database url: %s", got)
+	}
+}

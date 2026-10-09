@@ -1,0 +1,66 @@
+// internal/config/config.go
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+)
+
+type Config struct {
+	Env         string
+	Port        string
+	DatabaseURL string
+	SupabaseURL string
+}
+
+var validEnvs = map[string]bool{"development": true, "staging": true, "production": true}
+
+func Load(getenv func(string) string) (Config, error) {
+	cfg := Config{
+		Env:         valueOr(clean(getenv("APP_ENV")), "development"),
+		Port:        valueOr(clean(getenv("PORT")), "8080"),
+		DatabaseURL: clean(getenv("DATABASE_URL")),
+		SupabaseURL: strings.TrimRight(clean(getenv("SUPABASE_URL")), "/"),
+	}
+
+	var problems []error
+	if !validEnvs[cfg.Env] {
+		problems = append(problems, fmt.Errorf("APP_ENV must be development, staging or production, got %q", cfg.Env))
+	}
+	if cfg.DatabaseURL == "" {
+		problems = append(problems, errors.New("DATABASE_URL is required"))
+	}
+	if cfg.SupabaseURL == "" {
+		problems = append(problems, errors.New("SUPABASE_URL is required"))
+	}
+	return cfg, errors.Join(problems...)
+}
+
+// LogValue keeps secrets out of logs when a Config is logged as a whole.
+func (c Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("env", c.Env),
+		slog.String("port", c.Port),
+		slog.String("supabase_url", c.SupabaseURL),
+	)
+}
+
+func clean(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 {
+		first, last := v[0], v[len(v)-1]
+		if (first == '"' || first == '\'') && first == last {
+			v = strings.TrimSpace(v[1 : len(v)-1])
+		}
+	}
+	return v
+}
+
+func valueOr(v, fallback string) string {
+	if v == "" {
+		return fallback
+	}
+	return v
+}
