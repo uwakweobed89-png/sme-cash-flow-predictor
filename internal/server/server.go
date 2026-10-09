@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -31,9 +32,10 @@ type Deps struct {
 }
 
 const (
-	readyTimeout = 2 * time.Second
+	readyTimeout  = 2 * time.Second
+	readyCacheTTL = 3 * time.Second
 
-	anonBurst  = 60 // per client address per minute, failed authentication and /readyz
+	anonBurst  = 60 // per client address per minute, failed authentication only
 	userBurst  = 600
 	writeBurst = 60
 )
@@ -47,13 +49,12 @@ func New(deps Deps) http.Handler {
 		httpx.WriteJSON(w, req, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	// /healthz stays unlimited (cheap, no dependencies). /readyz pings the database, so
-	// it is limited per client address in its own bucket.
-	readyLimit := ratelimit.New(rate.Every(time.Second), anonBurst)
-	r.With(ratelimit.Middleware(readyLimit, ipKey(deps.TrustProxy))).Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
-		ctx, cancel := context.WithTimeout(req.Context(), readyTimeout)
-		defer cancel()
-		if err := deps.DB.Ping(ctx); err != nil {
+	// Neither health endpoint is rate limited: behind a proxy all outsiders can share one
+	// client address, so a limit here would let anyone make the probe fail. /readyz instead
+	// caches the database ping so outside traffic cannot turn it into database load.
+	ready := &readiness{ping: deps.DB.Ping, ttl: readyCacheTTL, now: time.Now}
+	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
+		if err := ready.check(req.Context()); err != nil {
 			deps.Logger.Error("readiness check failed", "error", err, "request_id", httpx.RequestIDFrom(req.Context()))
 			httpx.WriteError(w, req, http.StatusServiceUnavailable, "service_unavailable", "The service is not ready. Try again shortly.")
 			return
@@ -62,6 +63,9 @@ func New(deps Deps) http.Handler {
 	})
 
 	if deps.Verifier != nil && deps.Businesses != nil {
+		if deps.Auditor == nil {
+			panic("server.New: Auditor is required when the API is mounted")
+		}
 		r.Route("/api/v1", func(api chi.Router) {
 			// Authentication failures are charged to the client address, so a flood of
 			// bad tokens is limited; valid requests never touch the address bucket.
@@ -115,4 +119,31 @@ func writeLimit(l *ratelimit.Limiter) func(http.Handler) http.Handler {
 			}
 		})
 	}
+}
+
+// readiness caches the last ping result (success or failure) for ttl, so many probes
+// share one database round trip. The mutex is held during the ping, which is bounded
+// by readyTimeout, so concurrent callers wait for the in-flight result instead of piling on.
+type readiness struct {
+	ping func(context.Context) error
+	ttl  time.Duration
+	now  func() time.Time
+
+	mu      sync.Mutex
+	checked time.Time
+	last    error
+}
+
+func (r *readiness) check(ctx context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.checked.IsZero() && r.now().Sub(r.checked) < r.ttl {
+		return r.last
+	}
+	// The caller going away must not poison the cached result for the next probe.
+	pingCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readyTimeout)
+	defer cancel()
+	r.last = r.ping(pingCtx)
+	r.checked = r.now()
+	return r.last
 }

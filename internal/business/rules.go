@@ -3,6 +3,7 @@ package business
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -15,6 +16,11 @@ const maxNameRunes = 120
 func cleanName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if n := utf8.RuneCountInString(name); n < 1 || n > maxNameRunes {
+		return "", ErrInvalidName
+	}
+	// Control characters (NUL, newlines, tabs, escapes) have no place in a display name, and
+	// NUL would otherwise reach Postgres as a driver error and surface as a 500.
+	if strings.ContainsFunc(name, unicode.IsControl) {
 		return "", ErrInvalidName
 	}
 	return name, nil

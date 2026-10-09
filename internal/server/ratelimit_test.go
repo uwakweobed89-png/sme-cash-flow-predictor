@@ -1,18 +1,30 @@
 package server
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
 )
+
+type nopAuditor struct{}
+
+func (nopAuditor) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
 
 func limitedServer(t *testing.T) (http.Handler, *testutil.Issuer) {
 	t.Helper()
@@ -22,6 +34,7 @@ func limitedServer(t *testing.T) (http.Handler, *testutil.Issuer) {
 		DB:         fakePinger{},
 		Verifier:   issuer.Verifier(),
 		Businesses: business.NewService(nil), // only /me and the limiters are exercised
+		Auditor:    nopAuditor{},
 	})
 	return h, issuer
 }
@@ -102,15 +115,71 @@ func TestHealthzIsNeverLimited(t *testing.T) {
 	}
 }
 
-func TestReadyzIsLimitedPerIP(t *testing.T) {
-	h, _ := limitedServer(t)
-	limited := false
-	for i := 0; i < 100; i++ {
-		if hit(h, "GET", "/readyz", "", "198.51.100.4:1", "") == http.StatusTooManyRequests {
-			limited = true
+type countingPinger struct {
+	mu    sync.Mutex
+	calls int
+	err   error
+}
+
+func (c *countingPinger) Ping(context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls++
+	return c.err
+}
+
+func TestReadyzIsNotRateLimitedAndCachesThePing(t *testing.T) {
+	pinger := &countingPinger{}
+	h := New(Deps{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: pinger})
+	var wg sync.WaitGroup
+	var limited, notOK atomic.Int32
+	for i := 0; i < 300; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			switch hit(h, "GET", "/readyz", "", "198.51.100.4:1", "") {
+			case http.StatusTooManyRequests:
+				limited.Add(1)
+			case http.StatusOK:
+			default:
+				notOK.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if limited.Load() != 0 || notOK.Load() != 0 {
+		t.Fatalf("readyz must never 429 or fail while the database is up: limited=%d other=%d", limited.Load(), notOK.Load())
+	}
+	if pinger.calls != 1 {
+		t.Fatalf("pings = %d, want exactly 1 inside one cache window", pinger.calls)
+	}
+}
+
+func TestReadinessCacheExpiresAndCachesFailures(t *testing.T) {
+	pinger := &countingPinger{err: errors.New("down")}
+	now := time.Unix(1_000, 0)
+	r := &readiness{ping: pinger.Ping, ttl: readyCacheTTL, now: func() time.Time { return now }}
+	for i := 0; i < 5; i++ {
+		if r.check(context.Background()) == nil {
+			t.Fatal("expected the failure")
 		}
 	}
-	if !limited {
-		t.Fatal("unauthenticated readyz (DB ping) must be rate limited")
+	if pinger.calls != 1 {
+		t.Fatalf("a failed ping should be cached too, calls = %d", pinger.calls)
 	}
+	now = now.Add(readyCacheTTL + time.Millisecond)
+	pinger.err = nil
+	if err := r.check(context.Background()); err != nil || pinger.calls != 2 {
+		t.Fatalf("after the window the database is pinged again: err=%v calls=%d", err, pinger.calls)
+	}
+}
+
+func TestNewPanicsWhenAPIMountedWithoutAuditor(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected a wiring-time panic")
+		}
+	}()
+	issuer := testutil.NewIssuer(t)
+	New(Deps{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{}, Verifier: issuer.Verifier(), Businesses: business.NewService(nil)})
 }

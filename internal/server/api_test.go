@@ -18,7 +18,7 @@ func TestAPIRequiresBearerToken(t *testing.T) {
 	issuer := testutil.NewIssuer(t)
 	h := New(Deps{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{},
-		Verifier: issuer.Verifier(), Businesses: business.NewService(nil),
+		Verifier: issuer.Verifier(), Businesses: business.NewService(nil), Auditor: nopAuditor{},
 	})
 	for _, path := range []string{"/api/v1/me", "/api/v1/businesses/", "/api/v1/businesses/" + uuid.NewString() + "/members"} {
 		rec := httptest.NewRecorder()

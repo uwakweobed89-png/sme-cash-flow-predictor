@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+const detachedWriteTimeout = 5 * time.Second
 
 const (
 	ResultAllowed = "allowed"
@@ -55,6 +58,14 @@ func Write(ctx context.Context, q Execer, e Event) error {
 		return fmt.Errorf("audit: write event: %w", err)
 	}
 	return nil
+}
+
+// WriteDetached appends a denied or allowed row that must survive a client disconnect:
+// it ignores cancellation of ctx (values are kept) and applies its own 5s bound.
+func WriteDetached(ctx context.Context, q Execer, e Event) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedWriteTimeout)
+	defer cancel()
+	return Write(ctx, q, e)
 }
 
 func marshalState(v any) ([]byte, error) {

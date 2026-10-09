@@ -32,6 +32,9 @@ type attempt struct {
 // Every {business_id} route passes through authz.Require first, which is what authorizes
 // Get and ListMembers (the service does no authorization for those two reads).
 func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger *slog.Logger) func(chi.Router) {
+	if auditor == nil {
+		panic("business.Routes: auditor is required (denied writes must be audited)")
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -259,15 +262,12 @@ func isDenial(err error) bool {
 // auditDenied records the denial outside the rolled-back service transaction. A failed write
 // is logged and never changes the response.
 func (h *handlers) auditDenied(r *http.Request, a *attempt) {
-	if h.auditor == nil {
-		return
-	}
 	userID, ok := authn.UserIDFrom(r.Context())
 	if !ok {
 		return
 	}
 	businessID := h.businessID(r)
-	if err := audit.Write(r.Context(), h.auditor, audit.Event{
+	if err := audit.WriteDetached(r.Context(), h.auditor, audit.Event{
 		BusinessID: &businessID, UserID: &userID, EntityType: a.entityType, EntityID: a.entityID,
 		Action: string(a.action), Result: audit.ResultDenied, RequestID: httpx.RequestIDFrom(r.Context()),
 	}); err != nil {

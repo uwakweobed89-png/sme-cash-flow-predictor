@@ -40,6 +40,9 @@ func BusinessIDFrom(ctx context.Context) (uuid.UUID, bool) {
 // get 403 and, for state-changing methods, a denied audit event. A failed denied-audit write is
 // logged and never changes the 403.
 func Require(lookup RoleLookup, auditor audit.Execer, logger *slog.Logger, action Action) func(http.Handler) http.Handler {
+	if auditor == nil {
+		panic("authz.Require: auditor is required (denied writes must be audited)")
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -66,8 +69,8 @@ func Require(lookup RoleLookup, auditor audit.Execer, logger *slog.Logger, actio
 				return
 			}
 			if !Can(role, action) {
-				if isStateChanging(r.Method) && auditor != nil {
-					if err := audit.Write(r.Context(), auditor, audit.Event{
+				if isStateChanging(r.Method) {
+					if err := audit.WriteDetached(r.Context(), auditor, audit.Event{
 						BusinessID: &businessID, UserID: &userID, EntityType: "business", EntityID: businessID.String(),
 						Action: string(action), Result: audit.ResultDenied, RequestID: httpx.RequestIDFrom(r.Context()),
 					}); err != nil {
