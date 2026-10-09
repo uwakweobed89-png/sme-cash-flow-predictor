@@ -15,8 +15,17 @@ import (
 )
 
 type handlers struct {
-	svc    *Service
-	logger *slog.Logger
+	svc     *Service
+	auditor audit.Execer
+	logger  *slog.Logger
+}
+
+// attempt describes a state-changing action for the denied audit row. Only ids and the
+// action name are recorded, never the request body.
+type attempt struct {
+	action     authz.Action
+	entityType string
+	entityID   string
 }
 
 // Routes mounts the business endpoints under /businesses. The caller supplies authentication.
@@ -26,7 +35,7 @@ func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger 
 	if logger == nil {
 		logger = slog.Default()
 	}
-	h := &handlers{svc: svc, logger: logger}
+	h := &handlers{svc: svc, auditor: auditor, logger: logger}
 	req := func(a authz.Action) func(http.Handler) http.Handler {
 		return authz.Require(lookup, auditor, logger, a)
 	}
@@ -90,7 +99,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	biz, err := h.svc.Create(r.Context(), userID, httpx.RequestIDFrom(r.Context()), body.Name)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, nil)
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusCreated, biz)
@@ -103,7 +112,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.svc.ListForUser(r.Context(), userID)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, nil)
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, list)
@@ -112,7 +121,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	biz, err := h.svc.Get(r.Context(), h.businessID(r))
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, nil)
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, biz)
@@ -126,7 +135,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	biz, err := h.svc.Update(r.Context(), h.caller(r), h.businessID(r), body.Name)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, &attempt{authz.EditBusinessSettings, "business", h.businessID(r).String()})
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, biz)
@@ -134,7 +143,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Delete(r.Context(), h.caller(r), h.businessID(r)); err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, &attempt{authz.DeleteBusiness, "business", h.businessID(r).String()})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -143,7 +152,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) listMembers(w http.ResponseWriter, r *http.Request) {
 	members, err := h.svc.ListMembers(r.Context(), h.businessID(r))
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, nil)
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, members)
@@ -162,7 +171,7 @@ func (h *handlers) addMember(w http.ResponseWriter, r *http.Request) {
 	}
 	member, err := h.svc.AddMember(r.Context(), h.caller(r), h.businessID(r), body.UserID, role)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, &attempt{authz.InviteMember, "membership", body.UserID.String()})
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusCreated, member)
@@ -186,7 +195,7 @@ func (h *handlers) changeRole(w http.ResponseWriter, r *http.Request) {
 	}
 	member, err := h.svc.ChangeRole(r.Context(), h.caller(r), h.businessID(r), target, role)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, &attempt{authz.ChangeMemberRole, "membership", target.String()})
 		return
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, member)
@@ -199,7 +208,7 @@ func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.RemoveMember(r.Context(), h.caller(r), h.businessID(r), target); err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, err, &attempt{authz.RemoveMember, "membership", target.String()})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -207,7 +216,10 @@ func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 
 // fail maps every service sentinel to a fixed envelope. A caller who lost a concurrent race
 // (membership removed or role lowered after the middleware check) lands here too.
-func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
+func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *attempt) {
+	if a != nil && isDenial(err) {
+		h.auditDenied(r, a)
+	}
 	switch {
 	case errors.Is(err, ErrNotFound), errors.Is(err, authz.ErrNoMembership):
 		notFound(w, r)
@@ -235,4 +247,30 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 
 func invalidRequest(w http.ResponseWriter, r *http.Request, message string) {
 	httpx.WriteError(w, r, http.StatusBadRequest, "invalid_request", message)
+}
+
+// isDenial reports the rule violations that are audited as denied. 404, 409 (already member)
+// and validation outcomes are deliberately not audited.
+func isDenial(err error) bool {
+	return errors.Is(err, ErrForbidden) || errors.Is(err, ErrOwnerOnly) ||
+		errors.Is(err, ErrSelfRoleChange) || errors.Is(err, ErrLastOwner)
+}
+
+// auditDenied records the denial outside the rolled-back service transaction. A failed write
+// is logged and never changes the response.
+func (h *handlers) auditDenied(r *http.Request, a *attempt) {
+	if h.auditor == nil {
+		return
+	}
+	userID, ok := authn.UserIDFrom(r.Context())
+	if !ok {
+		return
+	}
+	businessID := h.businessID(r)
+	if err := audit.Write(r.Context(), h.auditor, audit.Event{
+		BusinessID: &businessID, UserID: &userID, EntityType: a.entityType, EntityID: a.entityID,
+		Action: string(a.action), Result: audit.ResultDenied, RequestID: httpx.RequestIDFrom(r.Context()),
+	}); err != nil {
+		h.logger.Error("audit write failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+	}
 }

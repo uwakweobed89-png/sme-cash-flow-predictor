@@ -3,6 +3,7 @@ package business_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
@@ -155,5 +157,92 @@ func TestFailMapsEveryServiceSentinelWithoutLeaks(t *testing.T) {
 	expect(t, "internal", out, 500)
 	if strings.Contains(out.Body.String(), "memberships") || errCode(out) != "internal_error" {
 		t.Fatalf("leak: %s", out.Body)
+	}
+}
+
+func auditCount(t *testing.T, pool *pgxpool.Pool, where string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE `+where, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestServiceDenialsWriteExactlyOneDeniedRow(t *testing.T) {
+	api, pool := newAPI(t)
+	owner, admin, viewer, stranger := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	rec := call(api, owner, "POST", "/businesses/", `{"name":"Acme"}`)
+	expect(t, "create", rec, 201)
+	biz := dataID(t, rec)
+	base := "/businesses/" + biz
+	expect(t, "add admin", call(api, owner, "POST", base+"/members", `{"user_id":"`+admin.String()+`","role":"admin"}`), 201)
+	expect(t, "add viewer", call(api, owner, "POST", base+"/members", `{"user_id":"`+viewer.String()+`","role":"viewer"}`), 201)
+
+	denied := func(user uuid.UUID, action string) int {
+		return auditCount(t, pool, `business_id=$1 AND user_id=$2 AND action=$3 AND result='denied'`, biz, user, action)
+	}
+
+	expect(t, "admin adds owner", call(api, admin, "POST", base+"/members", `{"user_id":"`+uuid.NewString()+`","role":"owner"}`), 403)
+	if n := denied(admin, "invite_member"); n != 1 {
+		t.Fatalf("admin add owner denied rows = %d", n)
+	}
+	expect(t, "admin promotes to owner", call(api, admin, "PATCH", base+"/members/"+viewer.String(), `{"role":"owner"}`), 403)
+	if n := denied(admin, "change_member_role"); n != 1 {
+		t.Fatalf("admin promote denied rows = %d", n)
+	}
+	expect(t, "self role", call(api, owner, "PATCH", base+"/members/"+owner.String(), `{"role":"viewer"}`), 403)
+	if n := denied(owner, "change_member_role"); n != 1 {
+		t.Fatalf("self role denied rows = %d", n)
+	}
+	expect(t, "last owner", call(api, owner, "DELETE", base+"/members/"+owner.String(), ""), 409)
+	if n := denied(owner, "remove_member"); n != 1 {
+		t.Fatalf("last owner denied rows = %d", n)
+	}
+
+	// 404, 409 (already member) and 400 outcomes write no denied row.
+	before := auditCount(t, pool, `result='denied'`)
+	expect(t, "dup", call(api, owner, "POST", base+"/members", `{"user_id":"`+viewer.String()+`","role":"viewer"}`), 409)
+	expect(t, "bad role", call(api, owner, "POST", base+"/members", `{"user_id":"`+uuid.NewString()+`","role":"god"}`), 400)
+	expect(t, "unknown target", call(api, owner, "DELETE", base+"/members/"+uuid.NewString(), ""), 404)
+	expect(t, "stranger patch", call(api, stranger, "PATCH", base+"/", `{"name":"x"}`), 404)
+	expect(t, "stranger add", call(api, stranger, "POST", base+"/members", `{"user_id":"`+uuid.NewString()+`","role":"viewer"}`), 404)
+	expect(t, "stranger delete", call(api, stranger, "DELETE", base+"/", ""), 404)
+	if after := auditCount(t, pool, `result='denied'`); after != before {
+		t.Fatalf("denied rows grew from %d to %d on 404/409/400", before, after)
+	}
+	if n := auditCount(t, pool, `user_id=$1`, stranger); n != 0 {
+		t.Fatalf("stranger caused %d audit rows", n)
+	}
+}
+
+type failingAuditor struct{}
+
+func (failingAuditor) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, errors.New("audit down")
+}
+
+func TestFailedServiceDenialAuditStill403(t *testing.T) {
+	svc, pool := newServiceWithPool(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	r := chi.NewRouter()
+	r.Use(httpx.RequestID)
+	r.Route("/businesses", func(r chi.Router) {
+		r.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				id, _ := uuid.Parse(req.Header.Get("X-Test-User"))
+				next.ServeHTTP(w, req.WithContext(authn.WithUserID(req.Context(), id)))
+			})
+		})
+		business.Routes(svc, svc, failingAuditor{}, logger)(r)
+	})
+	owner, admin := uuid.New(), uuid.New()
+	rec := call(r, owner, "POST", "/businesses/", `{"name":"Acme"}`)
+	expect(t, "create", rec, 201)
+	base := "/businesses/" + dataID(t, rec)
+	expect(t, "add admin", call(r, owner, "POST", base+"/members", `{"user_id":"`+admin.String()+`","role":"admin"}`), 201)
+	expect(t, "admin adds owner", call(r, admin, "POST", base+"/members", `{"user_id":"`+uuid.NewString()+`","role":"owner"}`), 403)
+	if n := auditCount(t, pool, `result='denied'`); n != 0 {
+		t.Fatalf("denied rows = %d", n)
 	}
 }
