@@ -81,3 +81,27 @@ func TestRecoverReturnsEnvelopeWithoutInternals(t *testing.T) {
 		t.Fatalf("panic detail should be logged server-side")
 	}
 }
+
+func TestRecoverRepanicsOnErrAbortHandler(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	h := RequestID(Recover(logger)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		panic(http.ErrAbortHandler)
+	})))
+	rec := httptest.NewRecorder()
+
+	defer func() {
+		got := recover()
+		if got != http.ErrAbortHandler {
+			t.Fatalf("expected http.ErrAbortHandler to propagate, got %v", got)
+		}
+		if rec.Body.Len() != 0 {
+			t.Fatalf("no envelope should be written: %s", rec.Body.String())
+		}
+		if logs.Len() != 0 {
+			t.Fatalf("nothing should be logged: %s", logs.String())
+		}
+	}()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	t.Fatalf("expected a panic")
+}
