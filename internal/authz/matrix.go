@@ -1,6 +1,11 @@
 // internal/authz/matrix.go
 package authz
 
+import "errors"
+
+// ErrNoMembership means the caller has no active membership in the business.
+var ErrNoMembership = errors.New("no membership")
+
 type Role string
 
 const (
