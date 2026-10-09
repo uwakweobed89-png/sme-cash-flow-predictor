@@ -23,7 +23,7 @@ Verified (run 2026-10-09 on this machine, Go 1.27.0, Docker Desktop):
 
 NOT verified:
 - Real Supabase token check: DONE by the owner on 2026-10-09 (see the result section). Not covered: anonymous-user rejection, token expiry and refresh, a token from another project.
-- CI has never run on GitHub (workflow YAML parses only).
+- CI: verified, the `ci` workflow succeeded on the pushed master commits 434aea9 and 6c89d0e (gh run list, 2026-10-09).
 - Neon: direct endpoint verified 2026-10-09 (see result section). Still untested: the pooled endpoint with pgx prepared statements, cold start after suspend, /readyz.
 - Render's X-Forwarded-For behaviour is unverified, so TRUST_PROXY stays false (one shared failed-auth bucket of 60/min behind a proxy; valid tokens unaffected).
 - Boot: the API fails to start if the JWKS endpoint is unreachable, and boot can take over a minute (60s migrate timeout plus the JWKS fetch). Check Render's boot deadline before deploying.
@@ -51,7 +51,7 @@ Record the result in this file. If step 4 returns 401, the token may be from a p
 - A real Supabase password-grant token (794 chars) on `GET /api/v1/me` returned 200 with a user_id. `POST /api/v1/businesses` returned 201 (currency NGN) and `GET /api/v1/businesses` listed it, so writes and reads work through Neon.
 - Rejections: a token with the first signature character changed returned 401 `unauthorized`; a hand-forged token with a fake signature returned 401. Both logged `reason=invalid_token`.
 - Plan step 5 as written (change the LAST character) returned 200, twice. This is not a verifier hole: the last base64url character of an 86-character ES256 signature has two unused bits, and the decoder ignores them, so the signature bytes were unchanged. The step is fixed above. Not independently confirmed by decoding the bytes.
-- Later in the same run the JWKS refresh logged "no such host" (19:30, after the process had been up for hours). The verifier kept serving from cached keys as far as the output shows; no request was made after the failure, so behaviour after the failure is unverified. Likely a local network or sleep event; cause not investigated.
+- Later in the same run the JWKS refresh logged "no such host" (19:30, after the process had been up for hours). The verifier kept serving from cached keys as far as the output shows; no request was made after the failure in that run. A new test (internal/authn/jwks_outage_test.go, passes) shows against a fake JWKS server that during an outage a cached key still verifies and an unknown kid is rejected; the failed refresh was logged in the test run, so the outage path was exercised. Real Supabase behaviour after a long outage is still not observed. Likely a local network or sleep event; cause not investigated.
 - The test user was a real project user created for this check; its id appeared in the pasted output.
 
 ## Unverified

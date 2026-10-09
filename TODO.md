@@ -35,7 +35,7 @@
 - [ ] Plan an edge or WAF per-IP limit (and Redis when scaled out): in-memory limiting is bypassable by an attacker with a large address space
 
 ## From M1 Task 10 and the final review
-- [ ] Test that the JWKS verifier keeps serving cached keys after a failed refresh (a refresh error was logged on 2026-10-09)
+- [x] JWKS verifier keeps serving cached keys after a failed refresh (test added 2026-10-09)
 - [ ] Add a Go test that a signature whose last base64url character differs still verifies (documents the encoding behaviour)
 
 Features:
