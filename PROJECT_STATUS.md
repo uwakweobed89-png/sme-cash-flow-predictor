@@ -3,7 +3,7 @@
 Last updated: 2026-10-09
 
 ## State
-M1 (identity, businesses, authz) is BUILT on branch `m1-identity` (head 539552e plus the handoff docs commit). It is NOT merged and NOT pushed. M0 (`m0-skeleton`) is also unmerged and `m1-identity` is stacked on it, so both need review and merging in order. Next: owner runs the real-token check below (a merge gate), reviews, then M2.
+M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. Next: owner runs the real-token check, signs off the open decisions, then M2.
 
 ## Decisions (2026-10-08)
 - MVP uses the reduced free-tier stack (see `PROJECT_CONTEXT.md` and architecture section 14.1).
@@ -63,6 +63,6 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 
 ## Next action
 1. Owner runs the real-token check above and records the result (merge gate).
-2. Owner reviews and merges m0-skeleton, then m1-identity (stacked), and pushes; confirm CI on GitHub.
+2. Confirm CI on GitHub for the pushed master (6c89d0e); M0 and M1 are already merged and pushed.
 3. Owner signs off the member-change invariants and admin power.
 4. Then M2 per the roadmap. Open follow-ups are in TODO.md.
