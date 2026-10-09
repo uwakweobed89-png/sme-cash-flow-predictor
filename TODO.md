@@ -42,7 +42,7 @@ Features:
 - [ ] Invite member by email (needs the Supabase admin API; today members are added by user_id)
 - [ ] Idempotency key for business creation
 - [ ] Decide per-IP limit scope (failed-auth only today)
-- [ ] Check /readyz against Neon and verify the pooled endpoint with pgx prepared statements (QueryExecMode if /readyz fails)
+- [ ] Verify the Neon pooled endpoint (host with -pooler) with pgx prepared statements; /readyz already passes on the direct endpoint (2026-10-09) with pgx prepared statements (QueryExecMode if /readyz fails)
 
 Hardening and data:
 - [ ] Business cap per user, and LIMIT 100 plus pagination on ListForUser

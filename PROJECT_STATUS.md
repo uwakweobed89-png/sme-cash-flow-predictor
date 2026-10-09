@@ -24,7 +24,7 @@ Verified (run 2026-10-09 on this machine, Go 1.27.0, Docker Desktop):
 NOT verified:
 - Real Supabase token check: DONE by the owner on 2026-10-09 (see the result section). Not covered: anonymous-user rejection, token expiry and refresh, a token from another project.
 - CI: verified, the `ci` workflow succeeded on the pushed master commits 434aea9 and 6c89d0e (gh run list, 2026-10-09).
-- Neon: direct endpoint verified 2026-10-09 (see result section). Still untested: the pooled endpoint with pgx prepared statements, cold start after suspend, /readyz.
+- Neon: direct endpoint verified 2026-10-09 (see result section). `/readyz` returned 200 twice (second call cached) against Neon on 2026-10-09, boot in about 7s with no migrations to run, but the URL used did NOT contain `-pooler`, so that run was the direct endpoint (or the host form is unknown). Still untested: the pooled endpoint with pgx prepared statements, cold start after suspend.
 - Render's X-Forwarded-For behaviour is unverified, so TRUST_PROXY stays false (one shared failed-auth bucket of 60/min behind a proxy; valid tokens unaffected).
 - Boot: the API fails to start if the JWKS endpoint is unreachable, and boot can take over a minute (60s migrate timeout plus the JWKS fetch). Check Render's boot deadline before deploying.
 - Token revocation: verification is stateless, so banned or deleted users stay valid until token expiry (about 1 hour).
