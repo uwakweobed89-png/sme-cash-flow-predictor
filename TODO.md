@@ -21,6 +21,11 @@
 - [ ] Tests: unreachable-host db test, a main/run test for the missing DATABASE_URL exit, a stronger envelope-shape leak assertion in server_test.go
 - [ ] CI: SHA-pin actions, add concurrency and timeout-minutes; CI has never run on GitHub
 
+## From the M1 Task 1 review
+- [ ] Split DB roles: least-privilege runtime role (GRANT SELECT, INSERT on audit_events, no ownership, REVOKE UPDATE, DELETE, TRUNCATE) and a separate migration owner role; see docs/SECURITY_LOG.md
+- [ ] Consider ALTER TABLE audit_events ENABLE ALWAYS TRIGGER so triggers survive session_replication_role=replica
+- [ ] Add a test that the runtime role cannot DROP TRIGGER or DISABLE TRIGGER on audit_events
+
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
 - [ ] TimescaleDB when time-series volume justifies it
