@@ -62,7 +62,7 @@ func run(logger *slog.Logger) error {
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Auditor: pool,
+			Businesses: business.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

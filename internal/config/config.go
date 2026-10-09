@@ -13,6 +13,9 @@ type Config struct {
 	Port        string
 	DatabaseURL string
 	SupabaseURL string
+	// TrustProxy makes the rate limiter read the client address from the last
+	// X-Forwarded-For entry. Enable only when every request arrives through our own proxy.
+	TrustProxy bool
 }
 
 var validEnvs = map[string]bool{"development": true, "staging": true, "production": true}
@@ -23,6 +26,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Port:        valueOr(clean(getenv("PORT")), "8080"),
 		DatabaseURL: clean(getenv("DATABASE_URL")),
 		SupabaseURL: strings.TrimRight(clean(getenv("SUPABASE_URL")), "/"),
+		TrustProxy:  clean(getenv("TRUST_PROXY")) == "true",
 	}
 
 	var problems []error
@@ -50,6 +54,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("env", c.Env),
 		slog.String("port", c.Port),
 		slog.String("supabase_url", c.SupabaseURL),
+		slog.Bool("trust_proxy", c.TrustProxy),
 	)
 }
 

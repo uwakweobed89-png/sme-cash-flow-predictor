@@ -25,6 +25,23 @@ func TestLoadDefaultsAndRequired(t *testing.T) {
 	}
 }
 
+func TestLoadTrustProxy(t *testing.T) {
+	cases := map[string]bool{"": false, "false": false, "1": false, "TRUE": false, "true": true, `"true"`: true}
+	for value, want := range cases {
+		cfg, err := Load(envFrom(map[string]string{
+			"DATABASE_URL": "postgres://u:p@host/db",
+			"SUPABASE_URL": "https://abc.supabase.co",
+			"TRUST_PROXY":  value,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.TrustProxy != want {
+			t.Errorf("TRUST_PROXY=%q: got %v want %v", value, cfg.TrustProxy, want)
+		}
+	}
+}
+
 func TestLoadNamesEveryMissingVariable(t *testing.T) {
 	_, err := Load(envFrom(map[string]string{}))
 	if err == nil {
