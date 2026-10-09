@@ -2,14 +2,24 @@
 
 ## Open
 - [ ] Owner reviews the slice roadmap (docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md)
-- [ ] Owner reviews M0 and M1 plans, approves M1 member-change invariants, chooses execution method
+- [ ] Owner approves M1 member-change invariants and supplies the Supabase signing-key type (M1 plan)
 - [ ] Decide iOS path (Mac or cloud build, Apple developer fee) before M6
 - [ ] Owner creates a free Supabase project (needed for M1) and a Mono account (needed for M3)
-- [ ] Decide tooling versions (Go, Flutter) and scaffold `cmd/api`
+- [ ] Decide Flutter version (Go 1.27.0 installed, M0 skeleton built on branch m0-skeleton)
 - [ ] Build the backtest harness and seeded Nigerian SME demo data
 - [ ] Ask Mono directly whether a forecasting app qualifies for live access
 
 - [ ] Pick the Phase 2 chatbot LLM provider after reading its data terms
+
+## From the M0 final review (carry into M1)
+- [ ] Neon cold start: bounded retry with backoff at boot and set MaxConnIdleTime below the suspend window (unverified, Neon never tested)
+- [ ] /readyz hits the DB every call: cache the result for a few seconds; point Render health checks at /healthz
+- [ ] Recover: log a truncated panic value plus stack; skip the envelope if headers were already written; add a test through server.New that a panic route returns a request_id
+- [ ] 405 uses code bad_request: add method_not_allowed to the spec or note it; HEAD /healthz returns 405 (uptime pingers use HEAD)
+- [ ] Shutdown: call stop() right after ctx.Done so a second SIGTERM works; a Shutdown timeout is reported as a misleading fatal
+- [ ] Validate Port (1-65535) and URL schemes in config.Load; reject sslmode=disable when APP_ENV=production
+- [ ] Tests: unreachable-host db test, a main/run test for the missing DATABASE_URL exit, a stronger envelope-shape leak assertion in server_test.go
+- [ ] CI: SHA-pin actions, add concurrency and timeout-minutes; CI has never run on GitHub
 
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
