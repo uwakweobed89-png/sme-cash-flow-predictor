@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-10-09
+- Added router with /healthz and /readyz (2s DB ping timeout, 503 envelope), pgx pool, and testcontainers helper. Dependencies: chi v5.3.2, pgx v5.11.0, testcontainers-go v0.44.0 (+ modules/postgres v0.44.0).
+
 ## 2026-10-08
 - Added detailed M0 and M1 implementation plans; moved the Flutter install from M0 to M6 in the roadmap.
 - Added the vertical-slice roadmap (milestones M0-M7) under docs/superpowers/plans/.
