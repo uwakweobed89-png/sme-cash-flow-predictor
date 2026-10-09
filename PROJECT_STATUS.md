@@ -30,8 +30,8 @@ NOT verified:
 - Token revocation: verification is stateless, so banned or deleted users stay valid until token expiry (about 1 hour).
 
 ## Owner decisions still open
-- Sign-off on the three member-change invariants (owner-only owner changes, no self role change, last owner protected). The controller treated them as approved when the owner said "continue to M1"; rework in internal/business if the owner disagrees.
-- Sign-off on admin power: an admin can demote or remove any non-owner, including other admins (the architecture matrix allows change_member_role and remove_member for admin).
+- Member-change invariants (owner-only owner changes, no self role change, last owner protected): APPROVED by the owner on 2026-10-09.
+- Admin power (an admin can demote or remove any non-owner, including other admins): owner chose to KEEP AS IS on 2026-10-09.
 - Member add is by user_id (Decision 3), accepted as written.
 
 ## Owner steps: real-token check (merge gate)

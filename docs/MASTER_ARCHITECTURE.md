@@ -405,7 +405,7 @@ viewer      : read-only
 5. The mobile app never decides. It renders what the API returns.
 6. Missing (role, action) means deny. Default deny, always.
 
-### M1 implementation decisions (controller-approved, pending owner sign-off)
+### M1 implementation decisions (owner-approved 2026-10-09; admin power kept as is)
 
 Member-change invariants beyond the matrix: only an owner may grant, change or remove an owner role; nobody may change their own role; the last owner can never be demoted or removed (enforced under row locks so concurrent attempts cannot leave zero owners).
 
