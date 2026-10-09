@@ -39,17 +39,17 @@ func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok
 }
 
-func Middleware(v TokenVerifier) func(http.Handler) http.Handler {
+func Middleware(v TokenVerifier, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw, reason := bearerToken(r)
 			if reason != "" {
-				deny(w, r, reason)
+				deny(w, r, logger, reason)
 				return
 			}
 			id, err := v.Verify(raw)
 			if err != nil {
-				deny(w, r, reasonInvalidToken)
+				deny(w, r, logger, reasonInvalidToken)
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
@@ -83,8 +83,8 @@ func bearerToken(r *http.Request) (string, string) {
 	return token, ""
 }
 
-func deny(w http.ResponseWriter, r *http.Request, reason string) {
-	slog.Debug("auth rejected",
+func deny(w http.ResponseWriter, r *http.Request, logger *slog.Logger, reason string) {
+	logger.Warn("auth rejected",
 		"request_id", httpx.RequestIDFrom(r.Context()),
 		"reason", reason,
 	)
