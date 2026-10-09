@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-10-09
+- M1 Task 4: added authn bearer middleware (exactly one `Bearer <token>` header, case-sensitive scheme, single space; generic 401 envelope for every failure; server log carries request id and a fixed reason class only, never the token). No new dependencies.
 - M1 Task 3: added internal/authn JWT verifier (ES256 pinned, aud authenticated, issuer, exp required, uuid sub, single opaque ErrInvalidToken) and internal/testutil issuer. Dependencies: golang-jwt/jwt v5.3.1, MicahParks/keyfunc v3.8.2, google/uuid v1.6.0.
 - M1 Task 2: added internal/authz role/action matrix (28 actions, default deny, ParseRole). Matches architecture section 9 (26 rows) and section 19 (use_chatbot, view_charts). No new dependencies.
 - M1 Task 1: added core schema (businesses, memberships, audit_events), goose migration runner, WithTx helper. audit_events is append-only (UPDATE, DELETE, TRUNCATE blocked by DB triggers). Dependency: goose v3.28.0 (pgx stdlib is part of pgx v5.11.0).
