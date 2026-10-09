@@ -30,6 +30,8 @@
 - [ ] Verify Render's X-Forwarded-For behaviour (is the real client address the last entry, can the service be reached directly?)
 - [ ] Set TRUST_PROXY=true in the Render environment only after that check; until then one global failed-auth bucket of 60/min is shared
 - [ ] Revisit the ChargeOnDeny cost (verify CPU during a bad-token flood) if CPU becomes an issue; see docs/SECURITY_LOG.md
+- [ ] Verify in the keyfunc/jwkset source that JWKS refresh is rate limited (assumed in the security log, not checked)
+- [ ] Plan an edge or WAF per-IP limit (and Redis when scaled out): in-memory limiting is bypassable by an attacker with a large address space
 
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
