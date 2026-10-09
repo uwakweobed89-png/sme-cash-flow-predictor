@@ -8,6 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/audit"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 )
 
@@ -16,8 +19,11 @@ type Pinger interface {
 }
 
 type Deps struct {
-	Logger *slog.Logger
-	DB     Pinger
+	Logger     *slog.Logger
+	DB         Pinger
+	Verifier   authn.TokenVerifier
+	Businesses *business.Service
+	Auditor    audit.Execer
 }
 
 const readyTimeout = 2 * time.Second
@@ -41,6 +47,17 @@ func New(deps Deps) http.Handler {
 		}
 		httpx.WriteJSON(w, req, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	if deps.Verifier != nil && deps.Businesses != nil {
+		r.Route("/api/v1", func(api chi.Router) {
+			api.Use(authn.Middleware(deps.Verifier, deps.Logger))
+			api.Get("/me", func(w http.ResponseWriter, req *http.Request) {
+				id, _ := authn.UserIDFrom(req.Context())
+				httpx.WriteJSON(w, req, http.StatusOK, map[string]string{"user_id": id.String()})
+			})
+			api.Route("/businesses", business.Routes(deps.Businesses, deps.Businesses, deps.Auditor, deps.Logger))
+		})
+	}
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		httpx.WriteError(w, req, http.StatusNotFound, "not_found", "Not found.")

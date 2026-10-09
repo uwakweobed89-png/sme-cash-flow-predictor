@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-10-09
+- M1 Task 7: added authz.Require middleware and business HTTP handlers (/api/v1/businesses and members), wired into the server behind the bearer middleware, and main now runs migrations and builds the JWKS verifier. Strangers, missing and malformed business ids all return the same 404; a member lacking the role gets 403 and a denied audit row on writes (an audit failure is logged and still returns 403); invalid roles return 400; every service sentinel is mapped and unexpected errors return a generic 500. No new dependencies.
 - M1 Task 6: added internal/business (businesses, members, change rules) and authz.ErrNoMembership. Caller role is re-read under row lock inside each transaction (handler-supplied role is ignored), owner rows are locked in one user_id-ordered statement so concurrent owner removals or demotions cannot leave zero owners, soft-deleted businesses behave as not found, unexpected errors surface only as ErrInternal. No new dependencies.
 - M1 Task 5: added internal/audit writer (works with pool or pgx.Tx, result must be allowed or denied) and httpx.DecodeJSON (unknown fields, trailing data, null and empty bodies rejected, 1 MiB cap) with WriteDecodeError (413 or 400 fixed-message envelope). No new dependencies.
 - M1 Task 4: added authn bearer middleware (exactly one `Bearer <token>` header, case-sensitive scheme, single space; generic 401 envelope for every failure; server log carries request id and a fixed reason class only, never the token). No new dependencies.

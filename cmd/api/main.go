@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/server"
@@ -40,6 +42,14 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	verifier, err := authn.NewJWKSVerifier(ctx, cfg.SupabaseURL)
+	if err != nil {
+		return fmt.Errorf("create token verifier: %w", err)
+	}
+	if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+		return fmt.Errorf("run migrations: %w", err)
+	}
+
 	connectCtx, cancelConnect := context.WithTimeout(ctx, dbConnectTimeout)
 	pool, err := db.Connect(connectCtx, cfg.DatabaseURL)
 	cancelConnect()
@@ -49,8 +59,11 @@ func run(logger *slog.Logger) error {
 	defer pool.Close()
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           server.New(server.Deps{Logger: logger, DB: pool}),
+		Addr: ":" + cfg.Port,
+		Handler: server.New(server.Deps{
+			Logger: logger, DB: pool, Verifier: verifier,
+			Businesses: business.NewService(pool), Auditor: pool,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
