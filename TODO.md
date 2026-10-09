@@ -74,3 +74,5 @@ Test weaknesses to fix:
 - [ ] Additional providers (Plaid, Yodlee, QuickBooks, Xero)
 - [ ] Separate worker deployment (needs paid hosting)
 - [ ] Legal review of CBN open banking and NDPA obligations before selling
+
+- [ ] Intermittent test failures when all packages run in parallel on Windows: internal/audit failed once (rootless Docker not supported, daemon busy) and internal/server failed once on a full `go test ./...` (failing test not captured); both passed on an immediate re-run (2026-10-09). Investigate: run with `-p 1` or limit container concurrency, and capture the failing test name next time.
