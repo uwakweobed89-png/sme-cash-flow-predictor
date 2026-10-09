@@ -4,7 +4,6 @@ package authn
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -28,6 +27,9 @@ var allowedMethods = []string{"ES256"}
 // claim data, so callers can log or return it safely.
 var ErrInvalidToken = errors.New("invalid token")
 
+// errJWKSUnavailable is fixed text on purpose: library errors embed the request URL.
+var errJWKSUnavailable = errors.New("could not load signing keys from the auth provider")
+
 type Verifier struct {
 	keyfunc jwt.Keyfunc
 	issuer  string
@@ -43,7 +45,11 @@ func NewJWKSVerifier(ctx context.Context, supabaseURL string) (*Verifier, error)
 	base := strings.TrimRight(supabaseURL, "/")
 	k, err := keyfunc.NewDefaultCtx(ctx, []string{base + jwksSuffix})
 	if err != nil {
-		return nil, fmt.Errorf("load jwks: %w", err)
+		return nil, errJWKSUnavailable
+	}
+	// The library tolerates a failed first fetch; fail fast instead of booting with no keys.
+	if keys, err := k.Storage().KeyReadAll(ctx); err != nil || len(keys) == 0 {
+		return nil, errJWKSUnavailable
 	}
 	return NewVerifier(k.Keyfunc, base+issuerPath), nil
 }
@@ -63,6 +69,13 @@ func (v *Verifier) Verify(raw string) (uuid.UUID, error) {
 	)
 	if err != nil || !token.Valid {
 		return uuid.Nil, ErrInvalidToken
+	}
+	// Supabase anonymous sign-in users carry is_anonymous=true. Any value other than an
+	// absent claim or boolean false is refused.
+	if claims, ok := token.Claims.(jwt.MapClaims); ok {
+		if v, present := claims["is_anonymous"]; present && v != false {
+			return uuid.Nil, ErrInvalidToken
+		}
 	}
 	subject, err := token.Claims.GetSubject()
 	if err != nil || subject == "" {

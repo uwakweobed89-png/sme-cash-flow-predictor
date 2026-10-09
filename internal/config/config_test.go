@@ -26,7 +26,7 @@ func TestLoadDefaultsAndRequired(t *testing.T) {
 }
 
 func TestLoadTrustProxy(t *testing.T) {
-	cases := map[string]bool{"": false, "false": false, "1": false, "TRUE": false, "true": true, `"true"`: true}
+	cases := map[string]bool{"": false, "false": false, "0": false, "1": true, "TRUE": true, "true": true, `"true"`: true}
 	for value, want := range cases {
 		cfg, err := Load(envFrom(map[string]string{
 			"DATABASE_URL": "postgres://u:p@host/db",
@@ -34,10 +34,43 @@ func TestLoadTrustProxy(t *testing.T) {
 			"TRUST_PROXY":  value,
 		}))
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("TRUST_PROXY=%q: %v", value, err)
 		}
 		if cfg.TrustProxy != want {
 			t.Errorf("TRUST_PROXY=%q: got %v want %v", value, cfg.TrustProxy, want)
+		}
+	}
+}
+
+func TestLoadRejectsJunkTrustProxy(t *testing.T) {
+	for _, value := range []string{"yes", "on", "tru", "enabled"} {
+		_, err := Load(envFrom(map[string]string{
+			"DATABASE_URL": "postgres://u:p@host/db",
+			"SUPABASE_URL": "https://abc.supabase.co",
+			"TRUST_PROXY":  value,
+		}))
+		if err == nil || !strings.Contains(err.Error(), "TRUST_PROXY") {
+			t.Errorf("TRUST_PROXY=%q: error %v should name the variable", value, err)
+		}
+	}
+}
+
+func TestLoadRequiresHTTPSSupabaseURL(t *testing.T) {
+	ok := []string{"https://abc.supabase.co", "http://localhost:54321", "http://127.0.0.1:9999", "https://localhost"}
+	bad := []string{"http://abc.supabase.co", "ftp://abc.supabase.co", "abc.supabase.co", "http://localhost.evil.com", "http://127.0.0.1.evil.com", "https://", "http://user@localhost.evil.com"}
+	load := func(u string) error {
+		_, err := Load(envFrom(map[string]string{"DATABASE_URL": "postgres://u:p@host/db", "SUPABASE_URL": u}))
+		return err
+	}
+	for _, u := range ok {
+		if err := load(u); err != nil {
+			t.Errorf("%s should be accepted: %v", u, err)
+		}
+	}
+	for _, u := range bad {
+		err := load(u)
+		if err == nil || !strings.Contains(err.Error(), "SUPABASE_URL") {
+			t.Errorf("%s should be rejected naming SUPABASE_URL, got %v", u, err)
 		}
 	}
 }

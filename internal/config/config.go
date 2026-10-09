@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -26,10 +28,16 @@ func Load(getenv func(string) string) (Config, error) {
 		Port:        valueOr(clean(getenv("PORT")), "8080"),
 		DatabaseURL: clean(getenv("DATABASE_URL")),
 		SupabaseURL: strings.TrimRight(clean(getenv("SUPABASE_URL")), "/"),
-		TrustProxy:  clean(getenv("TRUST_PROXY")) == "true",
 	}
 
 	var problems []error
+	if raw := clean(getenv("TRUST_PROXY")); raw != "" {
+		trust, err := strconv.ParseBool(raw)
+		if err != nil {
+			problems = append(problems, errors.New("TRUST_PROXY must be a boolean such as true or false"))
+		}
+		cfg.TrustProxy = trust
+	}
 	if !validEnvs[cfg.Env] {
 		problems = append(problems, fmt.Errorf("APP_ENV must be development, staging or production, got %q", cfg.Env))
 	}
@@ -38,6 +46,8 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.SupabaseURL == "" {
 		problems = append(problems, errors.New("SUPABASE_URL is required"))
+	} else if !secureURL(cfg.SupabaseURL) {
+		problems = append(problems, errors.New("SUPABASE_URL must be an https URL (http is allowed only for localhost and 127.0.0.1)"))
 	}
 	return cfg, errors.Join(problems...)
 }
@@ -74,4 +84,19 @@ func valueOr(v, fallback string) string {
 		return fallback
 	}
 	return v
+}
+
+// secureURL requires https, with plain http allowed only for local development hosts.
+func secureURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	switch u.Scheme {
+	case "https":
+		return true
+	case "http":
+		return u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+	}
+	return false
 }

@@ -26,21 +26,26 @@ const (
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, logger, os.Getenv)
+	stop()
+	if err != nil {
 		logger.Error("api stopped", "error", err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
-	cfg, err := config.Load(os.Getenv)
+func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+	cfg, err := config.Load(getenv)
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
 	logger.Info("starting", "config", cfg)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	// Validate the database URL through the sanitised parser before any other code touches it.
+	if err := db.ValidateURL(cfg.DatabaseURL); err != nil {
+		return err
+	}
 
 	verifier, err := authn.NewJWKSVerifier(ctx, cfg.SupabaseURL)
 	if err != nil {
