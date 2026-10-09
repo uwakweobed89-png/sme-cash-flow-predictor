@@ -3,7 +3,7 @@
 Last updated: 2026-10-09
 
 ## State
-M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. Next: owner runs the real-token check, signs off the open decisions, then M2.
+M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. The owner ran the real-token check and a Neon boot on 2026-10-09 (see Real-token and Neon check result). Next: confirm CI on GitHub, then M2.
 
 ## Decisions (2026-10-08)
 - MVP uses the reduced free-tier stack (see `PROJECT_CONTEXT.md` and architecture section 14.1).
@@ -22,9 +22,9 @@ Verified (run 2026-10-09 on this machine, Go 1.27.0, Docker Desktop):
 - Observed by reading the public JWKS URL of the project (https://lvuqvtcxnwneuzhcwqjy.supabase.co): it publishes one ES256 (P-256) key. No keys or tokens are held.
 
 NOT verified:
-- The real Supabase token check (plan Task 8 Step 4) was NOT run. It needs a real user token the controller must not obtain. It is an owner task and a MERGE GATE (steps below). The JWKS verifier is tested only against an httptest JWKS.
+- Real Supabase token check: DONE by the owner on 2026-10-09 (see the result section). Not covered: anonymous-user rejection, token expiry and refresh, a token from another project.
 - CI has never run on GitHub (workflow YAML parses only).
-- Neon was never tested (pooled endpoint with pgx prepared statements, cold start).
+- Neon: direct endpoint verified 2026-10-09 (see result section). Still untested: the pooled endpoint with pgx prepared statements, cold start after suspend, /readyz.
 - Render's X-Forwarded-For behaviour is unverified, so TRUST_PROXY stays false (one shared failed-auth bucket of 60/min behind a proxy; valid tokens unaffected).
 - Boot: the API fails to start if the JWKS endpoint is unreachable, and boot can take over a minute (60s migrate timeout plus the JWKS fetch). Check Render's boot deadline before deploying.
 - Token revocation: verification is stateless, so banned or deleted users stay valid until token expiry (about 1 hour).
@@ -40,10 +40,19 @@ Never paste a token or key into a file or chat. Use shell variables only; the ap
 2. `go run ./cmd/api`. Expect migrations to run, then the server listening on :8080. If it exits, the message names the problem (JWKS unreachable, bad URL) without echoing the DSN.
 3. Create or sign in a test user (Supabase dashboard, Authentication, Users; or the auth API) and copy its access token: `read -rs TOKEN` then paste (not echoed), `export TOKEN`.
 4. `curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/me`. Expect `{"data":{"user_id":"<uuid>"},...}` where the uuid is the user's id in the dashboard.
-5. Same call with the last character of the token changed: `curl -si -H "Authorization: Bearer ${TOKEN%?}x" localhost:8080/api/v1/me`. Expect HTTP 401 with error code `unauthorized`.
+5. Same call with the FIRST character of the signature changed (not the last: the last base64url character of a 64-byte ES256 signature carries two unused bits, so changing it can decode to identical bytes and the token stays valid). Expect HTTP 401 with error code `unauthorized`.
 6. `curl -si -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"My Shop"}' localhost:8080/api/v1/businesses`. Expect 201 with the new business.
 7. Optional: `curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/businesses` lists it; `unset TOKEN` when done.
 Record the result in this file. If step 4 returns 401, the token may be from a project with a different signing key or an anonymous user (rejected on purpose).
+
+## Real-token and Neon check result (owner, 2026-10-09, observed from pasted terminal output)
+- Boot against Neon: `go run ./cmd/api` ran migration 00001 in 2.86s (first boot took about 10s end to end), then a second boot reported "no migrations to run, current version: 1". The DSN was entered with `read -rs`; whether it was the direct or pooled endpoint was not stated.
+- `GET /healthz` returned 200. `/readyz` was not called.
+- A real Supabase password-grant token (794 chars) on `GET /api/v1/me` returned 200 with a user_id. `POST /api/v1/businesses` returned 201 (currency NGN) and `GET /api/v1/businesses` listed it, so writes and reads work through Neon.
+- Rejections: a token with the first signature character changed returned 401 `unauthorized`; a hand-forged token with a fake signature returned 401. Both logged `reason=invalid_token`.
+- Plan step 5 as written (change the LAST character) returned 200, twice. This is not a verifier hole: the last base64url character of an 86-character ES256 signature has two unused bits, and the decoder ignores them, so the signature bytes were unchanged. The step is fixed above. Not independently confirmed by decoding the bytes.
+- Later in the same run the JWKS refresh logged "no such host" (19:30, after the process had been up for hours). The verifier kept serving from cached keys as far as the output shows; no request was made after the failure, so behaviour after the failure is unverified. Likely a local network or sleep event; cause not investigated.
+- The test user was a real project user created for this check; its id appeared in the pasted output.
 
 ## Unverified
 - Whether Mono will approve a forecasting app for live data.
@@ -62,7 +71,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
 
 ## Next action
-1. Owner runs the real-token check above and records the result (merge gate).
+1. (Done 2026-10-09) real-token check; see the result section.
 2. Confirm CI on GitHub for the pushed master (6c89d0e); M0 and M1 are already merged and pushed.
 3. Owner signs off the member-change invariants and admin power.
 4. Then M2 per the roadmap. Open follow-ups are in TODO.md.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-10-09 (verification, docs only)
+- Owner ran the real Supabase token check and a boot against Neon: migration, /healthz, /me, create and list business all passed; tampered and forged tokens returned 401. Corrected plan step 5 (changing the last signature character does not invalidate an ES256 token). Details in PROJECT_STATUS.md.
+
 ## 2026-10-09 (M1 complete, branch m1-identity, not merged)
 Summary of M1 (identity, businesses, authz) by area; per-task detail is in the entries below.
 - Schema and DB: businesses, memberships and append-only audit_events (UPDATE, DELETE, TRUNCATE blocked by triggers), goose migration runner with sanitised errors and a 60s timeout, WithTx helper.

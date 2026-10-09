@@ -13,7 +13,7 @@
 - [ ] Pick the Phase 2 chatbot LLM provider after reading its data terms
 
 ## From the M0 final review (carry into M1)
-- [ ] Neon cold start: bounded retry with backoff at boot and set MaxConnIdleTime below the suspend window (unverified, Neon never tested)
+- [ ] Neon cold start: bounded retry with backoff at boot and set MaxConnIdleTime below the suspend window (boot and migrate verified on Neon 2026-10-09; cold start after suspend still untested)
 - [x] /readyz caches the DB ping for 3s (done in the M1 fix wave); still point Render health checks at /healthz
 - [ ] Recover: a nil logger panics in the recover path; log a truncated panic value plus stack; skip the envelope if headers were already written; add a test through server.New that a panic route returns a request_id
 - [ ] 405 uses code bad_request: add method_not_allowed to the spec or note it; HEAD /healthz returns 405 (uptime pingers use HEAD)
@@ -35,11 +35,14 @@
 - [ ] Plan an edge or WAF per-IP limit (and Redis when scaled out): in-memory limiting is bypassable by an attacker with a large address space
 
 ## From M1 Task 10 and the final review
+- [ ] Test that the JWKS verifier keeps serving cached keys after a failed refresh (a refresh error was logged on 2026-10-09)
+- [ ] Add a Go test that a signature whose last base64url character differs still verifies (documents the encoding behaviour)
+
 Features:
 - [ ] Invite member by email (needs the Supabase admin API; today members are added by user_id)
 - [ ] Idempotency key for business creation
 - [ ] Decide per-IP limit scope (failed-auth only today)
-- [ ] Verify the Neon pooled endpoint with pgx prepared statements (QueryExecMode if /readyz fails)
+- [ ] Check /readyz against Neon and verify the pooled endpoint with pgx prepared statements (QueryExecMode if /readyz fails)
 
 Hardening and data:
 - [ ] Business cap per user, and LIMIT 100 plus pagination on ListForUser
