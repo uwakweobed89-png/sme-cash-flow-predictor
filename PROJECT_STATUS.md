@@ -3,7 +3,7 @@
 Last updated: 2026-10-08
 
 ## State
-Planning complete, no application code yet. Repo created with the architecture doc and handoff files.
+M0 done (pending reviewer pass): Go API skeleton with config validation, /healthz, /readyz, pgx pool, CI workflow. Next is M1.
 
 ## Decisions (2026-10-08)
 - MVP uses the reduced free-tier stack (see `PROJECT_CONTEXT.md` and architecture section 14.1).
@@ -14,7 +14,7 @@ Planning complete, no application code yet. Repo created with the architecture d
 - Architecture doc fixes applied: job lease and reaper, UUID ids, removed the stray chat section.
 
 ## Testing status
-Nothing built, nothing tested.
+go vet, build and test pass locally (Docker-backed db test). Entry point verified by hand: missing config exits 1 naming DATABASE_URL and SUPABASE_URL; unreachable DB exits 1 within the 5s connect bound; against a local Postgres container /healthz is ok, /readyz ready, then 503 after the DB stops. CI workflow YAML parses but has never run on GitHub. NOT verified: Neon (pooled endpoint prepared-statement behaviour; if /readyz fails there, fix in M1, likely QueryExecMode).
 
 ## Unverified
 - Whether Mono will approve a forecasting app for live data.
@@ -33,5 +33,6 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
 
 ## Next action
+0. M0 done. Next: reviewer pass on the M0 diff, then M1 (identity, businesses, authz).
 1. Done: AI Studio prototype reviewed.
 2. Owner reviews the roadmap and the M0 and M1 plans, picks an execution method (subagent-driven or native), approves installing Go, and provides a Supabase project.

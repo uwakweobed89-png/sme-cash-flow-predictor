@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-10-09
+- M0 complete: added api entry point (config validation, bounded DB connect, graceful shutdown), .env.example, and GitHub Actions CI (actions/checkout v7, actions/setup-go v7).
 - Added router with /healthz and /readyz (2s DB ping timeout, 503 envelope), pgx pool, and testcontainers helper. Dependencies: chi v5.3.2, pgx v5.11.0, testcontainers-go v0.44.0 (+ modules/postgres v0.44.0).
 
 ## 2026-10-08
