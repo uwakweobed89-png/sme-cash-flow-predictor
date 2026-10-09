@@ -71,6 +71,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
 
 ## Next action
+0. Tomorrow: rerun `pooled_query_check.sh` (created in the Claude session scratchpad, not in the repo; it will be gone, so recreate it if needed). The 2026-10-09 attempt failed before reaching any query: the API exited with "could not connect to the database to run migrations" and sign-in returned an empty token. Cause not found; a bad paste is suspected but unconfirmed. Goal: create and list a business through the pooled endpoint, then test cold start.
 1. (Done 2026-10-09) real-token check; see the result section.
 2. Confirm CI on GitHub for the pushed master (6c89d0e); M0 and M1 are already merged and pushed.
 3. Owner signs off the member-change invariants and admin power.
