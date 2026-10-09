@@ -194,3 +194,30 @@ func TestChargeOnDenyOnlyChargesRejectedRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestClientIPTrustedProxyHeaderShapes(t *testing.T) {
+	cases := []struct {
+		name  string
+		lines []string
+		want  string
+	}{
+		{"attacker line first, proxy line second: proxy wins", []string{"6.6.6.6", "203.0.113.7"}, "203.0.113.7"},
+		{"separate lines with multi-entry first line", []string{"6.6.6.6, 7.7.7.7", "1.1.1.1, 203.0.113.7"}, "203.0.113.7"},
+		{"single line with several entries", []string{"6.6.6.6, 7.7.7.7, 203.0.113.7"}, "203.0.113.7"},
+		{"trailing space is trimmed", []string{"6.6.6.6,  203.0.113.7 "}, "203.0.113.7"},
+		{"empty header falls back", []string{""}, "10.0.0.9"},
+		{"empty last element falls back", []string{"6.6.6.6,"}, "10.0.0.9"},
+		{"malformed last element falls back", []string{"6.6.6.6, nope"}, "10.0.0.9"},
+		{"absent header falls back", nil, "10.0.0.9"},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.RemoteAddr = "10.0.0.9:5555"
+		for _, line := range c.lines {
+			req.Header.Add("X-Forwarded-For", line)
+		}
+		if got := ClientIP(req, true); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}

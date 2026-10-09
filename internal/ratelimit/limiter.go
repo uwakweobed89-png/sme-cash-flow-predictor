@@ -180,9 +180,13 @@ func (c *recorder) replay(w http.ResponseWriter) {
 // unlimited buckets from its address block.
 func ClientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
-		parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
-		if addr, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
-			return normalize(addr)
+		// A proxy may add its own X-Forwarded-For as a separate header line, so the
+		// last element of the LAST line is the one our proxy wrote.
+		if lines := r.Header.Values("X-Forwarded-For"); len(lines) > 0 {
+			parts := strings.Split(lines[len(lines)-1], ",")
+			if addr, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
+				return normalize(addr)
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

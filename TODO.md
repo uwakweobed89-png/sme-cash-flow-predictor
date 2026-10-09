@@ -26,6 +26,11 @@
 - [ ] Consider ALTER TABLE audit_events ENABLE ALWAYS TRIGGER so triggers survive session_replication_role=replica
 - [ ] Add a test that the runtime role cannot DROP TRIGGER or DISABLE TRIGGER on audit_events
 
+## From the M1 Task 9 review
+- [ ] Verify Render's X-Forwarded-For behaviour (is the real client address the last entry, can the service be reached directly?)
+- [ ] Set TRUST_PROXY=true in the Render environment only after that check; until then one global failed-auth bucket of 60/min is shared
+- [ ] Revisit the ChargeOnDeny cost (verify CPU during a bad-token flood) if CPU becomes an issue; see docs/SECURITY_LOG.md
+
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
 - [ ] TimescaleDB when time-series volume justifies it
