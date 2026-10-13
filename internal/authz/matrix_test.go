@@ -34,6 +34,8 @@ var expected = map[Action]string{
 	"view_audit_log":            "oa--",
 	"use_chatbot":               "oaav",
 	"view_charts":               "oaav",
+	"create_financial_account":  "oaa-",
+	"import_transactions":       "oaa-",
 }
 
 var roles = []Role{RoleOwner, RoleAdmin, RoleAccountant, RoleViewer}

@@ -395,6 +395,8 @@ viewer      : read-only
 | acknowledge_alert | ✅ | ✅ | ✅ | ❌ |
 | view_recommendations | ✅ | ✅ | ✅ | ✅ |
 | view_audit_log | ✅ | ✅ | ❌ | ❌ |
+| create_financial_account | ✅ | ✅ | ✅ | ❌ |
+| import_transactions | ✅ | ✅ | ✅ | ❌ |
 
 ### Invariants (always true, regardless of role)
 

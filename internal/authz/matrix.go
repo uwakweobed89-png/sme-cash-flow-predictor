@@ -54,6 +54,8 @@ const (
 	ViewAuditLog           Action = "view_audit_log"
 	UseChatbot             Action = "use_chatbot"
 	ViewCharts             Action = "view_charts"
+	CreateFinancialAccount Action = "create_financial_account"
+	ImportTransactions     Action = "import_transactions"
 )
 
 var (
@@ -92,6 +94,8 @@ var matrix = map[Action][]Role{
 	ViewAuditLog:           managers,
 	UseChatbot:             everyone,
 	ViewCharts:             everyone,
+	CreateFinancialAccount: writers,
+	ImportTransactions:     writers,
 }
 
 // Can reports whether role may perform action. Anything not listed is denied.
