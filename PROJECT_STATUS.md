@@ -71,8 +71,14 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Installed VS Code extension Mobile Preview (lirobi.phone-preview 3.1.10) can frame the Flutter web build for layout checks; not a replacement for native testing.
 
 ## Next action
-0. Tomorrow: rerun `pooled_query_check.sh` (created in the Claude session scratchpad, not in the repo; it will be gone, so recreate it if needed). The 2026-10-09 attempt failed before reaching any query: the API exited with "could not connect to the database to run migrations" and sign-in returned an empty token. Cause not found; a bad paste is suspected but unconfirmed. Goal: create and list a business through the pooled endpoint, then test cold start.
+0. Cold start after Neon suspend is still untested: idle about 5 minutes, sign in again, list businesses, note the latency.
 1. (Done 2026-10-09) real-token check; see the result section.
-2. Confirm CI on GitHub for the pushed master (6c89d0e); M0 and M1 are already merged and pushed.
-3. Owner signs off the member-change invariants and admin power.
-4. Then M2 per the roadmap. Open follow-ups are in TODO.md.
+2. (Done) CI confirmed on GitHub for the pushed master commits.
+3. (Done 2026-10-09) Owner approved the member-change invariants and kept admin power as is.
+4. M2 (ledger and CSV import) per the roadmap. Open follow-ups are in TODO.md.
+
+## Pooled query check result (owner, 2026-10-13, observed from pasted terminal output)
+- With DATABASE_URL set via `read -rs` (owner was told to use the Neon string with Connection pooling on), the API booted and listened on :8080. A real password-grant token (795 chars) on `GET /api/v1/me` returned 200. `POST /api/v1/businesses` returned 201 and `GET /api/v1/businesses` listed it, so parameterised queries (prepared statements) work in that run.
+- NOT confirmed: that the host contained `-pooler`. The owner did not paste the URL, and no endpoint label was printed this time. Treat the pooled result as likely, not proven.
+- Earlier failures on 2026-10-09 and in the first attempt today were caused by pasting a multi-line block after `read -rs TOKEN`, which consumed the next pasted line as the token, plus a sign-in with wrong credentials. Not an API or Neon fault.
+- A test business named "Pooled Check" now exists in the Neon database.

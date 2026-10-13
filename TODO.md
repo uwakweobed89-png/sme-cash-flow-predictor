@@ -2,8 +2,8 @@
 
 ## Open
 - [ ] Owner reviews the slice roadmap (docs/superpowers/plans/2026-10-08-vertical-slice-roadmap.md)
-- [ ] Owner signs off the M1 member-change invariants and admin power (signing key resolved: ES256 via JWKS)
-- [ ] Owner runs the real Supabase token check (merge gate; steps in PROJECT_STATUS.md)
+- [x] Owner signed off the M1 member-change invariants and admin power (2026-10-09)
+- [x] Owner ran the real Supabase token check (2026-10-09)
 - [ ] Decide iOS path (Mac or cloud build, Apple developer fee) before M6
 - [ ] Owner creates a free Supabase project (needed for M1) and a Mono account (needed for M3)
 - [ ] Decide Flutter version (Go 1.27.0 installed, M0 skeleton built on branch m0-skeleton)
@@ -42,7 +42,8 @@ Features:
 - [ ] Invite member by email (needs the Supabase admin API; today members are added by user_id)
 - [ ] Idempotency key for business creation
 - [ ] Decide per-IP limit scope (failed-auth only today)
-- [ ] Run business create and list through the Neon pooled endpoint (pgx prepared statements); boot, migrate check and /readyz already pass on both endpoints (2026-10-09) with pgx prepared statements (QueryExecMode if /readyz fails)
+- [x] Business create and list ran against Neon on 2026-10-13 (201 and list OK); the host was probably pooled but the `-pooler` form was not confirmed, so re-check with the URL label if it matters
+- [ ] Neon cold start after suspend (idle about 5 minutes, then a request)
 
 Hardening and data:
 - [ ] Business cap per user, and LIMIT 100 plus pagination on ListForUser
