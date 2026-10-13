@@ -42,7 +42,7 @@ Features:
 - [ ] Invite member by email (needs the Supabase admin API; today members are added by user_id)
 - [ ] Idempotency key for business creation
 - [ ] Decide per-IP limit scope (failed-auth only today)
-- [x] Business create and list ran against Neon on 2026-10-13 (201 and list OK); the host was probably pooled but the `-pooler` form was not confirmed, so re-check with the URL label if it matters
+- [x] Business create and list ran through the Neon pooled endpoint on 2026-10-13 (201 and list OK; `-pooler` in the host confirmed afterwards)
 - [ ] Neon cold start after suspend (idle about 5 minutes, then a request)
 
 Hardening and data:

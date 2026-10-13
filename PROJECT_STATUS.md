@@ -79,6 +79,6 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 
 ## Pooled query check result (owner, 2026-10-13, observed from pasted terminal output)
 - With DATABASE_URL set via `read -rs` (owner was told to use the Neon string with Connection pooling on), the API booted and listened on :8080. A real password-grant token (795 chars) on `GET /api/v1/me` returned 200. `POST /api/v1/businesses` returned 201 and `GET /api/v1/businesses` listed it, so parameterised queries (prepared statements) work in that run.
-- NOT confirmed: that the host contained `-pooler`. The owner did not paste the URL, and no endpoint label was printed this time. Treat the pooled result as likely, not proven.
+- Pooled endpoint confirmed afterwards: in the API's shell `DATABASE_URL` was 150 characters and `grep -c -- -pooler` returned 1 (observed from pasted output, URL not shown). So the 201 and list above ran through the pooler. Caveat: the variable was checked after the run, in the same shell, not logged by the app.
 - Earlier failures on 2026-10-09 and in the first attempt today were caused by pasting a multi-line block after `read -rs TOKEN`, which consumed the next pasted line as the token, plus a sign-in with wrong credentials. Not an API or Neon fault.
 - A test business named "Pooled Check" now exists in the Neon database.
