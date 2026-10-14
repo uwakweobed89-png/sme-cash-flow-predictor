@@ -5,6 +5,7 @@
 - Ledger service and routes: accounts (create, list with computed balance), idempotent all-or-nothing CSV import in one transaction, cursor-paged transaction reads. Authz matrix grows to 30 actions (`create_financial_account`, `import_transactions`).
 - API: `httpx.WriteErrorDetails` adds `error.details`; `business.Routes` takes variadic mounts; `server.Deps` gains `Ledger`. `{business_id}` routes grow from 7 to 12.
 - Tests: end-to-end isolation, role, hostile-upload, pagination and concurrent-upload tests in internal/server/ledger_integration_test.go. Fixed a wrong kobo expectation in TestOverlappingStatementsUnion.
+- Review fixes: CSV rejects an Amount column beside a debit/credit marker column and opening, closing and total balance rows; import locks the account FOR UPDATE; the upload slot is taken before the body is read; the response write deadline is extended with the read deadline; 500 causes are logged; `truncated` is exact.
 - No new dependencies.
 
 ## 2026-10-09 (verification, docs only)

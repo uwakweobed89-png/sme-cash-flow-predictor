@@ -94,3 +94,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Tasks 9 and 10 committed (e19cc5d, b3876c5, dea6df2). All 12 new end-to-end tests pass. Full `go test ./...` passed except internal/server TestUserLimitKeysOnVerifiedUserNotIP, a timing flake (see TODO.md; not confirmed on master).
 - The whole-branch reviewer pass RAN and found 8 confirmed issues, logged OPEN in docs/SECURITY_LOG.md (F1 to F8). F1 (debits imported as income when a DR/CR column sits beside an unsigned Amount) and F7 (concurrent imports can overflow a balance and break the account list) are the serious ones. None are fixed. M2 must NOT be merged until at least F1, F2, F3, F6 and F7 are fixed and re-verified.
 - Still unverified: the real-bank CSV shapes (Owner Decision 6), Render timeouts for large uploads.
+
+## M2 review fixes (2026-10-14, latest)
+- F1, F2, F3, F4 (ledger only), F6, F7, F8 are fixed, test-first, and committed. F3 and F7 tests were mutation-checked (they fail without the fix); F4 and F6 tests were not. Full `go vet ./... && go build ./... && go test -count=1 -p 2 ./...` passed on 2026-10-14 (the earlier flaky rate-limit test passed this time).
+- NOT done: F5 (per-business row and import quota, per-business slot fairness) waits for owner limits. F4 is still unfixed in internal/business. The reviewer agent has not re-reviewed the fixes. F1 only catches known direction header names.
+- M2 is not ready to merge until the fixes are re-reviewed and the owner decides on F5.
