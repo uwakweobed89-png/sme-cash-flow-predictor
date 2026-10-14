@@ -243,7 +243,12 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 	case errors.Is(err, ErrAlreadyMember):
 		httpx.WriteError(w, r, http.StatusConflict, "conflict", "This user is already a member.")
 	default:
-		h.logger.Error("request failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
+		// internalError.Error() is fixed text; log the wrapped cause so a deadlock or timeout is diagnosable.
+		var logged error = err
+		if cause := errors.Unwrap(err); cause != nil {
+			logged = cause
+		}
+		h.logger.Error("request failed", "error", logged, "request_id", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
 		httpx.WriteError(w, r, http.StatusInternalServerError, "internal_error", "Something went wrong. Try again.")
 	}
 }
