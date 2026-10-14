@@ -99,3 +99,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - F1, F2, F3, F4 (ledger only), F6, F7, F8 are fixed, test-first, and committed. F3 and F7 tests were mutation-checked (they fail without the fix); F4 and F6 tests were not. Full `go vet ./... && go build ./... && go test -count=1 -p 2 ./...` passed on 2026-10-14 (the earlier flaky rate-limit test passed this time).
 - NOT done: F5 (per-business row and import quota, per-business slot fairness) waits for owner limits. F4 is still unfixed in internal/business. The reviewer agent has not re-reviewed the fixes. F1 only catches known direction header names.
 - M2 is not ready to merge until the fixes are re-reviewed and the owner decides on F5.
+
+## M2 second review wave (2026-10-14, latest)
+- The re-review of the first fixes found 6 confirmed issues plus smaller items; all are fixed except the residuals listed in docs/SECURITY_LOG.md (second wave). Changes: separate upload permits so slow uploads cannot starve imports, value-based direction-column detection, a wider anchored balance-row pattern, an over-cap import refused before insert but still counted toward the hourly cap, migration 00003 (imports index), write deadline restarted after the body, 25s transaction timeout.
+- Verified: see the full test run recorded below once it finishes. The upload-permit, over-cap and index tests were not mutation-checked; the earlier F3 and F7 ones were.
+- Not verified: behaviour on a real Render deployment, real bank CSV shapes, multi-instance behaviour.
+- A third reviewer pass has NOT been run on these latest changes.
