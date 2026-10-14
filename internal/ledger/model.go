@@ -57,6 +57,10 @@ var (
 	ErrInvalidCursor  = errors.New("invalid cursor")
 	ErrInvalidLimit   = errors.New("invalid limit")
 	ErrBusy           = errors.New("too many imports in progress")
+	// ErrImportRateLimit means the business already ran its allowed imports in the last hour.
+	ErrImportRateLimit = errors.New("import rate limit reached")
+	// ErrTransactionLimit means the import would take the business past its stored-transaction cap.
+	ErrTransactionLimit = errors.New("transaction limit reached")
 	// ErrInternal wraps any unexpected failure; its message is fixed and the cause is reachable
 	// with errors.Unwrap for server-side logging only.
 	ErrInternal = errors.New("internal error")

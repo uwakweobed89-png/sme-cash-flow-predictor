@@ -271,12 +271,19 @@ func TestConcurrentIdenticalImports(t *testing.T) {
 	}
 	close(start)
 	wg.Wait()
-	inserted := 0
+	inserted, succeeded := 0, 0
 	for i := range errs {
+		if errors.Is(errs[i], ledger.ErrBusy) { // one running import per business
+			continue
+		}
 		if errs[i] != nil {
 			t.Fatalf("import %d failed: %v", i, errs[i])
 		}
+		succeeded++
 		inserted += results[i].RowsInserted
+	}
+	if succeeded == 0 {
+		t.Fatal("at least one racing import must win")
 	}
 	if inserted != 200 {
 		t.Fatalf("rows inserted across racing imports = %d, want exactly 200", inserted)
@@ -309,10 +316,18 @@ func TestOppositeRowOrderDoesNotDeadlock(t *testing.T) {
 	}
 	close(start)
 	wg.Wait()
+	succeeded := 0
 	for i, err := range errs {
+		if errors.Is(err, ledger.ErrBusy) { // one running import per business
+			continue
+		}
 		if err != nil {
 			t.Fatalf("import %d: %v (rows must be inserted in a fixed order to avoid deadlocks)", i, err)
 		}
+		succeeded++
+	}
+	if succeeded == 0 {
+		t.Fatal("at least one racing import must win")
 	}
 	if n := s.e.count(t, `SELECT count(*) FROM transactions WHERE business_id = $1`, s.biz); n != 300 {
 		t.Fatalf("stored %d rows, want 300", n)
@@ -354,12 +369,15 @@ func TestRacingImportsCannotPushABalanceOutOfRange(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	start := make(chan struct{})
+	// Two Service values stand in for two server instances; the in-process one-import-per-business
+	// guard cannot see across them, so only the database lock keeps the balance in range.
+	services := []*ledger.Service{s.e.svc, ledger.NewService(s.e.pool)}
 	for i, tag := range []string{"alpha", "beta"} {
 		wg.Add(1)
 		go func(i int, data string) {
 			defer wg.Done()
 			<-start
-			_, errs[i] = s.run(t, data)
+			_, errs[i] = services[i].ImportCSV(s.e.ctx, caller(s.owner), s.biz, s.acct, []byte(data))
 		}(i, file(tag))
 	}
 	close(start)
@@ -375,5 +393,69 @@ func TestRacingImportsCannotPushABalanceOutOfRange(t *testing.T) {
 	}
 	if _, err := s.e.svc.ListAccounts(s.e.ctx, s.biz); err != nil {
 		t.Fatalf("the account list must keep working: %v", err)
+	}
+}
+
+func TestImportsPerHourAreCapped(t *testing.T) {
+	s := setupImport(t)
+	s.e.svc.WithLimits(ledger.Limits{ImportsPerHour: 3, MaxTransactions: 1000})
+	for i := 0; i < 3; i++ {
+		if _, err := s.run(t, fmt.Sprintf("Date,Narration,Amount\n13/01/2026,n%d,5\n", i)); err != nil {
+			t.Fatalf("import %d: %v", i, err)
+		}
+	}
+	_, err := s.run(t, "Date,Narration,Amount\n13/01/2026,one too many,5\n")
+	if !errors.Is(err, ledger.ErrImportRateLimit) {
+		t.Fatalf("want ErrImportRateLimit, got %v", err)
+	}
+	if n := s.e.count(t, `SELECT count(*) FROM transactions WHERE business_id = $1`, s.biz); n != 3 {
+		t.Fatalf("a refused import stored rows: %d", n)
+	}
+	// Imports older than an hour stop counting.
+	if _, err := s.e.pool.Exec(s.e.ctx, `UPDATE imports SET created_at = now() - interval '61 minutes' WHERE business_id = $1`, s.biz); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.run(t, "Date,Narration,Amount\n13/01/2026,after the window,5\n"); err != nil {
+		t.Fatalf("the window should have reopened: %v", err)
+	}
+}
+
+func TestOtherBusinessesDoNotShareTheHourlyCap(t *testing.T) {
+	e := newEnv(t)
+	e.svc.WithLimits(ledger.Limits{ImportsPerHour: 1, MaxTransactions: 1000})
+	a, b := uuid.New(), uuid.New()
+	bizA, bizB := e.business(t, a), e.business(t, b)
+	acctA, acctB := e.account(t, bizA, "A"), e.account(t, bizB, "B")
+	data := []byte("Date,Narration,Amount\n13/01/2026,x,5\n")
+	if _, err := e.svc.ImportCSV(e.ctx, caller(a), bizA, acctA, data); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ImportCSV(e.ctx, caller(b), bizB, acctB, data); err != nil {
+		t.Fatalf("business B must not be limited by business A: %v", err)
+	}
+}
+
+func TestBusinessTransactionCap(t *testing.T) {
+	s := setupImport(t)
+	s.e.svc.WithLimits(ledger.Limits{ImportsPerHour: 100, MaxTransactions: 5})
+	three := "Date,Narration,Amount\n13/01/2026,a,1\n13/01/2026,b,2\n13/01/2026,c,3\n"
+	if _, err := s.run(t, three); err != nil {
+		t.Fatal(err)
+	}
+	// Three new rows would make six; refused whole, nothing stored.
+	_, err := s.run(t, "Date,Narration,Amount\n13/01/2026,d,4\n13/01/2026,e,5\n13/01/2026,f,6\n")
+	if !errors.Is(err, ledger.ErrTransactionLimit) {
+		t.Fatalf("want ErrTransactionLimit, got %v", err)
+	}
+	if n := s.e.count(t, `SELECT count(*) FROM transactions WHERE business_id = $1`, s.biz); n != 3 {
+		t.Fatalf("rows = %d, want 3", n)
+	}
+	// Re-importing known rows adds nothing, so it stays allowed at the cap.
+	if res, err := s.run(t, three); err != nil || res.RowsInserted != 0 {
+		t.Fatalf("a pure duplicate must not trip the cap: %+v %v", res, err)
+	}
+	// Two more rows reach exactly the cap and are allowed.
+	if _, err := s.run(t, "Date,Narration,Amount\n13/01/2026,g,7\n13/01/2026,h,8\n"); err != nil {
+		t.Fatalf("exactly at the cap is allowed: %v", err)
 	}
 }

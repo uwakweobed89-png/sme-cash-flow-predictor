@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,14 +19,35 @@ import (
 
 const maxConcurrentImports = 4
 
+// Limits caps what one business can import. The defaults suit a small business with years of history
+// and keep stored volume (and so database cost) bounded per tenant.
+type Limits struct {
+	ImportsPerHour  int
+	MaxTransactions int
+}
+
+func DefaultLimits() Limits { return Limits{ImportsPerHour: 20, MaxTransactions: 200_000} }
+
 type Service struct {
-	pool  *pgxpool.Pool
-	slots chan struct{} // bounds concurrent imports (memory and database load)
-	now   func() time.Time
+	pool     *pgxpool.Pool
+	slots    chan struct{} // bounds concurrent imports (memory and database load)
+	now      func() time.Time
+	limits   Limits
+	mu       sync.Mutex
+	inFlight map[uuid.UUID]struct{} // businesses with an import running in this process
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, slots: make(chan struct{}, maxConcurrentImports), now: time.Now}
+	return &Service{
+		pool: pool, slots: make(chan struct{}, maxConcurrentImports), now: time.Now,
+		limits: DefaultLimits(), inFlight: map[uuid.UUID]struct{}{},
+	}
+}
+
+// WithLimits replaces the per-business limits and returns the service. Call it before serving.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
 }
 
 // expose passes typed sentinels through and hides everything else (driver and SQL text) behind ErrInternal.
@@ -35,7 +57,7 @@ func expose(err error) error {
 	}
 	for _, known := range []error{
 		ErrNotFound, ErrForbidden, ErrInvalidAccount, ErrAccountExists, ErrAccountLimit,
-		ErrInvalidCursor, ErrInvalidLimit, ErrBusy, authz.ErrNoMembership,
+		ErrInvalidCursor, ErrInvalidLimit, ErrBusy, ErrImportRateLimit, ErrTransactionLimit, authz.ErrNoMembership,
 	} {
 		if errors.Is(err, known) {
 			return known

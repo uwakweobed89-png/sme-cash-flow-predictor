@@ -334,10 +334,18 @@ func TestConcurrentIdenticalUploadsOverHTTP(t *testing.T) {
 	}
 	close(start)
 	wg.Wait()
+	created := 0
 	for i, code := range codes {
-		if code != http.StatusCreated {
+		switch code {
+		case http.StatusCreated:
+			created++
+		case http.StatusTooManyRequests: // one running import per business
+		default:
 			t.Errorf("upload %d = %d", i, code)
 		}
+	}
+	if created == 0 {
+		t.Error("at least one racing upload must win")
 	}
 	if n := hn.count(`SELECT count(*) FROM transactions WHERE business_id = $1`, biz); n != 100 {
 		t.Fatalf("rows = %d, want 100", n)

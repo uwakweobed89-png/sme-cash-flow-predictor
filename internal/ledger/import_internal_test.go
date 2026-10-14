@@ -107,3 +107,27 @@ func TestServerErrorLogsTheCauseButNeverSendsIt(t *testing.T) {
 		t.Fatalf("the cause must never reach the client: %s", rec.Body.String())
 	}
 }
+
+func TestOnlyOneImportRunsPerBusiness(t *testing.T) {
+	svc := NewService(nil)
+	a, b := uuid.New(), uuid.New()
+	releaseA, err := svc.AcquireImportSlot(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AcquireImportSlot(a); !errors.Is(err, ErrBusy) {
+		t.Fatalf("a second import for the same business must be refused, got %v", err)
+	}
+	releaseB, err := svc.AcquireImportSlot(b)
+	if err != nil {
+		t.Fatalf("another business is unaffected: %v", err)
+	}
+	releaseB()
+	releaseA()
+	if _, err := svc.AcquireImportSlot(a); err != nil {
+		t.Fatalf("release must free the business: %v", err)
+	}
+	if len(svc.slots) != 1 {
+		t.Fatalf("a refused acquire must not leak a slot, in use = %d", len(svc.slots))
+	}
+}

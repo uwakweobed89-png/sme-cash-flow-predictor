@@ -142,7 +142,7 @@ func (h *handlers) importCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Take the slot before reading, so a full house is refused without buffering a 5 MiB body.
-	release, err := h.svc.AcquireImportSlot()
+	release, err := h.svc.AcquireImportSlot(h.businessID(r))
 	if err != nil {
 		h.fail(w, r, err, nil)
 		return
@@ -240,6 +240,11 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 		httpx.WriteError(w, r, http.StatusBadRequest, "invalid_request", "The cursor is not valid. Start again from the first page.")
 	case errors.Is(err, ErrInvalidLimit):
 		httpx.WriteError(w, r, http.StatusBadRequest, "invalid_request", "limit must be a whole number from 1 to 100.")
+	case errors.Is(err, ErrImportRateLimit):
+		w.Header().Set("Retry-After", "600")
+		httpx.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "This business has reached its hourly import limit. Try again later.")
+	case errors.Is(err, ErrTransactionLimit):
+		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "This import would take the business past its stored transaction limit. Nothing was saved.")
 	case errors.Is(err, ErrBusy):
 		w.Header().Set("Retry-After", "5")
 		httpx.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "Other imports are in progress. Wait a moment and try again.")

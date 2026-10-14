@@ -56,7 +56,7 @@ const insertTransactionsSQL = `
 // transactions inserts nothing and leaves the balance unchanged (the dedupe key and the unique
 // constraint make the second run a no-op). Any invalid row rejects the file with *RejectedError.
 func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
-	release, err := s.AcquireImportSlot()
+	release, err := s.AcquireImportSlot(businessID)
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -65,15 +65,31 @@ func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID
 }
 
 // AcquireImportSlot takes one of the bounded import slots without blocking and returns ErrBusy when
-// none is free. Callers that read an upload body must acquire first, so that the slots also bound the
-// memory held by uploads, and then call ImportCSVHoldingSlot.
-func (s *Service) AcquireImportSlot() (release func(), err error) {
-	select {
-	case s.slots <- struct{}{}:
-		return func() { <-s.slots }, nil
-	default:
+// none is free or this business already has an import running in this process. One import per
+// business keeps a single tenant from holding several slots. Callers that read an upload body must
+// acquire first, so that the slots also bound the memory held by uploads, and then call
+// ImportCSVHoldingSlot. The per-business guard is per process; across instances the account row
+// lock in the import transaction is what serialises writers.
+func (s *Service) AcquireImportSlot(businessID uuid.UUID) (release func(), err error) {
+	s.mu.Lock()
+	if _, busy := s.inFlight[businessID]; busy {
+		s.mu.Unlock()
 		return nil, ErrBusy
 	}
+	select {
+	case s.slots <- struct{}{}:
+		s.inFlight[businessID] = struct{}{}
+		s.mu.Unlock()
+	default:
+		s.mu.Unlock()
+		return nil, ErrBusy
+	}
+	return func() {
+		s.mu.Lock()
+		delete(s.inFlight, businessID)
+		s.mu.Unlock()
+		<-s.slots
+	}, nil
 }
 
 // ImportCSVHoldingSlot is ImportCSV for a caller that already holds a slot from AcquireImportSlot.
@@ -121,6 +137,15 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 			accountID, businessID).Scan(&one); err != nil {
 			return notFoundOr(err)
 		}
+		var recent int
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM imports WHERE business_id = $1 AND created_at > now() - interval '1 hour'`,
+			businessID).Scan(&recent); err != nil {
+			return err
+		}
+		if recent >= s.limits.ImportsPerHour {
+			return ErrImportRateLimit
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO imports (id, business_id, account_id, uploaded_by, file_sha256, byte_size, rows_total)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -132,6 +157,13 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 			CategorizerVersion, result.ImportID)
 		if err != nil {
 			return err
+		}
+		var stored int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
+			return err
+		}
+		if stored > s.limits.MaxTransactions {
+			return ErrTransactionLimit // rolls the whole import back
 		}
 		result.RowsInserted = int(tag.RowsAffected())
 		result.RowsDuplicate = len(rows) - result.RowsInserted
