@@ -17,7 +17,12 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/money"
 )
 
-const maxConcurrentImports = 4
+const (
+	maxConcurrentImports = 4
+	// maxConcurrentUploads bounds the memory held by request bodies being read (16 x 5 MiB). Uploads
+	// do not use import slots, so slow uploads cannot lock other tenants out of importing.
+	maxConcurrentUploads = 16
+)
 
 // Limits caps what one business can import. The defaults suit a small business with years of history
 // and keep stored volume (and so database cost) bounded per tenant.
@@ -35,12 +40,16 @@ type Service struct {
 	limits   Limits
 	mu       sync.Mutex
 	inFlight map[uuid.UUID]struct{} // businesses with an import running in this process
+
+	uploads     chan struct{}
+	uploadUsers map[uuid.UUID]struct{} // users with an upload being read in this process
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{
 		pool: pool, slots: make(chan struct{}, maxConcurrentImports), now: time.Now,
 		limits: DefaultLimits(), inFlight: map[uuid.UUID]struct{}{},
+		uploads: make(chan struct{}, maxConcurrentUploads), uploadUsers: map[uuid.UUID]struct{}{},
 	}
 }
 

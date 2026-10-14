@@ -18,6 +18,9 @@ import (
 )
 
 const (
+	// importTxTimeout bounds the whole import transaction (lock waits included), so the response is
+	// written before the write deadline the handler sets.
+	importTxTimeout        = 25 * time.Second
 	importStatementTimeout = "20s"
 	warnDateOrder          = "date_order_unconfirmed"
 )
@@ -61,7 +64,7 @@ func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID
 		return ImportResult{}, err
 	}
 	defer release()
-	return s.ImportCSVHoldingSlot(ctx, c, businessID, accountID, data)
+	return s.importHoldingSlot(ctx, c, businessID, accountID, data)
 }
 
 // AcquireImportSlot takes one of the bounded import slots without blocking and returns ErrBusy when
@@ -92,8 +95,33 @@ func (s *Service) AcquireImportSlot(businessID uuid.UUID) (release func(), err e
 	}, nil
 }
 
-// ImportCSVHoldingSlot is ImportCSV for a caller that already holds a slot from AcquireImportSlot.
-func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
+// AcquireUpload reserves capacity to buffer one upload body, one at a time per user and
+// maxConcurrentUploads in all, and returns ErrBusy otherwise. It is separate from the import slots so
+// that a slow upload holds memory only, never an import slot.
+func (s *Service) AcquireUpload(userID uuid.UUID) (release func(), err error) {
+	s.mu.Lock()
+	if _, busy := s.uploadUsers[userID]; busy {
+		s.mu.Unlock()
+		return nil, ErrBusy
+	}
+	select {
+	case s.uploads <- struct{}{}:
+		s.uploadUsers[userID] = struct{}{}
+		s.mu.Unlock()
+	default:
+		s.mu.Unlock()
+		return nil, ErrBusy
+	}
+	return func() {
+		s.mu.Lock()
+		delete(s.uploadUsers, userID)
+		s.mu.Unlock()
+		<-s.uploads
+	}, nil
+}
+
+// importHoldingSlot is ImportCSV for a caller that already holds a slot from AcquireImportSlot.
+func (s *Service) importHoldingSlot(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
 	parsed := csvingest.Parse(data, s.now(), csvingest.DefaultLimits())
 	if !parsed.OK() {
 		return ImportResult{}, &RejectedError{Errors: parsed.Errors, Truncated: parsed.Truncated}
@@ -122,6 +150,9 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 		result.Warnings = append(result.Warnings, warnDateOrder)
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, importTxTimeout)
+	defer cancel()
+	var refused error
 	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '`+importStatementTimeout+`'`); err != nil {
 			return err
@@ -146,11 +177,28 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 		if recent >= s.limits.ImportsPerHour {
 			return ErrImportRateLimit
 		}
+		// Refuse an import that would pass the row cap before inserting anything, so a business at its
+		// cap cannot cause insert-and-rollback churn. The refusal is committed as an import row with no
+		// inserted rows, so repeated attempts still count toward the hourly cap.
+		var stored, fresh int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM unnest($2::text[]) AS r(external_id)
+			WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = $1 AND t.source = 'csv' AND t.external_id = r.external_id)`,
+			accountID, externalIDs).Scan(&fresh); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO imports (id, business_id, account_id, uploaded_by, file_sha256, byte_size, rows_total)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			result.ImportID, businessID, accountID, c.UserID, fileHash, len(data), len(rows)); err != nil {
 			return err
+		}
+		if stored+fresh > s.limits.MaxTransactions {
+			refused = ErrTransactionLimit
+			return nil
 		}
 		tag, err := tx.Exec(ctx, insertTransactionsSQL,
 			businessID, accountID, externalIDs, days, amounts, narrations, categories, ruleIDs,
@@ -158,12 +206,11 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 		if err != nil {
 			return err
 		}
-		var stored int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
 			return err
 		}
 		if stored > s.limits.MaxTransactions {
-			return ErrTransactionLimit // rolls the whole import back
+			return ErrTransactionLimit // lost a race with another writer: roll the whole import back
 		}
 		result.RowsInserted = int(tag.RowsAffected())
 		result.RowsDuplicate = len(rows) - result.RowsInserted
@@ -184,6 +231,9 @@ func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID
 	})
 	if err != nil {
 		return ImportResult{}, expose(err)
+	}
+	if refused != nil {
+		return ImportResult{}, refused
 	}
 	return result, nil
 }

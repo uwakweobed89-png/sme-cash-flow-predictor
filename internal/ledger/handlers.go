@@ -141,13 +141,15 @@ func (h *handlers) importCSV(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, "payload_too_large", "Request body is too large.")
 		return
 	}
-	// Take the slot before reading, so a full house is refused without buffering a 5 MiB body.
-	release, err := h.svc.AcquireImportSlot(h.businessID(r))
+	// Reserve upload capacity before reading, so a full house is refused without buffering a 5 MiB
+	// body. Uploads hold no import slot, so a slow client cannot lock other tenants out of importing.
+	caller := h.caller(r)
+	releaseUpload, err := h.svc.AcquireUpload(caller.UserID)
 	if err != nil {
 		h.fail(w, r, err, nil)
 		return
 	}
-	defer release()
+	defer releaseUpload()
 	// The server-wide timeouts are shorter than a slow upload needs, and the write deadline must also
 	// outlast the read, or the response is cut off after the import has committed.
 	rc := http.NewResponseController(w)
@@ -163,7 +165,17 @@ func (h *handlers) importCSV(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
-	result, err := h.svc.ImportCSVHoldingSlot(r.Context(), h.caller(r), h.businessID(r), accountID, data)
+	// The body is in. Restart the write window so parsing and the transaction cannot outlast it.
+	if err := rc.SetWriteDeadline(time.Now().Add(h.writeGrace)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		h.logger.Warn("import write deadline not reset", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+	}
+	releaseSlot, err := h.svc.AcquireImportSlot(h.businessID(r))
+	if err != nil {
+		h.fail(w, r, err, nil)
+		return
+	}
+	defer releaseSlot()
+	result, err := h.svc.importHoldingSlot(r.Context(), caller, h.businessID(r), accountID, data)
 	if err != nil {
 		h.fail(w, r, err, &attempt{authz.ImportTransactions, "financial_account", accountID.String()})
 		return
@@ -251,8 +263,9 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 	default:
 		// internalError.Error() is fixed text; log the wrapped cause so a deadlock or timeout is diagnosable.
 		var logged error = err
-		if cause := errors.Unwrap(err); cause != nil {
-			logged = cause
+		var internal *internalError
+		if errors.As(err, &internal) && internal.cause != nil {
+			logged = internal.cause
 		}
 		h.logger.Error("request failed", "error", logged, "request_id", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
 		httpx.WriteError(w, r, http.StatusInternalServerError, "internal_error", "Something went wrong. Try again.")

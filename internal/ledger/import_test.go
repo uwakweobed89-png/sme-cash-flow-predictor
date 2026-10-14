@@ -459,3 +459,42 @@ func TestBusinessTransactionCap(t *testing.T) {
 		t.Fatalf("exactly at the cap is allowed: %v", err)
 	}
 }
+
+func TestOverCapImportIsRefusedBeforeAnyInsertAndStillCountsTowardTheHourlyCap(t *testing.T) {
+	s := setupImport(t)
+	s.e.svc.WithLimits(ledger.Limits{ImportsPerHour: 3, MaxTransactions: 3})
+	// Every statement that inserts into transactions leaves a mark, so a refusal that reached the
+	// INSERT (and rolled back) would be visible even though its rows are not.
+	if _, err := s.e.pool.Exec(s.e.ctx, `
+		CREATE TABLE insert_probe (n int);
+		CREATE FUNCTION probe() RETURNS trigger AS $$ BEGIN INSERT INTO insert_probe VALUES (1); RETURN NULL; END; $$ LANGUAGE plpgsql;
+		CREATE TRIGGER probe BEFORE INSERT ON transactions FOR EACH STATEMENT EXECUTE FUNCTION probe()`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.run(t, "Date,Narration,Amount\n13/01/2026,a,1\n13/01/2026,b,2\n13/01/2026,c,3\n"); err != nil {
+		t.Fatal(err)
+	}
+	over := "Date,Narration,Amount\n13/01/2026,d,4\n13/01/2026,e,5\n"
+	for i := 0; i < 2; i++ {
+		if _, err := s.run(t, over); !errors.Is(err, ledger.ErrTransactionLimit) {
+			t.Fatalf("attempt %d: want ErrTransactionLimit, got %v", i, err)
+		}
+	}
+	if n := s.e.count(t, `SELECT count(*) FROM insert_probe`); n != 1 {
+		t.Fatalf("refused imports must not reach the INSERT, probe fired %d times", n)
+	}
+	if _, err := s.run(t, over); !errors.Is(err, ledger.ErrImportRateLimit) {
+		t.Fatalf("refused attempts must count toward the hourly cap, got %v", err)
+	}
+	if n := s.e.count(t, `SELECT count(*) FROM transactions WHERE business_id = $1`, s.biz); n != 3 {
+		t.Fatalf("rows = %d, want 3", n)
+	}
+}
+
+func TestImportsAreIndexedByBusinessAndTime(t *testing.T) {
+	e := newEnv(t)
+	n := e.count(t, `SELECT count(*) FROM pg_indexes WHERE tablename = 'imports' AND indexdef LIKE '%(business_id, created_at%'`)
+	if n != 1 {
+		t.Fatalf("the hourly import count needs an index on (business_id, created_at), found %d", n)
+	}
+}
