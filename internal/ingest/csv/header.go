@@ -34,6 +34,15 @@ var aliasIndex = func() map[string]alias {
 	return m
 }()
 
+// directionHeaders name a column that says whether an amount is money in or out. With a single Amount
+// column such a column changes the meaning of every row, and the parser does not read it, so the file
+// is rejected instead of importing debits as income.
+var directionHeaders = map[string]bool{
+	"dr cr": true, "cr dr": true, "d c": true, "c d": true, "debit credit": true, "credit debit": true,
+	"type": true, "transaction type": true, "trans type": true, "txn type": true, "indicator": true,
+	"dc indicator": true, "dr cr indicator": true, "direction": true, "sign": true,
+}
+
 var headerNoise = regexp.MustCompile(`\([^)]*\)|[^a-z0-9 ]+`)
 
 // normHeader lower-cases, drops parenthesised units such as "(NGN)", punctuation and the naira sign,
@@ -69,8 +78,12 @@ func resolveColumns(header []string) (columns, []RowError) {
 	seen := map[string]bool{}
 	chosen := map[string]int{}
 	var errs []RowError
+	sawDirection := false
 	for i, cell := range header {
 		name := normHeader(cell)
+		if directionHeaders[name] {
+			sawDirection = true
+		}
 		a, known := aliasIndex[name]
 		if !known {
 			continue
@@ -95,6 +108,9 @@ func resolveColumns(header []string) (columns, []RowError) {
 	}
 	if cols.narration < 0 {
 		missing = append(missing, "narration")
+	}
+	if cols.amount >= 0 && sawDirection {
+		return cols, []RowError{fileError(1, "ambiguous_direction_column", "")}
 	}
 	hasSplit := cols.debit >= 0 && cols.credit >= 0
 	switch {

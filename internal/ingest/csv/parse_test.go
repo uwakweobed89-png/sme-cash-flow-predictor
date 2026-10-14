@@ -213,3 +213,56 @@ func TestBlankRowsAreIgnored(t *testing.T) {
 		t.Fatalf("%+v %+v", res.Rows, res.Errors)
 	}
 }
+
+func TestSingleAmountColumnWithDirectionColumnIsRejected(t *testing.T) {
+	cases := map[string]string{
+		"dr/cr":            "Date,Narration,Amount,DR/CR,Balance\n06/01/2026,NIP TRANSFER TO SUPPLIER,\"9,000.00\",DR,5\n",
+		"type":             "Transaction Date,Description,Amount,Type\n06/01/2026,RENT PAYMENT,\"500,000.00\",Debit\n",
+		"transaction type": "Date,Narration,Amount,Transaction Type\n06/01/2026,x,5,CR\n",
+		"cr/dr":            "Date,Narration,Amount,CR/DR\n06/01/2026,x,5,CR\n",
+		"debit/credit":     "Date,Narration,Amount,Debit/Credit\n06/01/2026,x,5,Debit\n",
+	}
+	for name, data := range cases {
+		res := parse([]byte(data))
+		if res.OK() || len(res.Errors) == 0 || res.Errors[0].Code != "ambiguous_direction_column" {
+			t.Errorf("%s: want ambiguous_direction_column, got ok=%v %+v", name, res.OK(), res.Errors)
+		}
+	}
+	// A split Debit and Credit file is unaffected, and so is a signed Amount file with unrelated columns.
+	if res := parse([]byte("Date,Narration,Debit,Credit,Balance\n06/01/2026,x,5,,10\n")); !res.OK() {
+		t.Errorf("split columns must still parse: %+v", res.Errors)
+	}
+	if res := parse([]byte("Date,Narration,Amount,Branch\n06/01/2026,x,-5,Yaba\n")); !res.OK() {
+		t.Errorf("unrelated extra columns must still parse: %+v", res.Errors)
+	}
+}
+
+func TestBalanceAndTotalRowsAreRejectedNotImported(t *testing.T) {
+	for _, narration := range []string{"Balance B/F", "BALANCE BROUGHT FORWARD", "Closing Balance", "Opening balance", "Balance C/F", "Total", "TOTAL DEBITS"} {
+		res := parse([]byte("Date,Narration,Debit,Credit\n01/01/2026," + narration + ",,\"2,000.00\"\n"))
+		if res.OK() || res.Errors[0].Code != "balance_row" {
+			t.Errorf("%q: want balance_row, got ok=%v %+v", narration, res.OK(), res.Errors)
+		}
+	}
+	for _, narration := range []string{"POS balance enquiry fee", "Totally Fresh Foods", "Transfer from Brother"} {
+		if res := parse([]byte("Date,Narration,Debit,Credit\n01/01/2026," + narration + ",,\"2,000.00\"\n")); !res.OK() {
+			t.Errorf("%q is an ordinary narration: %+v", narration, res.Errors)
+		}
+	}
+}
+
+func TestTruncatedOnlyWhenAnErrorWasActuallyDropped(t *testing.T) {
+	build := func(n int) Result {
+		lines := []string{"Date,Narration,Amount"}
+		for i := 0; i < n; i++ {
+			lines = append(lines, "99/99/2026,bad,5")
+		}
+		return parse(csvOf(lines...))
+	}
+	if res := build(100); len(res.Errors) != 100 || res.Truncated {
+		t.Errorf("exactly 100 errors: got %d truncated=%v", len(res.Errors), res.Truncated)
+	}
+	if res := build(101); len(res.Errors) != 100 || !res.Truncated {
+		t.Errorf("101 errors: got %d truncated=%v", len(res.Errors), res.Truncated)
+	}
+}

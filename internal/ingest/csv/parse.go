@@ -8,6 +8,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -57,29 +58,31 @@ type Result struct {
 func (r Result) OK() bool { return len(r.Errors) == 0 && len(r.Rows) > 0 }
 
 var messages = map[string]string{
-	"empty_file":               "The file is empty.",
-	"too_large":                "The file is larger than 5 MiB.",
-	"unsupported_encoding":     "The file is UTF-16. Save it as CSV UTF-8 and try again.",
-	"binary_file":              "The file is not a text CSV.",
-	"not_utf8":                 "The file is not UTF-8. Save it as CSV UTF-8 and try again.",
-	"wrong_delimiter":          "Columns must be separated by commas.",
-	"malformed_csv":            "The file has a quoting error near this line.",
-	"missing_header":           "A required column is missing from the header row.",
-	"duplicate_header":         "The same column name appears twice in the header row.",
-	"ambiguous_amount_columns": "Use either one Amount column or Debit and Credit columns, not both.",
-	"too_many_columns":         "The file has more than 50 columns.",
-	"too_many_rows":            "The file has more than 10,000 rows. Split it and import each part.",
-	"no_data_rows":             "The file has a header but no transactions.",
-	"column_count":             "This row has a different number of columns than the header.",
-	"row_too_long":             "This row is longer than 8 KiB.",
-	"invalid_date":             "The date is not a real date in DD/MM/YYYY, YYYY-MM-DD or DD Mon YYYY form.",
-	"date_month_first":         "This date looks like MM/DD/YYYY. Export dates as DD/MM/YYYY.",
-	"date_out_of_range":        "The date is before 2000 or in the future.",
-	"invalid_amount":           "The amount is not a valid naira amount.",
-	"zero_amount":              "The amount is zero.",
-	"both_debit_and_credit":    "Both Debit and Credit have an amount on this row.",
-	"negative_in_split_column": "Debit and Credit amounts must not be negative.",
-	"narration_too_long":       "The narration is longer than 500 characters.",
+	"empty_file":                 "The file is empty.",
+	"too_large":                  "The file is larger than 5 MiB.",
+	"unsupported_encoding":       "The file is UTF-16. Save it as CSV UTF-8 and try again.",
+	"binary_file":                "The file is not a text CSV.",
+	"not_utf8":                   "The file is not UTF-8. Save it as CSV UTF-8 and try again.",
+	"wrong_delimiter":            "Columns must be separated by commas.",
+	"malformed_csv":              "The file has a quoting error near this line.",
+	"missing_header":             "A required column is missing from the header row.",
+	"duplicate_header":           "The same column name appears twice in the header row.",
+	"ambiguous_amount_columns":   "Use either one Amount column or Debit and Credit columns, not both.",
+	"too_many_columns":           "The file has more than 50 columns.",
+	"too_many_rows":              "The file has more than 10,000 rows. Split it and import each part.",
+	"no_data_rows":               "The file has a header but no transactions.",
+	"column_count":               "This row has a different number of columns than the header.",
+	"row_too_long":               "This row is longer than 8 KiB.",
+	"invalid_date":               "The date is not a real date in DD/MM/YYYY, YYYY-MM-DD or DD Mon YYYY form.",
+	"date_month_first":           "This date looks like MM/DD/YYYY. Export dates as DD/MM/YYYY.",
+	"date_out_of_range":          "The date is before 2000 or in the future.",
+	"invalid_amount":             "The amount is not a valid naira amount.",
+	"zero_amount":                "The amount is zero.",
+	"both_debit_and_credit":      "Both Debit and Credit have an amount on this row.",
+	"negative_in_split_column":   "Debit and Credit amounts must not be negative.",
+	"narration_too_long":         "The narration is longer than 500 characters.",
+	"ambiguous_direction_column": "The file has one Amount column and a column that marks debits and credits. Export separate Debit and Credit columns, or a signed Amount.",
+	"balance_row":                "This looks like an opening, closing or total balance row, not a transaction. Remove it and upload again.",
 }
 
 func fileError(line int, code, detail string) RowError {
@@ -107,14 +110,10 @@ func Parse(data []byte, today time.Time, lim Limits) Result {
 // add records an error and reports whether parsing may continue.
 func (p *parser) add(e RowError) bool {
 	if len(p.res.Errors) >= p.lim.MaxErrors {
-		p.res.Truncated = true
+		p.res.Truncated = true // an error was refused, so the list is incomplete
 		return false
 	}
 	p.res.Errors = append(p.res.Errors, e)
-	if len(p.res.Errors) >= p.lim.MaxErrors {
-		p.res.Truncated = true
-		return false
-	}
 	return true
 }
 
@@ -231,6 +230,14 @@ func (p *parser) readError(err error) {
 	p.add(fileError(line, "malformed_csv", ""))
 }
 
+var balanceRowPattern = regexp.MustCompile(`^((opening|closing) balance|balance (b f|c f|bf|cf|brought forward|carried forward)|(brought|carried) forward|totals?( (debits?|credits?|withdrawals?|deposits?|amount))?$)`)
+
+// balanceRow reports narrations that label an opening, closing or total line. Some statements carry
+// these with a single filled amount cell, which would otherwise import as a real transaction.
+func balanceRow(narration string) bool {
+	return balanceRowPattern.MatchString(normHeader(narration))
+}
+
 func blank(rec []string) bool {
 	for _, f := range rec {
 		if strings.TrimSpace(f) != "" {
@@ -263,6 +270,9 @@ func (p *parser) parseRow(rec []string, line int, c columns) {
 	row.Narration = cleanText(rec[c.narration])
 	if utf8.RuneCountInString(row.Narration) > maxNarrationRunes {
 		reject("narration", "narration_too_long", "", row.Narration)
+	}
+	if balanceRow(row.Narration) {
+		reject("narration", "balance_row", "", row.Narration)
 	}
 	if c.reference >= 0 {
 		row.Reference = cleanText(rec[c.reference])
