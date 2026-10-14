@@ -111,3 +111,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - m2-ledger fast-forwarded into master and pushed to origin (head b94e19c) at the owner's request. The `ci` workflow succeeded on GitHub for that commit (gh run 38565370941).
 - NOT done: M2 has never run against Neon (migrations 00002 and 00003 untested there), no real bank CSV has been tried, and the latest changes had no third reviewer pass.
 - Next: owner steps to boot against Neon and import a CSV; send redacted real bank statements; create a Mono account before M3.
+
+## M2 Neon check result (owner, 2026-10-14, observed from pasted terminal output)
+- Against Neon with a real Supabase password-grant token (795 chars): create business and create account (201, opening and balance 0 NGN) worked; whether the DSN was the pooled endpoint was not stated.
+- CSV import of the 3-row synthetic statement: rows_inserted 3, rows_duplicate 0, balance 79950050 kobo, warnings []. Two re-imports of the same file: rows_inserted 0, rows_duplicate 3, balance unchanged. So migrations 00002 and 00003 ran on Neon (the account call returned 201) and idempotent re-import works there.
+- A first account call returned 404 because the BIZ variable still held a placeholder; not an API fault.
+- Two businesses named "CSV Check" now exist (duplicate create) plus "Pooled Check"; the account "GTBank Main" holds the 3 test transactions.
+- NOT yet checked: transaction read-back and pagination over HTTP on Neon, the 422 rejection response, a real bank CSV, and migration log lines (not pasted). stmt.csv sits untracked in the repo root; do not commit it.
