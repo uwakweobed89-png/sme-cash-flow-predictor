@@ -1,0 +1,140 @@
+// internal/ledger/import.go
+package ledger
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"sort"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	csvingest "github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ingest/csv"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/money"
+)
+
+const (
+	importStatementTimeout = "20s"
+	warnDateOrder          = "date_order_unconfirmed"
+)
+
+type ImportResult struct {
+	ImportID      uuid.UUID   `json:"import_id"`
+	RowsTotal     int         `json:"rows_total"`
+	RowsInserted  int         `json:"rows_inserted"`
+	RowsDuplicate int         `json:"rows_duplicate"`
+	Balance       money.Money `json:"balance"`
+	Warnings      []string    `json:"warnings"`
+}
+
+// importState is the audit snapshot: ids, hashes and counts only, never narrations or amounts.
+type importState struct {
+	ImportID      uuid.UUID `json:"import_id"`
+	AccountID     uuid.UUID `json:"account_id"`
+	FileSHA256    string    `json:"file_sha256"`
+	Bytes         int       `json:"bytes"`
+	RowsTotal     int       `json:"rows_total"`
+	RowsInserted  int       `json:"rows_inserted"`
+	RowsDuplicate int       `json:"rows_duplicate"`
+}
+
+const insertTransactionsSQL = `
+	INSERT INTO transactions
+		(business_id, account_id, source, external_id, posted_on, amount_kobo, narration,
+		 category, category_rule, categorizer_version, import_id)
+	SELECT $1::uuid, $2::uuid, 'csv', r.external_id, r.posted_on, r.amount_kobo, r.narration,
+	       r.category, r.rule, $9::int, $10::uuid
+	FROM unnest($3::text[], $4::date[], $5::bigint[], $6::text[], $7::text[], $8::text[])
+	     AS r(external_id, posted_on, amount_kobo, narration, category, rule)
+	ON CONFLICT (account_id, source, external_id) DO NOTHING`
+
+// ImportCSV validates the whole file, then stores it in one transaction. Re-importing the same
+// transactions inserts nothing and leaves the balance unchanged (the dedupe key and the unique
+// constraint make the second run a no-op). Any invalid row rejects the file with *RejectedError.
+func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		return ImportResult{}, ErrBusy
+	}
+
+	parsed := csvingest.Parse(data, s.now(), csvingest.DefaultLimits())
+	if !parsed.OK() {
+		return ImportResult{}, &RejectedError{Errors: parsed.Errors, Truncated: parsed.Truncated}
+	}
+
+	// A fixed insertion order stops two overlapping imports from locking the same keys in
+	// opposite orders and deadlocking.
+	rows := append([]csvingest.Row(nil), parsed.Rows...)
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ExternalID < rows[j].ExternalID })
+	externalIDs := make([]string, len(rows))
+	days := make([]time.Time, len(rows))
+	amounts := make([]int64, len(rows))
+	narrations := make([]string, len(rows))
+	categories := make([]string, len(rows))
+	ruleIDs := make([]string, len(rows))
+	for i, row := range rows {
+		category, ruleID := Categorize(row.Narration, row.Amount)
+		externalIDs[i], days[i], amounts[i], narrations[i] = row.ExternalID, row.PostedOn, int64(row.Amount), row.Narration
+		categories[i], ruleIDs[i] = string(category), ruleID
+	}
+	sum := sha256.Sum256(data)
+	fileHash := hex.EncodeToString(sum[:])
+
+	result := ImportResult{ImportID: uuid.New(), RowsTotal: len(rows), Warnings: []string{}}
+	if parsed.NumericDates && !parsed.DayFirstProven {
+		result.Warnings = append(result.Warnings, warnDateOrder)
+	}
+
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '`+importStatementTimeout+`'`); err != nil {
+			return err
+		}
+		if err := requireRole(ctx, tx, c, businessID, authz.ImportTransactions); err != nil {
+			return err
+		}
+		var one int
+		if err := tx.QueryRow(ctx, `
+			SELECT 1 FROM financial_accounts WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL FOR SHARE`,
+			accountID, businessID).Scan(&one); err != nil {
+			return notFoundOr(err)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO imports (id, business_id, account_id, uploaded_by, file_sha256, byte_size, rows_total)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			result.ImportID, businessID, accountID, c.UserID, fileHash, len(data), len(rows)); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, insertTransactionsSQL,
+			businessID, accountID, externalIDs, days, amounts, narrations, categories, ruleIDs,
+			CategorizerVersion, result.ImportID)
+		if err != nil {
+			return err
+		}
+		result.RowsInserted = int(tag.RowsAffected())
+		result.RowsDuplicate = len(rows) - result.RowsInserted
+		if _, err := tx.Exec(ctx, `UPDATE imports SET rows_inserted = $2, rows_duplicate = $3 WHERE id = $1`,
+			result.ImportID, result.RowsInserted, result.RowsDuplicate); err != nil {
+			return err
+		}
+		balance, err := accountBalance(ctx, tx, businessID, accountID)
+		if err != nil {
+			return err
+		}
+		result.Balance = money.NGN(balance)
+		return auditAllowed(ctx, tx, c, businessID, "import", result.ImportID.String(), string(authz.ImportTransactions), nil,
+			importState{
+				ImportID: result.ImportID, AccountID: accountID, FileSHA256: fileHash, Bytes: len(data),
+				RowsTotal: result.RowsTotal, RowsInserted: result.RowsInserted, RowsDuplicate: result.RowsDuplicate,
+			})
+	})
+	if err != nil {
+		return ImportResult{}, expose(err)
+	}
+	return result, nil
+}
