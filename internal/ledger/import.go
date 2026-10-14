@@ -56,13 +56,28 @@ const insertTransactionsSQL = `
 // transactions inserts nothing and leaves the balance unchanged (the dedupe key and the unique
 // constraint make the second run a no-op). Any invalid row rejects the file with *RejectedError.
 func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
+	release, err := s.AcquireImportSlot()
+	if err != nil {
+		return ImportResult{}, err
+	}
+	defer release()
+	return s.ImportCSVHoldingSlot(ctx, c, businessID, accountID, data)
+}
+
+// AcquireImportSlot takes one of the bounded import slots without blocking and returns ErrBusy when
+// none is free. Callers that read an upload body must acquire first, so that the slots also bound the
+// memory held by uploads, and then call ImportCSVHoldingSlot.
+func (s *Service) AcquireImportSlot() (release func(), err error) {
 	select {
 	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
+		return func() { <-s.slots }, nil
 	default:
-		return ImportResult{}, ErrBusy
+		return nil, ErrBusy
 	}
+}
 
+// ImportCSVHoldingSlot is ImportCSV for a caller that already holds a slot from AcquireImportSlot.
+func (s *Service) ImportCSVHoldingSlot(ctx context.Context, c Caller, businessID, accountID uuid.UUID, data []byte) (ImportResult, error) {
 	parsed := csvingest.Parse(data, s.now(), csvingest.DefaultLimits())
 	if !parsed.OK() {
 		return ImportResult{}, &RejectedError{Errors: parsed.Errors, Truncated: parsed.Truncated}
@@ -98,9 +113,11 @@ func (s *Service) ImportCSV(ctx context.Context, c Caller, businessID, accountID
 		if err := requireRole(ctx, tx, c, businessID, authz.ImportTransactions); err != nil {
 			return err
 		}
+		// FOR UPDATE serialises imports into one account, so the range check on the balance below sees
+		// every committed row. A shared lock let two imports each pass the check and overflow together.
 		var one int
 		if err := tx.QueryRow(ctx, `
-			SELECT 1 FROM financial_accounts WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL FOR SHARE`,
+			SELECT 1 FROM financial_accounts WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL FOR UPDATE`,
 			accountID, businessID).Scan(&one); err != nil {
 			return notFoundOr(err)
 		}

@@ -23,12 +23,19 @@ import (
 
 // importReadTimeout replaces the server-wide 15s ReadTimeout for one upload, so a 5 MiB file on a
 // slow phone connection can finish. The body is still capped at csvingest.MaxFileBytes.
-const importReadTimeout = 90 * time.Second
+const (
+	importReadTimeout = 90 * time.Second
+	// importWriteGrace is added to the read timeout for the write deadline, so the response to a slow
+	// upload is not cut off by the server-wide WriteTimeout after the import has committed.
+	importWriteGrace = 30 * time.Second
+)
 
 type handlers struct {
-	svc     *Service
-	auditor audit.Execer
-	logger  *slog.Logger
+	svc         *Service
+	auditor     audit.Execer
+	logger      *slog.Logger
+	readTimeout time.Duration
+	writeGrace  time.Duration
 }
 
 // attempt describes a state-changing action for the denied audit row: ids and the action name only.
@@ -48,7 +55,7 @@ func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger 
 	if logger == nil {
 		logger = slog.Default()
 	}
-	h := &handlers{svc: svc, auditor: auditor, logger: logger}
+	h := &handlers{svc: svc, auditor: auditor, logger: logger, readTimeout: importReadTimeout, writeGrace: importWriteGrace}
 	req := func(a authz.Action) func(http.Handler) http.Handler {
 		return authz.Require(lookup, auditor, logger, a)
 	}
@@ -134,14 +141,29 @@ func (h *handlers) importCSV(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, "payload_too_large", "Request body is too large.")
 		return
 	}
-	// The server-wide read timeout is shorter than a slow upload needs. An unsupported writer is ignored.
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(importReadTimeout))
+	// Take the slot before reading, so a full house is refused without buffering a 5 MiB body.
+	release, err := h.svc.AcquireImportSlot()
+	if err != nil {
+		h.fail(w, r, err, nil)
+		return
+	}
+	defer release()
+	// The server-wide timeouts are shorter than a slow upload needs, and the write deadline must also
+	// outlast the read, or the response is cut off after the import has committed.
+	rc := http.NewResponseController(w)
+	deadline := time.Now().Add(h.readTimeout)
+	if err := rc.SetReadDeadline(deadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		h.logger.Warn("import read deadline not extended", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+	}
+	if err := rc.SetWriteDeadline(deadline.Add(h.writeGrace)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		h.logger.Warn("import write deadline not extended", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, csvingest.MaxFileBytes))
 	if err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
-	result, err := h.svc.ImportCSV(r.Context(), h.caller(r), h.businessID(r), accountID, data)
+	result, err := h.svc.ImportCSVHoldingSlot(r.Context(), h.caller(r), h.businessID(r), accountID, data)
 	if err != nil {
 		h.fail(w, r, err, &attempt{authz.ImportTransactions, "financial_account", accountID.String()})
 		return
@@ -222,7 +244,12 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 		w.Header().Set("Retry-After", "5")
 		httpx.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "Other imports are in progress. Wait a moment and try again.")
 	default:
-		h.logger.Error("request failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
+		// internalError.Error() is fixed text; log the wrapped cause so a deadlock or timeout is diagnosable.
+		var logged error = err
+		if cause := errors.Unwrap(err); cause != nil {
+			logged = cause
+		}
+		h.logger.Error("request failed", "error", logged, "request_id", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
 		httpx.WriteError(w, r, http.StatusInternalServerError, "internal_error", "Something went wrong. Try again.")
 	}
 }

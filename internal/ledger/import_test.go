@@ -318,3 +318,62 @@ func TestOppositeRowOrderDoesNotDeadlock(t *testing.T) {
 		t.Fatalf("stored %d rows, want 300", n)
 	}
 }
+
+func TestRacingImportsCannotPushABalanceOutOfRange(t *testing.T) {
+	s := setupImport(t)
+	const margin = 70000 // kobo left below the int64 maximum; each file below adds 50000
+	// The per-row CHECK would need ~920k rows to reach the ceiling, so this throwaway test database drops it.
+	if _, err := s.e.pool.Exec(s.e.ctx, `
+		DO $$ DECLARE c text; BEGIN
+			FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'transactions'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%amount_kobo%'
+			LOOP EXECUTE format('ALTER TABLE transactions DROP CONSTRAINT %I', c); END LOOP;
+		END $$`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.e.pool.Exec(s.e.ctx, `
+		INSERT INTO transactions (business_id, account_id, source, external_id, posted_on, amount_kobo, narration, category, category_rule, categorizer_version)
+		VALUES ($1, $2, 'csv', 'seed', DATE '2026-01-01', 9223372036854775807 - $3::bigint, 'seed', 'uncategorized', 'none', 1)`,
+		s.biz, s.acct, margin); err != nil {
+		t.Fatal(err)
+	}
+	// Hold each import after its balance check and before its commit, so without a per-account
+	// exclusive lock both checks run before either commit.
+	if _, err := s.e.pool.Exec(s.e.ctx, `
+		CREATE FUNCTION slow_audit() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NEW; END; $$ LANGUAGE plpgsql;
+		CREATE TRIGGER slow_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION slow_audit()`); err != nil {
+		t.Fatal(err)
+	}
+	file := func(tag string) string {
+		var b strings.Builder
+		b.WriteString("Date,Narration,Amount\n")
+		for i := 0; i < 100; i++ {
+			fmt.Fprintf(&b, "13/01/2026,%s %d,5.00\n", tag, i)
+		}
+		return b.String()
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	start := make(chan struct{})
+	for i, tag := range []string{"alpha", "beta"} {
+		wg.Add(1)
+		go func(i int, data string) {
+			defer wg.Done()
+			<-start
+			_, errs[i] = s.run(t, data)
+		}(i, file(tag))
+	}
+	close(start)
+	wg.Wait()
+	succeeded := 0
+	for _, err := range errs {
+		if err == nil {
+			succeeded++
+		}
+	}
+	if succeeded != 1 {
+		t.Fatalf("exactly one of two racing imports fits under the ceiling, got %d successes: %v", succeeded, errs)
+	}
+	if _, err := s.e.svc.ListAccounts(s.e.ctx, s.biz); err != nil {
+		t.Fatalf("the account list must keep working: %v", err)
+	}
+}
