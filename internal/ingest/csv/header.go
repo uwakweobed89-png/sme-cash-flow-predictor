@@ -38,9 +38,10 @@ var aliasIndex = func() map[string]alias {
 // column such a column changes the meaning of every row, and the parser does not read it, so the file
 // is rejected instead of importing debits as income.
 var directionHeaders = map[string]bool{
-	"dr cr": true, "cr dr": true, "d c": true, "c d": true, "debit credit": true, "credit debit": true,
-	"type": true, "transaction type": true, "trans type": true, "txn type": true, "indicator": true,
-	"dc indicator": true, "dr cr indicator": true, "direction": true, "sign": true,
+	"dr cr": true, "cr dr": true, "d c": true, "c d": true, "drcr": true, "crdr": true, "dc": true,
+	"debit credit": true, "credit debit": true, "debit or credit": true, "indicator": true,
+	"dc indicator": true, "dr cr indicator": true, "dr cr flag": true, "d c flag": true,
+	"debit credit indicator": true, "cr dr indicator": true, "direction": true, "sign": true,
 }
 
 var headerNoise = regexp.MustCompile(`\([^)]*\)|[^a-z0-9 ]+`)
@@ -54,6 +55,11 @@ func normHeader(s string) string {
 }
 
 type columns struct{ date, narration, reference, amount, debit, credit int }
+
+// mapped reports whether the parser reads column index i.
+func (c columns) mapped(i int) bool {
+	return i == c.date || i == c.narration || i == c.reference || i == c.amount || i == c.debit || i == c.credit
+}
 
 func (c *columns) set(canonical string, index int) {
 	switch canonical {

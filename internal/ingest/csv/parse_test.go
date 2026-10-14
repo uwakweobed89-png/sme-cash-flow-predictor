@@ -266,3 +266,48 @@ func TestTruncatedOnlyWhenAnErrorWasActuallyDropped(t *testing.T) {
 		t.Errorf("101 errors: got %d truncated=%v", len(res.Errors), res.Truncated)
 	}
 }
+
+func TestDirectionColumnsAreCaughtByNameVariantsAndByValues(t *testing.T) {
+	headers := []string{"Tran Type", "TRAN_TYPE", "PART_TRAN_TYPE", "Entry", "Entry Type", "DrCr", "DRCR",
+		"Debit/Credit Indicator", "Cr/Dr Indicator", "D/C Flag", "Dr/Cr Flag", "Transaction Indicator",
+		"Posting Type", "Debit or Credit", "Mode", "Movement", "", "Something Unforeseen"}
+	for _, header := range headers {
+		data := "Date,Narration,Amount," + header + "\n06/01/2026,RENT PAYMENT,\"500,000.00\",D\n07/01/2026,SALES,\"1,000.00\",CR\n"
+		res := parse([]byte(data))
+		if res.OK() || res.Errors[0].Code != "ambiguous_direction_column" {
+			t.Errorf("header %q: want ambiguous_direction_column, got ok=%v %+v", header, res.OK(), res.Errors)
+		}
+	}
+	// A column of channel values is not a direction column, and a split-column file never trips the check.
+	if res := parse([]byte("Date,Narration,Amount,Channel\n06/01/2026,x,-5,POS\n07/01/2026,y,6,Transfer\n")); !res.OK() {
+		t.Errorf("channel values must parse: %+v", res.Errors)
+	}
+	if res := parse([]byte("Date,Narration,Debit,Credit,Flag\n06/01/2026,x,5,,D\n")); !res.OK() {
+		t.Errorf("split columns do not need a direction marker: %+v", res.Errors)
+	}
+	// A Type column holding words other than debit or credit is allowed with a signed Amount.
+	if res := parse([]byte("Date,Narration,Amount,Type\n06/01/2026,x,-5,POS\n")); !res.OK() {
+		t.Errorf("a Type column with channel values must parse: %+v", res.Errors)
+	}
+}
+
+func TestBalanceRowAbbreviationsAreRejected(t *testing.T) {
+	for _, narration := range []string{"BAL B/F", "Bal B/F", "Opening Bal", "OPENING BAL.", "Closing Bal", "Balance Brought Fwd",
+		"Brought Fwd", "Bal. C/F", "B/F", "B/FWD", "Balance Forward", "Grand Total", "Sub Total", "Subtotal",
+		"Total Debit/Credit", "Total Lodgement(s)", "Opening balance as at 01/01/2026", "Closing Balance"} {
+		res := parse([]byte("Date,Narration,Debit,Credit\n01/01/2026,\"" + narration + "\",,\"2,000.00\"\n"))
+		if res.OK() || res.Errors[0].Code != "balance_row" {
+			t.Errorf("%q: want balance_row, got ok=%v %+v", narration, res.OK(), res.Errors)
+		}
+	}
+}
+
+func TestBalanceLikeWordsInRealNarrationsAreNotRejected(t *testing.T) {
+	for _, narration := range []string{"Balance CFAO Motors payment", "BALANCE B FOODS LTD", "Balance BF Suites hotel",
+		"Opening balance for new shop stock", "Brought forward invoice 123 settlement", "Totally Fresh Foods", "POS balance enquiry fee"} {
+		res := parse([]byte("Date,Narration,Debit,Credit\n01/01/2026,\"" + narration + "\",,\"2,000.00\"\n"))
+		if !res.OK() {
+			t.Errorf("%q is an ordinary narration: %+v", narration, res.Errors)
+		}
+	}
+}

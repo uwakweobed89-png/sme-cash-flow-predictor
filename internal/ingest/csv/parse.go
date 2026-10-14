@@ -89,11 +89,16 @@ func fileError(line int, code, detail string) RowError {
 	return RowError{Line: line, Code: code, Detail: detail, Message: messages[code]}
 }
 
+// directionValues are the cell values of a column that marks each row as money in or out.
+var directionValues = map[string]bool{"d": true, "c": true, "dr": true, "cr": true, "debit": true, "credit": true}
+
 type parser struct {
-	lim   Limits
-	today time.Time
-	res   Result
-	total int
+	dirCandidate []bool // per column: not read by the parser, and every non-empty cell so far is a direction value
+	dirSeen      []bool
+	lim          Limits
+	today        time.Time
+	res          Result
+	total        int
 }
 
 // Parse validates and reads a whole statement. data must already be size-capped by the caller
@@ -167,6 +172,10 @@ func (p *parser) run(data []byte) {
 		return
 	}
 
+	p.dirCandidate, p.dirSeen = make([]bool, len(header)), make([]bool, len(header))
+	for i := range header {
+		p.dirCandidate[i] = !cols.mapped(i)
+	}
 	for {
 		rec, line, size, err := p.next(r)
 		if errors.Is(err, io.EOF) {
@@ -196,10 +205,15 @@ func (p *parser) run(data []byte) {
 			}
 			continue
 		}
+		p.trackDirection(rec)
 		p.parseRow(rec, line, cols)
 		if p.res.Truncated {
 			return
 		}
+	}
+	if cols.amount >= 0 && p.hasDirectionColumn() {
+		p.add(fileError(1, "ambiguous_direction_column", ""))
+		return
 	}
 	if p.total == 0 {
 		p.add(fileError(0, "no_data_rows", ""))
@@ -230,12 +244,44 @@ func (p *parser) readError(err error) {
 	p.add(fileError(line, "malformed_csv", ""))
 }
 
-var balanceRowPattern = regexp.MustCompile(`^((opening|closing) balance|balance (b f|c f|bf|cf|brought forward|carried forward)|(brought|carried) forward|totals?( (debits?|credits?|withdrawals?|deposits?|amount))?$)`)
+var balanceRowPattern = regexp.MustCompile(`^(` +
+	`((opening|closing) bal(ance)?( (as )?(at|on|of) .*)?)|` +
+	`((bal(ance)? )?(b f|c f|bf|cf|b fwd|c fwd|bfwd|cfwd|forward|brought (forward|fwd)|carried (forward|fwd)))|` +
+	`(((grand |sub ?)?totals?)( (debits?|credits?|debit credit|credit debit|withdrawals?|deposits?|lodgements?|amount))?)` +
+	`)$`)
 
 // balanceRow reports narrations that label an opening, closing or total line. Some statements carry
 // these with a single filled amount cell, which would otherwise import as a real transaction.
 func balanceRow(narration string) bool {
 	return balanceRowPattern.MatchString(normHeader(narration))
+}
+
+// trackDirection notes, for every column the parser does not read, whether its cells so far are all
+// debit or credit markers. A single Amount column next to such a column would import every outflow as
+// income, whatever the column is called.
+func (p *parser) trackDirection(rec []string) {
+	for i, cell := range rec {
+		if !p.dirCandidate[i] {
+			continue
+		}
+		value := strings.ToLower(strings.TrimSpace(cell))
+		switch {
+		case value == "":
+		case directionValues[value]:
+			p.dirSeen[i] = true
+		default:
+			p.dirCandidate[i] = false
+		}
+	}
+}
+
+func (p *parser) hasDirectionColumn() bool {
+	for i := range p.dirCandidate {
+		if p.dirCandidate[i] && p.dirSeen[i] {
+			return true
+		}
+	}
+	return false
 }
 
 func blank(rec []string) bool {
