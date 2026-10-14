@@ -70,6 +70,19 @@ Test weaknesses to fix:
 - [ ] Concurrent-loser ErrForbidden has no deterministic test; route-gating mutation test is fragile on a zero-value T
 - [ ] Authz matrix: package-level role slices are mutable; TestDefaultDeny lacks an empty action and unknown role over all actions
 
+## From M2 (ledger and CSV import)
+- [ ] Real bank CSV samples (GTBank, Access, Zenith, Moniepoint, OPay) to check header aliases, fixtures and categorizer keywords; all current ones are synthetic guesses
+- [ ] Pending versus posted: no status column rule yet
+- [ ] Footer rows such as "Total" or "Closing balance" are rejected today
+- [ ] Account rename and soft delete endpoints
+- [ ] Import history listing (GET /imports)
+- [ ] Weight the per-user rate limit by upload bytes
+- [ ] Narration edited by the bank later imports as a new row (no fuzzy dedupe); document or handle
+- [ ] Any future CSV export must neutralise formula cells (prefix =, +, -, @, tab, CR with a single quote)
+- [ ] Optional Supabase Storage retention of uploaded files (only SHA-256, size and counts are kept now)
+- [ ] Verify Render's read timeouts allow a 5 MiB upload (handler extends its own read deadline to 90s; untested)
+- [ ] Add a test for the 90s import read-deadline override
+
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
 - [ ] TimescaleDB when time-series volume justifies it
@@ -80,3 +93,5 @@ Test weaknesses to fix:
 - [ ] Legal review of CBN open banking and NDPA obligations before selling
 
 - [ ] Intermittent test failures when all packages run in parallel on Windows: internal/audit failed once (rootless Docker not supported, daemon busy) and internal/server failed once on a full `go test ./...` (failing test not captured); both passed on an immediate re-run (2026-10-09). Investigate: run with `-p 1` or limit container concurrency, and capture the failing test name next time.
+
+- [ ] Flaky: internal/server TestUserLimitKeysOnVerifiedUserNotIP fails intermittently (1 of 15 isolated runs, and once in a full run on 2026-10-14). It sends 605 requests and allows only 5 tokens of refill margin (0.5s at 10 tokens/s), so a slow loop refills past it. Not confirmed on master. Fix by widening the margin or using a limiter with an injectable clock.

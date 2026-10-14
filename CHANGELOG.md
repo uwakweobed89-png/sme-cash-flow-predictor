@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-14 (M2 ledger and CSV import, branch m2-ledger, not merged)
+- Money: integer-kobo type and strict NGN amount parser. Ledger schema (migration 00002): financial accounts, imports, transactions with a unique dedupe key per account. CSV parser with limits and row-level errors, dedupe keys (v1), versioned rule-based categorizer.
+- Ledger service and routes: accounts (create, list with computed balance), idempotent all-or-nothing CSV import in one transaction, cursor-paged transaction reads. Authz matrix grows to 30 actions (`create_financial_account`, `import_transactions`).
+- API: `httpx.WriteErrorDetails` adds `error.details`; `business.Routes` takes variadic mounts; `server.Deps` gains `Ledger`. `{business_id}` routes grow from 7 to 12.
+- Tests: end-to-end isolation, role, hostile-upload, pagination and concurrent-upload tests in internal/server/ledger_integration_test.go. Fixed a wrong kobo expectation in TestOverlappingStatementsUnion.
+- No new dependencies.
+
 ## 2026-10-09 (verification, docs only)
 - Owner ran the real Supabase token check and a boot against Neon: migration, /healthz, /me, create and list business all passed; tampered and forged tokens returned 401. Corrected plan step 5 (changing the last signature character does not invalidate an ES256 token). Details in PROJECT_STATUS.md.
 - Added a test that the JWKS verifier keeps verifying cached keys during a JWKS outage and still rejects unknown kids. No new dependencies.

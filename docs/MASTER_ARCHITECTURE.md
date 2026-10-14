@@ -616,6 +616,8 @@ Businesses:    GET, POST, GET{id}, PATCH{id}, DELETE{id}
 Members:       GET, POST invite, PATCH role, DELETE
 Connections:   GET, POST, DELETE, POST sync
 Webhooks:      POST /webhooks/{provider}  (HMAC-verified)
+Accounts:      GET, POST                  (create_financial_account)
+Imports:       POST /accounts/{id}/imports (raw text/csv body, import_transactions)
 Transactions:  GET, GET{id}               (read-only in MVP)
 Invoices:      GET, POST, GET{id}, PATCH{id}, DELETE{id}
 Forecasts:     GET current, POST run, GET history, GET{id}
@@ -684,6 +686,19 @@ Implementation note (M1, deviation from a trailing audit middleware): an allowed
 ```
 
 ---
+
+### CSV import contract (M2)
+
+Route: `POST /api/v1/businesses/{business_id}/accounts/{account_id}/imports`, raw body, `Content-Type` one of `text/csv`, `application/csv`, `application/vnd.ms-excel`, `text/plain` (otherwise 415). Returns 201 with `import_id`, `rows_total`, `rows_inserted`, `rows_duplicate`, `balance` and `warnings` (always an array).
+
+- **Dedupe key (v1).** Posting date, signed amount in kobo, narration (lower-cased, whitespace collapsed, control characters removed), the optional reference column (same normalisation), plus an occurrence number among identical rows in the same file, so two genuine identical charges on one day both survive and re-import gives them the same keys. The running balance column is not part of the key. The key is versioned `v1`; changing it later would duplicate history, so a change needs a new version and a migration plan. Limitation: if a bank edits a narration later, the edited row imports as a new row.
+- **All or nothing.** Any invalid row rejects the whole file with 422 and nothing is saved (no import row, no transactions, no audit row). Re-import is idempotent, so fix and upload again.
+- **Limits.** 5 MiB body (413 above), 10,000 rows, 50 columns, 8 KiB per record, 100 reported row errors (`truncated: true` when more), 4 concurrent imports (429 `rate_limited` with `Retry-After` when busy), 20 accounts per business, narrations over 500 characters rejected.
+- **Dates.** DD/MM/YYYY (also `-` and `.`), YYYY-MM-DD, DD Mon YYYY, each with an optional trailing clock time that is validated and ignored. Two-digit years, time zones and month-first dates are errors. If numeric dates never show a day above 12, the import succeeds with warning `date_order_unconfirmed`.
+- **Amounts.** NGN only: optional naira sign, `NGN` or `N`, thousands separators in strict groups of three, at most two decimals. Exponents, other currencies and ambiguous forms are errors. Stored as integer kobo; no floating point.
+- **422 shape.** `error.code = "unprocessable"`, `error.details = {"rows": [{"line", "column", "code", "detail"}], "truncated": bool}`. Details carry fixed codes, never row content or driver text.
+- **Audit.** One allowed `import_transactions` row per successful import holding ids, file SHA-256, byte size and counts only; never narrations or amounts. Denied attempts are audited once the caller is a member without the role.
+- **Future exports.** Any CSV export must neutralise formula cells: prefix a cell starting with `=`, `+`, `-`, `@`, tab or carriage return with a single quote.
 
 ## 12. Security Architecture
 
