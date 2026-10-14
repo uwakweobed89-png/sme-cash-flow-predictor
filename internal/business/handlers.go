@@ -31,7 +31,8 @@ type attempt struct {
 // Routes mounts the business endpoints under /businesses. The caller supplies authentication.
 // Every {business_id} route passes through authz.Require first, which is what authorizes
 // Get and ListMembers (the service does no authorization for those two reads).
-func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger *slog.Logger) func(chi.Router) {
+// Each mount registers more routes under /{business_id}; they must wrap their handlers in authz.Require themselves.
+func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger *slog.Logger, mounts ...func(chi.Router)) func(chi.Router) {
 	if auditor == nil {
 		panic("business.Routes: auditor is required (denied writes must be audited)")
 	}
@@ -53,6 +54,9 @@ func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger 
 			r.With(req(authz.InviteMember)).Post("/members", h.addMember)
 			r.With(req(authz.ChangeMemberRole)).Patch("/members/{user_id}", h.changeRole)
 			r.With(req(authz.RemoveMember)).Delete("/members/{user_id}", h.removeMember)
+			for _, mount := range mounts {
+				mount(r)
+			}
 		})
 	}
 }

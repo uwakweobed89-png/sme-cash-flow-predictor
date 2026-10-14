@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
 )
 
@@ -34,6 +35,7 @@ func limitedServer(t *testing.T) (http.Handler, *testutil.Issuer) {
 		DB:         fakePinger{},
 		Verifier:   issuer.Verifier(),
 		Businesses: business.NewService(nil), // only /me and the limiters are exercised
+		Ledger:     ledger.NewService(nil),
 		Auditor:    nopAuditor{},
 	})
 	return h, issuer
@@ -182,4 +184,21 @@ func TestNewPanicsWhenAPIMountedWithoutAuditor(t *testing.T) {
 	}()
 	issuer := testutil.NewIssuer(t)
 	New(Deps{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: fakePinger{}, Verifier: issuer.Verifier(), Businesses: business.NewService(nil)})
+}
+
+func TestLedgerWritesShareThePerUserWritesBucket(t *testing.T) {
+	h, issuer := limitedServer(t)
+	token := issuer.Token(uuid.New())
+	path := "/api/v1/businesses/" + uuid.NewString() + "/accounts/" + uuid.NewString() + "/imports"
+	// The service has no database here, so early requests end in a recovered 500; only the limiter matters.
+	for i := 0; i < writeBurst+2; i++ { // +2 covers tokens refilled while the loop runs
+		hit(h, "POST", path, token, "198.51.100.3:1", "")
+	}
+	if got := hit(h, "POST", path, token, "198.51.100.3:1", ""); got != http.StatusTooManyRequests {
+		t.Fatalf("imports must be charged to the writes bucket, got %d", got)
+	}
+	accounts := "/api/v1/businesses/" + uuid.NewString() + "/accounts"
+	if got := hit(h, "POST", accounts, token, "198.51.100.3:1", ""); got != http.StatusTooManyRequests {
+		t.Fatalf("account creation shares the same bucket, got %d", got)
+	}
 }

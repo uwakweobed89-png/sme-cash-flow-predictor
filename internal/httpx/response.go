@@ -31,6 +31,7 @@ type successBody struct {
 type errorDetail struct {
 	Code      string `json:"code"`
 	Message   string `json:"message"`
+	Details   any    `json:"details,omitempty"`
 	RequestID string `json:"request_id"`
 }
 
@@ -46,6 +47,17 @@ func WriteError(w http.ResponseWriter, r *http.Request, status int, code, messag
 	writeBody(w, status, errorBody{Error: errorDetail{
 		Code:      code,
 		Message:   message,
+		RequestID: RequestIDFrom(r.Context()),
+	}})
+}
+
+// WriteErrorDetails is WriteError plus a structured details object (for example row-level CSV errors).
+// details must contain only fixed, caller-safe text.
+func WriteErrorDetails(w http.ResponseWriter, r *http.Request, status int, code, message string, details any) {
+	writeBody(w, status, errorBody{Error: errorDetail{
+		Code:      code,
+		Message:   message,
+		Details:   details,
 		RequestID: RequestIDFrom(r.Context()),
 	}})
 }

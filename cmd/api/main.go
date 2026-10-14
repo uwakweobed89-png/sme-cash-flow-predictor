@@ -16,6 +16,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/server"
 )
 
@@ -67,7 +68,7 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Businesses: business.NewService(pool), Ledger: ledger.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

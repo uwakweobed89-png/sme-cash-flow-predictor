@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +54,25 @@ func TestWriteErrorEnvelope(t *testing.T) {
 	}
 	if rec.Code != 404 || body.Error.Code != "not_found" || body.Error.RequestID != "req-2" {
 		t.Fatalf("unexpected: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestWriteErrorDetailsAddsDetailsOnlyWhenGiven(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/", nil)
+	WriteErrorDetails(rec, req, 422, "unprocessable", "The file could not be imported.", map[string]any{"rows": []string{"x"}})
+	var body struct {
+		Error struct {
+			Code    string         `json:"code"`
+			Details map[string]any `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 422 || body.Error.Code != "unprocessable" || body.Error.Details["rows"] == nil {
+		t.Fatalf("%d %s %v", rec.Code, rec.Body.String(), err)
+	}
+	plain := httptest.NewRecorder()
+	WriteError(plain, req, 404, "not_found", "Not found.")
+	if strings.Contains(plain.Body.String(), "details") {
+		t.Fatalf("WriteError must not emit a details key: %s", plain.Body.String())
 	}
 }

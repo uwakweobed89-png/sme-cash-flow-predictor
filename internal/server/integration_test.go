@@ -17,6 +17,7 @@ import (
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/server"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
@@ -56,6 +57,7 @@ func setup(t *testing.T) *harness {
 		DB:         pool,
 		Verifier:   issuer.Verifier(),
 		Businesses: business.NewService(pool),
+		Ledger:     ledger.NewService(pool),
 		Auditor:    pool,
 	})
 	return &harness{t: t, pool: pool, newClient: func() *client {

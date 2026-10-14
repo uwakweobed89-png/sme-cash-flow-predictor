@@ -14,6 +14,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ratelimit"
 )
 
@@ -26,6 +27,7 @@ type Deps struct {
 	DB         Pinger
 	Verifier   authn.TokenVerifier
 	Businesses *business.Service
+	Ledger     *ledger.Service
 	Auditor    audit.Execer
 	// TrustProxy keys anonymous limits on the last X-Forwarded-For entry instead of RemoteAddr.
 	TrustProxy bool
@@ -83,7 +85,11 @@ func New(deps Deps) http.Handler {
 				id, _ := authn.UserIDFrom(req.Context())
 				httpx.WriteJSON(w, req, http.StatusOK, map[string]string{"user_id": id.String()})
 			})
-			api.Route("/businesses", business.Routes(deps.Businesses, deps.Businesses, deps.Auditor, deps.Logger))
+			var mounts []func(chi.Router)
+			if deps.Ledger != nil {
+				mounts = append(mounts, ledger.Routes(deps.Ledger, deps.Businesses, deps.Auditor, deps.Logger))
+			}
+			api.Route("/businesses", business.Routes(deps.Businesses, deps.Businesses, deps.Auditor, deps.Logger, mounts...))
 		})
 	}
 
