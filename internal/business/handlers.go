@@ -232,6 +232,8 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 		notFound(w, r)
 	case errors.Is(err, ErrForbidden):
 		httpx.WriteError(w, r, http.StatusForbidden, "forbidden", "You do not have permission to do this.")
+	case errors.Is(err, ErrBusinessLimit):
+		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "You can create at most 10 businesses. Delete one you no longer use first.")
 	case errors.Is(err, ErrInvalidName):
 		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "Business name must be 1 to 120 characters.")
 	case errors.Is(err, ErrSelfRoleChange):

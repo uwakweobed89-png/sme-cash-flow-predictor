@@ -391,3 +391,52 @@ func assertOneWins(t *testing.T, results [2]error) {
 		t.Fatalf("want exactly one winner, got %v", results)
 	}
 }
+
+func TestBusinessesPerUserAreCapped(t *testing.T) {
+	svc, pool := newServiceWithPool(t)
+	ctx := context.Background()
+	user := uuid.New()
+	for i := 0; i < business.MaxBusinessesPerUser; i++ {
+		if _, err := svc.Create(ctx, user, "req", "Shop"); err != nil {
+			t.Fatalf("business %d: %v", i, err)
+		}
+	}
+	if _, err := svc.Create(ctx, user, "req", "One too many"); !errors.Is(err, business.ErrBusinessLimit) {
+		t.Fatalf("want ErrBusinessLimit, got %v", err)
+	}
+	if _, err := svc.Create(ctx, uuid.New(), "req", "Someone else"); err != nil {
+		t.Fatalf("another user must be unaffected: %v", err)
+	}
+	// Deleted businesses stop counting.
+	if _, err := pool.Exec(ctx, `UPDATE businesses SET deleted_at = now() WHERE created_by = $1 AND id = (SELECT id FROM businesses WHERE created_by = $1 LIMIT 1)`, user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Create(ctx, user, "req", "After a delete"); err != nil {
+		t.Fatalf("a deleted business frees a place: %v", err)
+	}
+}
+
+func TestRacingCreatesCannotExceedTheBusinessCap(t *testing.T) {
+	svc, pool := newServiceWithPool(t)
+	ctx := context.Background()
+	user := uuid.New()
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < business.MaxBusinessesPerUser*2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = svc.Create(ctx, user, "req", "Racer")
+		}()
+	}
+	close(start)
+	wg.Wait()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM businesses WHERE created_by = $1 AND deleted_at IS NULL`, user).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != business.MaxBusinessesPerUser {
+		t.Fatalf("created %d businesses, want exactly %d", n, business.MaxBusinessesPerUser)
+	}
+}

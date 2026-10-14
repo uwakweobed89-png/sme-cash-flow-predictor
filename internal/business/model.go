@@ -31,6 +31,10 @@ type Caller struct {
 	RequestID string
 }
 
+// MaxBusinessesPerUser caps the live businesses one user may create. Each business brings its own
+// import quota, so without a cap one account could multiply every per-business limit.
+const MaxBusinessesPerUser = 10
+
 var (
 	ErrNotFound       = errors.New("not found")
 	ErrSelfRoleChange = errors.New("you cannot change your own role")
@@ -38,6 +42,8 @@ var (
 	ErrLastOwner      = errors.New("a business must keep at least one owner")
 	ErrAlreadyMember  = errors.New("already a member")
 	ErrInvalidName    = errors.New("name must be 1 to 120 characters")
+	// ErrBusinessLimit means the user already created MaxBusinessesPerUser live businesses.
+	ErrBusinessLimit = errors.New("business limit reached")
 	// ErrForbidden means the caller's current role may not perform the action.
 	ErrForbidden = errors.New("not allowed")
 	// ErrInternal wraps any unexpected failure. Its message is fixed; the cause is reachable

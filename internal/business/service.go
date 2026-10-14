@@ -46,7 +46,7 @@ func expose(err error) error {
 	}
 	for _, known := range []error{
 		ErrNotFound, ErrSelfRoleChange, ErrOwnerOnly, ErrLastOwner, ErrAlreadyMember,
-		ErrInvalidName, ErrForbidden, authz.ErrNoMembership,
+		ErrInvalidName, ErrBusinessLimit, ErrForbidden, authz.ErrNoMembership,
 	} {
 		if errors.Is(err, known) {
 			return known
@@ -82,6 +82,17 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, requestID, name 
 	}
 	var biz Business
 	err = db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// Serialise this user's creates so concurrent requests cannot slip past the cap together.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, userID.String()); err != nil {
+			return err
+		}
+		var owned int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM businesses WHERE created_by = $1 AND deleted_at IS NULL`, userID).Scan(&owned); err != nil {
+			return err
+		}
+		if owned >= MaxBusinessesPerUser {
+			return ErrBusinessLimit
+		}
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO businesses (name, created_by) VALUES ($1, $2)
 			RETURNING id, name, currency, created_at`, clean, userID).

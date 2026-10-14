@@ -246,3 +246,17 @@ func TestFailedServiceDenialAuditStill403(t *testing.T) {
 		t.Fatalf("denied rows = %d", n)
 	}
 }
+
+func TestBusinessCapIsA422OverHTTP(t *testing.T) {
+	h, _ := newAPI(t)
+	user := uuid.New()
+	for i := 0; i < business.MaxBusinessesPerUser; i++ {
+		if rec := call(h, user, "POST", "/businesses", `{"name":"Shop"}`); rec.Code != http.StatusCreated {
+			t.Fatalf("business %d = %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	rec := call(h, user, "POST", "/businesses", `{"name":"One too many"}`)
+	if rec.Code != http.StatusUnprocessableEntity || errCode(rec) != "unprocessable" {
+		t.Fatalf("want 422 unprocessable, got %d %s", rec.Code, rec.Body.String())
+	}
+}
