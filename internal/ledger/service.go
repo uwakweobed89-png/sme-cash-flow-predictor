@@ -1,0 +1,114 @@
+// internal/ledger/service.go
+package ledger
+
+import (
+	"context"
+	"errors"
+	"math/big"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/audit"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/money"
+)
+
+const maxConcurrentImports = 4
+
+type Service struct {
+	pool  *pgxpool.Pool
+	slots chan struct{} // bounds concurrent imports (memory and database load)
+	now   func() time.Time
+}
+
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool, slots: make(chan struct{}, maxConcurrentImports), now: time.Now}
+}
+
+// expose passes typed sentinels through and hides everything else (driver and SQL text) behind ErrInternal.
+func expose(err error) error {
+	if err == nil {
+		return nil
+	}
+	for _, known := range []error{
+		ErrNotFound, ErrForbidden, ErrInvalidAccount, ErrAccountExists, ErrAccountLimit,
+		ErrInvalidCursor, ErrInvalidLimit, ErrBusy, authz.ErrNoMembership,
+	} {
+		if errors.Is(err, known) {
+			return known
+		}
+	}
+	var rejected *RejectedError
+	if errors.As(err, &rejected) {
+		return rejected
+	}
+	return &internalError{cause: err}
+}
+
+func notFoundOr(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// requireRole locks the live business row (a concurrent soft delete waits), re-reads the caller's
+// membership under a share lock, and enforces action against the role actually stored.
+func requireRole(ctx context.Context, tx pgx.Tx, c Caller, businessID uuid.UUID, action authz.Action) error {
+	var live int
+	if err := tx.QueryRow(ctx, `SELECT 1 FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR SHARE`, businessID).Scan(&live); err != nil {
+		return notFoundOr(err)
+	}
+	var role string
+	err := tx.QueryRow(ctx, `SELECT role FROM memberships WHERE business_id = $1 AND user_id = $2 FOR SHARE`, businessID, c.UserID).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authz.ErrNoMembership
+	}
+	if err != nil {
+		return err
+	}
+	stored, ok := authz.ParseRole(role)
+	if !ok || !authz.Can(stored, action) {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func auditAllowed(ctx context.Context, tx pgx.Tx, c Caller, businessID uuid.UUID, entityType, entityID, action string, before, after any) error {
+	return audit.Write(ctx, tx, audit.Event{
+		BusinessID: &businessID, UserID: &c.UserID, EntityType: entityType, EntityID: entityID,
+		Action: action, Result: audit.ResultAllowed, RequestID: c.RequestID, Before: before, After: after,
+	})
+}
+
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// accountBalance is opening balance plus the sum of the account's transactions. The sum is taken
+// as numeric and range-checked here, so an out-of-range total is an error, never a wrapped number.
+func accountBalance(ctx context.Context, q rowQuerier, businessID, accountID uuid.UUID) (money.Kobo, error) {
+	var text string
+	err := q.QueryRow(ctx, `
+		SELECT (a.opening_balance_kobo + COALESCE(SUM(t.amount_kobo), 0))::text
+		FROM financial_accounts a LEFT JOIN transactions t ON t.account_id = a.id
+		WHERE a.id = $1 AND a.business_id = $2
+		GROUP BY a.id`, accountID, businessID).Scan(&text)
+	if err != nil {
+		return 0, notFoundOr(err)
+	}
+	return parseBalance(text)
+}
+
+var errBalanceRange = errors.New("balance is outside the int64 range")
+
+func parseBalance(text string) (money.Kobo, error) {
+	n, ok := new(big.Int).SetString(text, 10)
+	if !ok || !n.IsInt64() {
+		return 0, errBalanceRange
+	}
+	return money.Kobo(n.Int64()), nil
+}
