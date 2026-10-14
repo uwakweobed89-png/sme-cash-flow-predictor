@@ -106,3 +106,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Not verified: behaviour on a real Render deployment, real bank CSV shapes, multi-instance behaviour.
 - A third reviewer pass has NOT been run on these latest changes.
 - Businesses per user are capped at 10 (2026-10-14). The cap is not yet in the API docs for clients.
+
+## M2 merged (2026-10-14)
+- m2-ledger fast-forwarded into master and pushed to origin (head b94e19c) at the owner's request. The `ci` workflow succeeded on GitHub for that commit (gh run 38565370941).
+- NOT done: M2 has never run against Neon (migrations 00002 and 00003 untested there), no real bank CSV has been tried, and the latest changes had no third reviewer pass.
+- Next: owner steps to boot against Neon and import a CSV; send redacted real bank statements; create a Mono account before M3.
