@@ -89,3 +89,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Fixed a wrong test expectation in TestOverlappingStatementsUnion (balance is kobo, CSV amounts are naira). Service code was unchanged.
 - Docker Desktop was not running at session start; every DB test failed with "rootless Docker is not supported on Windows" until it was started. This is the likely cause of the earlier "flake" noted above; start Docker Desktop before running tests.
 - Not yet run: the reviewer pass (hostile review and security pass) required before M2 is called done.
+
+## M2 update (2026-10-14, later)
+- Tasks 9 and 10 committed (e19cc5d, b3876c5, dea6df2). All 12 new end-to-end tests pass. Full `go test ./...` passed except internal/server TestUserLimitKeysOnVerifiedUserNotIP, a timing flake (see TODO.md; not confirmed on master).
+- The whole-branch reviewer pass RAN and found 8 confirmed issues, logged OPEN in docs/SECURITY_LOG.md (F1 to F8). F1 (debits imported as income when a DR/CR column sits beside an unsigned Amount) and F7 (concurrent imports can overflow a balance and break the account list) are the serious ones. None are fixed. M2 must NOT be merged until at least F1, F2, F3, F6 and F7 are fixed and re-verified.
+- Still unverified: the real-bank CSV shapes (Owner Decision 6), Render timeouts for large uploads.
