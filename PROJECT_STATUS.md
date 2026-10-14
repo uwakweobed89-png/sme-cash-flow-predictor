@@ -82,3 +82,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Pooled endpoint confirmed afterwards: in the API's shell `DATABASE_URL` was 150 characters and `grep -c -- -pooler` returned 1 (observed from pasted output, URL not shown). So the 201 and list above ran through the pooler. Caveat: the variable was checked after the run, in the same shell, not logged by the app.
 - Earlier failures on 2026-10-09 and in the first attempt today were caused by pasting a multi-line block after `read -rs TOKEN`, which consumed the next pasted line as the token, plus a sign-in with wrong credentials. Not an API or Neon fault.
 - A test business named "Pooled Check" now exists in the Neon database.
+
+## M2 progress (branch m2-ledger, 2026-10-14)
+- Tasks 1-8 of docs/superpowers/plans/2026-10-09-m2-ledger-csv-import.md are committed (task 8: 3d98ec7, idempotent CSV import). Tasks 9 (HTTP handlers, route wiring) and 10 (end-to-end isolation, hostile upload, docs, reviewer pass) remain.
+- Verified 2026-10-14: gofmt and go vet clean on internal/ledger; `go test -count=1 ./internal/ledger/` passes against Docker Postgres; the Concurrent and Opposite import tests passed with -count=10. Other packages were not re-run this session.
+- Fixed a wrong test expectation in TestOverlappingStatementsUnion (balance is kobo, CSV amounts are naira). Service code was unchanged.
+- Docker Desktop was not running at session start; every DB test failed with "rootless Docker is not supported on Windows" until it was started. This is the likely cause of the earlier "flake" noted above; start Docker Desktop before running tests.
+- Not yet run: the reviewer pass (hostile review and security pass) required before M2 is called done.
