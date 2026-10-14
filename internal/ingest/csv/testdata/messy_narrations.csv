@@ -1,0 +1,5 @@
+Date,Details,Money In,Money Out
+10/01/2026,"TRF FROM
+ADE OKON/INV 0012",100.00,
+11/01/2026,"=HYPERLINK(""http://evil.example"",""click"")",,250.00
+12/01/2026,"Quote ""inside"" narration",,15.75
