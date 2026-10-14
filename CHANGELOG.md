@@ -7,6 +7,7 @@
 - Tests: end-to-end isolation, role, hostile-upload, pagination and concurrent-upload tests in internal/server/ledger_integration_test.go. Fixed a wrong kobo expectation in TestOverlappingStatementsUnion.
 - Review fixes: CSV rejects an Amount column beside a debit/credit marker column and opening, closing and total balance rows; import locks the account FOR UPDATE; the upload slot is taken before the body is read; the response write deadline is extended with the read deadline; 500 causes are logged; `truncated` is exact.
 - Second review wave: uploads take a separate permit (16, one per user) so slow uploads cannot starve imports; the direction-column check also inspects values; the balance-row pattern is anchored and covers abbreviations; row-cap refusals happen before any insert and count toward the hourly cap; migration 00003 indexes imports by business and time; the write deadline restarts after the body is read.
+- A user can create at most 10 live businesses (422), serialised with an advisory lock so racing creates cannot pass the cap.
 - No new dependencies.
 
 ## 2026-10-09 (verification, docs only)

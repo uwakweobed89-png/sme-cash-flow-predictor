@@ -83,7 +83,7 @@ Test weaknesses to fix:
 - [ ] Verify Render's read timeouts allow a 5 MiB upload (handler extends its own read deadline to 90s; untested)
 - [ ] Add a test for the 90s import read-deadline override
 
-- [ ] Cap businesses per user (business creation is only limited by the 60/min write limiter)
+- [x] Cap businesses per user: 10 live businesses created per user (2026-10-14)
 - [ ] Add a test that discriminates the write-deadline reset after the body is read
 - [ ] F1 value check only knows D, C, DR, CR, DEBIT, CREDIT; confirm against real bank exports
 - [ ] Multi-instance: the one-import-per-business and upload guards are in process memory; the hourly and row caps can overshoot across instances (use an advisory lock or a table counter)

@@ -51,3 +51,4 @@ A second reviewer pass found regressions and gaps in the first wave. Status:
 - R7: the write deadline was fixed at handler start. FIXED: it restarts after the body is read, and the import transaction has a 25s timeout inside the 30s grace. No test discriminates the reset itself.
 - R8: ImportCSVHoldingSlot was exported and skipped the guards; now unexported. F4 logging now unwraps only internalError.
 - Not fixed: cross-instance overshoot of the hourly and row caps (needs more than one instance); a signed-Amount export with a Type column of channel values (POS, Transfer) is accepted, but one whose Type column holds only D or C values is rejected.
+- Follow-up: businesses per user are now capped at 10 (live, created by the user), with a per-user advisory lock; a test with 20 racing creates produced 17 businesses without the lock. Deleted businesses stop counting, so a create/delete loop is limited only by the write rate limit.

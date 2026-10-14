@@ -105,3 +105,4 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Verified: see the full test run recorded below once it finishes. The upload-permit, over-cap and index tests were not mutation-checked; the earlier F3 and F7 ones were.
 - Not verified: behaviour on a real Render deployment, real bank CSV shapes, multi-instance behaviour.
 - A third reviewer pass has NOT been run on these latest changes.
+- Businesses per user are capped at 10 (2026-10-14). The cap is not yet in the API docs for clients.
