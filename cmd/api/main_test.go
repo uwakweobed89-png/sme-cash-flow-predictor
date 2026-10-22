@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
 )
 
@@ -46,5 +47,24 @@ func TestRunNeverLeaksDatabasePassword(t *testing.T) {
 				t.Fatalf("password leaked: err=%v logs=%s", err, logs.String())
 			}
 		})
+	}
+}
+
+func TestFakeProviderIsOnlyRegisteredOutsideProductionWithASecret(t *testing.T) {
+	cases := []struct {
+		env, secret string
+		want        bool
+	}{
+		{"development", "s", true},
+		{"staging", "s", true},
+		{"production", "s", false},
+		{"development", "", false},
+		{"staging", "", false},
+	}
+	for _, c := range cases {
+		reg := newRegistry(config.Config{Env: c.env, FakeProviderSecret: c.secret})
+		if _, got := reg.Get("fake"); got != c.want {
+			t.Errorf("env=%q secret set=%v: registered=%v, want %v", c.env, c.secret != "", got, c.want)
+		}
 	}
 }

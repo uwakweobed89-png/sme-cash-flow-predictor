@@ -38,6 +38,21 @@ func New(secret []byte, fixtures map[string][]provider.Page) *Fake {
 	return &Fake{secret: secret, fixtures: fixtures}
 }
 
+// DemoFixtures returns two pages of invented transactions for the account reference "demo-account", for
+// local demos. Every row is made up.
+func DemoFixtures() map[string][]provider.Page {
+	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	return map[string][]provider.Page{"demo-account": {
+		{Transactions: []provider.Transaction{
+			{ExternalID: "demo-1", PostedOn: day(5), AmountKobo: 125000050, Narration: "POS SETTLEMENT 0501"},
+			{ExternalID: "demo-2", PostedOn: day(6), AmountKobo: -45000000, Narration: "NIP TRANSFER TO STAFF SALARY JAN"},
+		}},
+		{Transactions: []provider.Transaction{
+			{ExternalID: "demo-3", PostedOn: day(13), AmountKobo: -50000, Narration: "MTN AIRTIME 08031234567"},
+		}},
+	}}
+}
+
 func (*Fake) Name() string { return "fake" }
 
 // Sign returns the signature the fake provider expects for body.

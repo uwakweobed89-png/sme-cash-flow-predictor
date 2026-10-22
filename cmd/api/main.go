@@ -15,9 +15,15 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider/fake"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/providersync"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/server"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/webhook"
 )
 
 const (
@@ -34,6 +40,15 @@ func main() {
 		logger.Error("api stopped", "error", err.Error())
 		os.Exit(1)
 	}
+}
+
+// newRegistry builds the provider registry. The fake provider is a MOCK, so it is registered only outside
+// production and only when its webhook secret is configured.
+func newRegistry(cfg config.Config) *provider.Registry {
+	if (cfg.Env == "development" || cfg.Env == "staging") && cfg.FakeProviderSecret != "" {
+		return provider.NewRegistry(fake.New([]byte(cfg.FakeProviderSecret), fake.DemoFixtures()))
+	}
+	return provider.NewRegistry()
 }
 
 func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
@@ -64,11 +79,33 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 	}
 	defer pool.Close()
 
+	registry := newRegistry(cfg)
+	queue := jobs.NewQueue(pool)
+	syncSpec := providersync.Spec
+	ledgerSvc := ledger.NewService(pool)
+	syncSpec.Handler = providersync.NewHandler(pool, registry, ledgerSvc)
+	worker := jobs.NewWorker(queue, map[string]jobs.Spec{providersync.JobType: syncSpec}, logger)
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		if err := worker.Run(workerCtx); err != nil {
+			logger.Error("job worker stopped", "error", err.Error())
+		}
+	}()
+	// Runs before pool.Close: the worker may still be recording a result.
+	defer func() {
+		stopWorker()
+		<-workerDone
+	}()
+
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Ledger: ledger.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Businesses: business.NewService(pool), Ledger: ledgerSvc, Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Connections: connections.NewService(pool, queue, registry),
+			Webhooks:    &webhook.Deps{Registry: registry, Queue: queue, Pool: pool, Logger: logger},
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

@@ -133,3 +133,22 @@ func TestConfigFormattingNeverContainsDatabaseURL(t *testing.T) {
 		}
 	}
 }
+
+func TestFakeProviderSecretIsLoadedButNeverPrinted(t *testing.T) {
+	const secret = "fake-secret-value-123"
+	cfg, err := Load(envFrom(map[string]string{
+		"DATABASE_URL":                 "postgres://u:p@host/db",
+		"SUPABASE_URL":                 "https://abc.supabase.co",
+		"FAKE_PROVIDER_WEBHOOK_SECRET": secret,
+	}))
+	if err != nil || cfg.FakeProviderSecret != secret {
+		t.Fatalf("secret not loaded: %v %+v", err, cfg.FakeProviderSecret)
+	}
+	var logs strings.Builder
+	slog.New(slog.NewTextHandler(&logs, nil)).Info("starting", "config", cfg)
+	for _, printed := range []string{fmt.Sprintf("%v", cfg), fmt.Sprintf("%+v", cfg), fmt.Sprintf("%#v", cfg), logs.String()} {
+		if strings.Contains(printed, secret) {
+			t.Fatalf("secret printed: %s", printed)
+		}
+	}
+}

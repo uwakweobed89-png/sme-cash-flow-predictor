@@ -18,6 +18,9 @@ type Config struct {
 	// TrustProxy makes the rate limiter read the client address from the last
 	// X-Forwarded-For entry. Enable only when every request arrives through our own proxy.
 	TrustProxy bool
+	// FakeProviderSecret is the HMAC secret of the MOCK provider. It is never logged or printed; the
+	// mock is registered only outside production and only when this is set.
+	FakeProviderSecret string
 }
 
 var validEnvs = map[string]bool{"development": true, "staging": true, "production": true}
@@ -28,6 +31,8 @@ func Load(getenv func(string) string) (Config, error) {
 		Port:        valueOr(clean(getenv("PORT")), "8080"),
 		DatabaseURL: clean(getenv("DATABASE_URL")),
 		SupabaseURL: strings.TrimRight(clean(getenv("SUPABASE_URL")), "/"),
+
+		FakeProviderSecret: clean(getenv("FAKE_PROVIDER_WEBHOOK_SECRET")),
 	}
 
 	var problems []error

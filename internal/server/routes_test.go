@@ -21,6 +21,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider/fake"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/webhook"
 )
 
 type route struct{ method, pattern string }
@@ -68,11 +69,21 @@ func buildAPI(t *testing.T, mutate func(*chi.Mux)) (http.Handler, *testutil.Issu
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: pool,
 		Verifier: issuer.Verifier(), Businesses: business.NewService(pool), Ledger: ledger.NewService(pool), Auditor: pool,
 		Connections: connections.NewService(pool, jobs.NewQueue(pool), provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
+		Webhooks: &webhook.Deps{
+			Registry: provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil)),
+			Queue:    jobs.NewQueue(pool), Pool: pool,
+		},
 	})
 	if mutate != nil {
 		mutate(h.(*chi.Mux))
 	}
 	return h, issuer
+}
+
+func serve(h http.Handler, req *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
 }
 
 func do(h http.Handler, method, path, token string) *httptest.ResponseRecorder {

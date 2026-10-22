@@ -17,6 +17,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ratelimit"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/webhook"
 )
 
 type Pinger interface {
@@ -31,7 +32,10 @@ type Deps struct {
 	Ledger     *ledger.Service
 	// Connections, when set, mounts the provider connection routes under each business.
 	Connections *connections.Service
-	Auditor     audit.Execer
+	// Webhooks, when set, mounts POST /webhooks/{provider}. The route is unauthenticated: the provider's
+	// signature is its only gate.
+	Webhooks *webhook.Deps
+	Auditor  audit.Execer
 	// TrustProxy keys anonymous limits on the last X-Forwarded-For entry instead of RemoteAddr.
 	TrustProxy bool
 }
@@ -97,6 +101,16 @@ func New(deps Deps) http.Handler {
 			}
 			api.Route("/businesses", business.Routes(deps.Businesses, deps.Businesses, deps.Auditor, deps.Logger, mounts...))
 		})
+	}
+
+	if deps.Webhooks != nil {
+		d := *deps.Webhooks
+		if d.Logger == nil {
+			d.Logger = deps.Logger
+		}
+		// Only failed verifications are charged, so garbage from a shared address cannot block valid deliveries.
+		failed := ratelimit.New(rate.Every(time.Second), anonBurst)
+		r.Post("/webhooks/{provider}", webhook.New(d, failed, ipKey(deps.TrustProxy)).ServeHTTP)
 	}
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
