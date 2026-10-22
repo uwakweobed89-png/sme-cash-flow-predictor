@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/money"
@@ -90,11 +91,16 @@ func fileError(line int, code, detail string) RowError {
 }
 
 // directionValues are the cell values of a column that marks each row as money in or out.
-var directionValues = map[string]bool{"d": true, "c": true, "dr": true, "cr": true, "debit": true, "credit": true}
+// Cells are compared after directionKey, so "Dr.", "D R" and full-width "ＤＲ" all read as "dr".
+var directionValues = map[string]bool{
+	"d": true, "c": true, "dr": true, "cr": true, "debit": true, "credit": true,
+	"withdrawal": true, "withdrawals": true, "deposit": true, "deposits": true,
+	"outflow": true, "inflow": true, "lodgement": true, "lodgements": true,
+}
 
 type parser struct {
-	dirCandidate []bool // per column: not read by the parser, and every non-empty cell so far is a direction value
-	dirSeen      []bool
+	dirCandidate []bool // per column: not read by the parser
+	dirSeen      []bool // per column: at least one cell is a direction value
 	lim          Limits
 	today        time.Time
 	res          Result
@@ -244,10 +250,16 @@ func (p *parser) readError(err error) {
 	p.add(fileError(line, "malformed_csv", ""))
 }
 
-var balanceRowPattern = regexp.MustCompile(`^(` +
-	`((opening|closing) bal(ance)?( (as )?(at|on|of) .*)?)|` +
-	`((bal(ance)? )?(b f|c f|bf|cf|b fwd|c fwd|bfwd|cfwd|forward|brought (forward|fwd)|carried (forward|fwd)))|` +
-	`(((grand |sub ?)?totals?)( (debits?|credits?|debit credit|credit debit|withdrawals?|deposits?|lodgements?|amount))?)` +
+// carryTokens are the carry-forward markers a statement prints in place of a narration.
+const carryTokens = `b f|c f|b d|c d|bf|cf|bd|cd|b fwd|c fwd|bfwd|cfwd|forward|brought (?:forward|fwd|down)|carried (?:forward|fwd|down)`
+
+// A tail of digits and spaces is a figure printed in the narration ("Balance C/F 1,200.00" normalises to
+// "balance c f 1 200 00"). Free text after "opening balance" stays allowed: "Opening balance for new shop
+// stock" is a real purchase, and a rejection there would block a valid file.
+var balanceRowPattern = regexp.MustCompile(`^(?:` +
+	`(?:opening|closing) bal(?:ance)?(?: [0-9 ]*| (?:as )?(?:at|on|of) .*| (?:` + carryTokens + `|total)(?: [0-9 ]*)?)?|` +
+	`(?:bal(?:ance)? )?(?:` + carryTokens + `)(?: [0-9 ]*)?|` +
+	`(?:(?:grand |sub ?)?totals?)(?: (?:debits?|credits?|debit credit|credit debit|withdrawals?|deposits?|lodgements?|amount))?` +
 	`)$`)
 
 // balanceRow reports narrations that label an opening, closing or total line. Some statements carry
@@ -256,23 +268,30 @@ func balanceRow(narration string) bool {
 	return balanceRowPattern.MatchString(normHeader(narration))
 }
 
-// trackDirection notes, for every column the parser does not read, whether its cells so far are all
-// debit or credit markers. A single Amount column next to such a column would import every outflow as
-// income, whatever the column is called.
+// trackDirection notes, for every column the parser does not read, whether any cell is a debit or credit
+// marker. One marker is enough: a column that also holds "REV" or "Charge" is still a direction column, and
+// a single Amount column next to it would import every outflow as income.
 func (p *parser) trackDirection(rec []string) {
 	for i, cell := range rec {
-		if !p.dirCandidate[i] {
-			continue
-		}
-		value := strings.ToLower(strings.TrimSpace(cell))
-		switch {
-		case value == "":
-		case directionValues[value]:
+		if p.dirCandidate[i] && directionValues[directionKey(cell)] {
 			p.dirSeen[i] = true
-		default:
-			p.dirCandidate[i] = false
 		}
 	}
+}
+
+// directionKey lower-cases a cell, folds full-width letters to ASCII and keeps only letters, so spacing,
+// dots and non-breaking spaces cannot hide a marker.
+func directionKey(cell string) string {
+	var b strings.Builder
+	for _, r := range cell {
+		if r >= 0xFF01 && r <= 0xFF5E {
+			r -= 0xFEE0
+		}
+		if unicode.IsLetter(r) {
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
 }
 
 func (p *parser) hasDirectionColumn() bool {
