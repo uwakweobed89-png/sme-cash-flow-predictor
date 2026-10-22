@@ -1,0 +1,160 @@
+// internal/forecast/forecast_test.go
+package forecast_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecast"
+)
+
+var start = time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC) // a Monday
+
+func series(days int, f func(i int, d time.Time) int64) []forecast.DailyFlow {
+	out := make([]forecast.DailyFlow, days)
+	for i := range out {
+		d := start.AddDate(0, 0, i)
+		out[i] = forecast.DailyFlow{Date: d, NetKobo: f(i, d)}
+	}
+	return out
+}
+
+func weekdayPattern(_ int, d time.Time) int64 { return int64(d.Weekday()+1) * 1_000_000 }
+
+func TestNaiveRepeatsTheLastObservedWeek(t *testing.T) {
+	history := series(70, weekdayPattern)
+	res, err := forecast.Naive{}.Forecast(history, 10)
+	if err != nil || len(res.Points) != 10 || res.HasBand {
+		t.Fatalf("naive: %v %+v", err, res)
+	}
+	var cum int64
+	for i, p := range res.Points {
+		want := int64(p.Date.Weekday()+1) * 1_000_000
+		cum += want
+		if p.NetKobo != want || p.CumMedian != cum || p.CumLower != cum || p.CumUpper != cum {
+			t.Fatalf("day %d (%s): net %d cum %d, want %d and %d", i+1, p.Date.Weekday(), p.NetKobo, p.CumMedian, want, cum)
+		}
+	}
+	if !res.Points[0].Date.Equal(history[69].Date.AddDate(0, 0, 1)) {
+		t.Fatalf("first forecast day %s", res.Points[0].Date)
+	}
+}
+
+func TestBaselineRefusesUnderEightWeeks(t *testing.T) {
+	if _, err := (forecast.Baseline{}).Forecast(series(55, weekdayPattern), 30); !errors.Is(err, forecast.ErrInsufficientHistory) {
+		t.Fatalf("55 days: %v, want ErrInsufficientHistory", err)
+	}
+	if _, err := (forecast.Baseline{}).Forecast(series(56, weekdayPattern), 30); err != nil {
+		t.Fatalf("56 days must be accepted: %v", err)
+	}
+	if _, err := (forecast.Baseline{}).Forecast(nil, 30); !errors.Is(err, forecast.ErrInsufficientHistory) {
+		t.Fatalf("empty history: %v", err)
+	}
+}
+
+func TestBaselineOnAPerfectWeekdayPatternHasNoBand(t *testing.T) {
+	res, err := forecast.Baseline{}.Forecast(series(84, weekdayPattern), 14)
+	if err != nil || !res.HasBand {
+		t.Fatalf("baseline: %v %+v", err, res)
+	}
+	var cum int64
+	for _, p := range res.Points {
+		want := int64(p.Date.Weekday()+1) * 1_000_000
+		cum += want
+		if p.NetKobo != want || p.CumLower != cum || p.CumMedian != cum || p.CumUpper != cum {
+			t.Fatalf("%s: net %d band %d..%d..%d, want exactly %d", p.Date.Weekday(), p.NetKobo, p.CumLower, p.CumMedian, p.CumUpper, cum)
+		}
+	}
+}
+
+func TestBaselineBandWidensWithHorizonAndIsDeterministic(t *testing.T) {
+	noisy := forecast.VolatileTrader.Generate()[:200]
+	a, err := forecast.Baseline{}.Forecast(noisy, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := forecast.Baseline{}.Forecast(noisy, 30)
+	for i := range a.Points {
+		if a.Points[i] != b.Points[i] {
+			t.Fatalf("not deterministic at day %d", i+1)
+		}
+	}
+	first := a.Points[0].CumUpper - a.Points[0].CumLower
+	last := a.Points[29].CumUpper - a.Points[29].CumLower
+	if first <= 0 || last <= first {
+		t.Fatalf("band width day 1 %d, day 30 %d: want positive and growing", first, last)
+	}
+	for _, p := range a.Points {
+		if p.CumLower > p.CumMedian || p.CumMedian > p.CumUpper {
+			t.Fatalf("%s: band out of order %d %d %d", p.Date, p.CumLower, p.CumMedian, p.CumUpper)
+		}
+	}
+}
+
+func TestForecastersRejectGapsWrongZoneAndBadHorizon(t *testing.T) {
+	gap := series(70, weekdayPattern)
+	gap[30].Date = gap[30].Date.AddDate(0, 0, 1)
+	local := series(70, weekdayPattern)
+	local[0].Date = local[0].Date.In(time.FixedZone("WAT", 3600))
+	for name, history := range map[string][]forecast.DailyFlow{"gap": gap, "non-UTC": local} {
+		if _, err := (forecast.Baseline{}).Forecast(history, 30); !errors.Is(err, forecast.ErrBadHistory) {
+			t.Errorf("%s: %v, want ErrBadHistory", name, err)
+		}
+	}
+	for _, h := range []int{0, -1, forecast.MaxHorizonDays + 1} {
+		if _, err := (forecast.Naive{}).Forecast(series(70, weekdayPattern), h); !errors.Is(err, forecast.ErrBadHorizon) {
+			t.Errorf("horizon %d: %v", h, err)
+		}
+	}
+}
+
+func TestHashChangesWithAnyInputChange(t *testing.T) {
+	a := series(60, weekdayPattern)
+	b := series(60, weekdayPattern)
+	if forecast.Hash(a) != forecast.Hash(b) {
+		t.Fatal("equal inputs must hash equal")
+	}
+	b[59].NetKobo++
+	if forecast.Hash(a) == forecast.Hash(b) {
+		t.Fatal("a changed amount must change the hash")
+	}
+}
+
+func TestBacktestUsesOnlyDataBeforeEachOrigin(t *testing.T) {
+	// A series whose future is wildly different from its past: a forecaster that peeked would score well.
+	flat := series(150, func(i int, _ time.Time) int64 {
+		if i < 100 {
+			return 1_000_000
+		}
+		return 9_000_000
+	})
+	res, err := forecast.Backtest("regime change", flat, []forecast.Forecaster{forecast.Naive{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Origins == 0 || res.Models[0].OverallMAE == 0 {
+		t.Fatalf("a regime change must produce error: %+v", res.Models[0])
+	}
+}
+
+func TestBacktestReportsBothModelsOverTheSameOrigins(t *testing.T) {
+	res, err := forecast.Backtest("steady", forecast.SteadyRetail.Generate(), []forecast.Forecaster{forecast.Naive{}, forecast.Baseline{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Models) != 2 || res.Origins < 40 {
+		t.Fatalf("models %d origins %d", len(res.Models), res.Origins)
+	}
+	for _, m := range res.Models {
+		if len(m.Horizons) != 30 || m.OverallMAE <= 0 {
+			t.Fatalf("%s: %d horizons, MAE %v", m.Model, len(m.Horizons), m.OverallMAE)
+		}
+	}
+	if res.Models[0].HasBand || !res.Models[1].HasBand {
+		t.Fatal("only the baseline has a band")
+	}
+	if c := res.Models[1].Horizons[29].Coverage; c <= 0 || c > 1 {
+		t.Fatalf("coverage %v", c)
+	}
+}
