@@ -134,5 +134,5 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Next: owner decides push and merge; optional second reviewer pass (Sonnet, not Opus).
 
 ## M3 merged (2026-10-22)
-- m3-jobs-sync fast-forwarded into master and pushed (head 1011225) at the owner's request. See the CI line below.
+- m3-jobs-sync fast-forwarded into master and pushed (head 1011225) at the owner's request. The `ci` workflow succeeded on GitHub for 1011225 (gh run 39812694753).
 - Second review (Sonnet) findings and fixes are in docs/SECURITY_LOG.md. Open gates before a real provider: bind external_ref through the provider's own auth flow, settle cursor semantics. Not run: `-race`, mutation checks of the new tests, a re-review of 161759e, M3 against Neon.
