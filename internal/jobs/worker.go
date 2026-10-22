@@ -32,6 +32,12 @@ func (e *permanentError) Unwrap() error { return e.err }
 // Permanent marks err as not worth retrying: the job goes straight to dead.
 func Permanent(err error) error { return &permanentError{err: err} }
 
+// IsPermanent reports whether err, or an error it wraps, was marked with Permanent.
+func IsPermanent(err error) bool {
+	var perm *permanentError
+	return errors.As(err, &perm)
+}
+
 // Spec describes one job type. MaxAttempts is read by whoever enqueues the type.
 type Spec struct {
 	Handler     Handler
@@ -153,8 +159,7 @@ func (w *Worker) process(ctx context.Context, job Job) {
 		}
 		return
 	}
-	var perm *permanentError
-	retryable := !errors.As(err, &perm)
+	retryable := !IsPermanent(err)
 	w.record(ctx, job, err, retryable, Backoff(job.Attempts, spec.BackoffBase, spec.BackoffMax, rand.Float64))
 }
 
