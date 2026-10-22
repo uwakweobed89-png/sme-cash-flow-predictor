@@ -26,6 +26,9 @@ type Config struct {
 	FakeProviderSecret string
 }
 
+// minFakeSecretBytes keeps a guessable secret from letting anyone forge mock webhooks in a shared staging.
+const minFakeSecretBytes = 32
+
 var validEnvs = map[string]bool{"development": true, "staging": true, "production": true}
 
 func Load(getenv func(string) string) (Config, error) {
@@ -50,6 +53,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if !validEnvs[cfg.Env] {
 		problems = append(problems, fmt.Errorf("APP_ENV must be development, staging or production, got %q", cfg.Env))
+	}
+	if cfg.FakeProviderSecret != "" && len(cfg.FakeProviderSecret) < minFakeSecretBytes {
+		problems = append(problems, fmt.Errorf("FAKE_PROVIDER_WEBHOOK_SECRET must be at least %d bytes", minFakeSecretBytes))
 	}
 	if cfg.DatabaseURL == "" {
 		problems = append(problems, errors.New("DATABASE_URL is required"))

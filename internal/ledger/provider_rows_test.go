@@ -123,7 +123,6 @@ func TestInvalidProviderRowsAreRejectedWholeWithoutEchoingText(t *testing.T) {
 		"amount too small":  row("a", -10_000_000_000_001),
 		"old date":          {ExternalID: "a", PostedOn: time.Date(1999, 12, 31, 0, 0, 0, 0, time.UTC), AmountKobo: 1, Narration: "x"},
 		"far future date":   {ExternalID: "a", PostedOn: time.Now().AddDate(0, 0, 10), AmountKobo: 1, Narration: "x"},
-		"long narration":    {ExternalID: "a", PostedOn: jan5, AmountKobo: 1, Narration: strings.Repeat("n", 501)},
 		"empty external id": {ExternalID: "", PostedOn: jan5, AmountKobo: 1, Narration: "x"},
 		"long external id":  {ExternalID: strings.Repeat("e", 201), PostedOn: jan5, AmountKobo: 1, Narration: "x"},
 		"nul external id":   {ExternalID: "a" + string(rune(0)) + "b", PostedOn: jan5, AmountKobo: 1, Narration: "x"},
@@ -190,5 +189,16 @@ func TestConcurrentProviderInsertsCannotOverflowTheBalance(t *testing.T) {
 	}
 	if s.storedCount(t) != 2 { // the seed row and row a
 		t.Fatalf("stored %d, want 2", s.storedCount(t))
+	}
+}
+
+func TestLongNarrationIsTruncatedNotRejected(t *testing.T) {
+	s := setupImport(t)
+	long := ledger.ProviderRow{ExternalID: "long", PostedOn: jan5, AmountKobo: 7, Narration: strings.Repeat("n", 900)}
+	if inserted, _, err := s.insertRows(t, long); err != nil || inserted != 1 {
+		t.Fatalf("a long narration must be stored: inserted %d, err %v", inserted, err)
+	}
+	if n := s.e.count(t, `SELECT count(*) FROM transactions WHERE external_id = 'long' AND char_length(narration) = 500`); n != 1 {
+		t.Fatalf("want one stored row with a 500 character narration, got %d", n)
 	}
 }

@@ -38,7 +38,7 @@ CREATE TABLE provider_connections (
 );
 CREATE INDEX provider_connections_business_idx ON provider_connections (business_id) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX provider_connections_ref_idx
-    ON provider_connections (provider, external_ref) WHERE deleted_at IS NULL;
+    ON provider_connections (business_id, provider, external_ref) WHERE deleted_at IS NULL;
 
 ALTER TABLE transactions DROP CONSTRAINT transactions_source_check;
 ALTER TABLE transactions ADD CONSTRAINT transactions_source_check CHECK (source IN ('csv', 'provider'));

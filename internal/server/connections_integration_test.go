@@ -93,8 +93,9 @@ func TestConnectionRulesAndRoles(t *testing.T) {
 	if rec := owner.do("POST", apiBase+"/"+biz+"/connections", connectBody(acct, "acc-1")); rec.Code != http.StatusConflict {
 		t.Fatalf("duplicate = %d, want 409", rec.Code)
 	}
-	if rec := owner.do("POST", apiBase+"/"+otherBiz+"/connections", connectBody(otherAcct, "acc-1")); rec.Code != http.StatusConflict {
-		t.Fatalf("the same provider account in another business = %d, want 409", rec.Code)
+	// Uniqueness is per business: a reference cannot be squatted, and a 409 reveals nothing about other tenants.
+	if rec := owner.do("POST", apiBase+"/"+otherBiz+"/connections", connectBody(otherAcct, "acc-1")); rec.Code != http.StatusCreated {
+		t.Fatalf("the same provider reference in another business = %d, want 201", rec.Code)
 	}
 }
 

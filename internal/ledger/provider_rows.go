@@ -76,11 +76,9 @@ func storedCounts(ctx context.Context, tx pgx.Tx, businessID uuid.UUID) (stored,
 // ValidProviderRow reports whether r may be stored. The sync handler uses it to skip bad rows instead of
 // letting one poison row block a whole connection.
 func ValidProviderRow(r ProviderRow, now time.Time) bool {
-	narration := csvingest.CleanText(r.Narration)
 	return validExternalID(r.ExternalID) && r.AmountKobo != 0 &&
 		r.AmountKobo >= -int64(money.MaxKobo) && r.AmountKobo <= int64(money.MaxKobo) &&
-		r.PostedOn.Year() >= earliestProviderYear && !r.PostedOn.After(now.AddDate(0, 0, 1)) &&
-		utf8.RuneCountInString(narration) <= maxProviderNarrationRunes
+		r.PostedOn.Year() >= earliestProviderYear && !r.PostedOn.After(now.AddDate(0, 0, 1))
 }
 
 // validExternalID rejects ids Postgres cannot store as text (NUL, invalid UTF-8) as well as empty or
@@ -119,7 +117,7 @@ func (s *Service) InsertProviderRows(ctx context.Context, tx pgx.Tx, businessID,
 	categories := make([]string, len(sorted))
 	ruleIDs := make([]string, len(sorted))
 	for i, r := range sorted {
-		narration := csvingest.CleanText(r.Narration)
+		narration := truncateRunes(csvingest.CleanText(r.Narration), maxProviderNarrationRunes)
 		category, ruleID := Categorize(narration, money.Kobo(r.AmountKobo))
 		externalIDs[i], days[i], amounts[i], narrations[i] = r.ExternalID, r.PostedOn, r.AmountKobo, narration
 		categories[i], ruleIDs[i] = string(category), ruleID
@@ -153,4 +151,12 @@ func (s *Service) InsertProviderRows(ctx context.Context, tx pgx.Tx, businessID,
 	}
 	inserted = int(tag.RowsAffected())
 	return inserted, len(rows) - inserted, nil
+}
+
+// truncateRunes cuts s to at most limit runes, so a long provider narration is kept (shortened) and not dropped.
+func truncateRunes(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
+		return s
+	}
+	return string([]rune(s)[:limit])
 }

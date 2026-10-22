@@ -206,14 +206,18 @@ func TestEnqueueRevivesAFinishedOrDeadJobOnlyAfterAMinute(t *testing.T) {
 		t.Fatalf("revived job: %s attempts %d lastError %v", status, attempts, lastError)
 	}
 
-	// A dead job is revived the same way, with a fresh attempt budget.
+	// A dead job waits out a longer cooldown, so a permanently failing connection is not retried on every click.
 	job, _ = e.q.Claim(e.ctx, "w1", lease)
 	if err := e.q.Fail(e.ctx, job.ID, "w1", errors.New("cap reached"), false, 0); err != nil {
 		t.Fatal(err)
 	}
 	e.now = e.now.Add(2 * time.Minute)
+	if _, runs := e.enqueue(t, "k1", 3); runs {
+		t.Fatal("a job that died moments ago must not be revived")
+	}
+	e.now = e.now.Add(15 * time.Minute)
 	if _, runs := e.enqueue(t, "k1", 3); !runs {
-		t.Fatal("a dead job must be revivable")
+		t.Fatal("a dead job must be revivable after the cooldown")
 	}
 
 	// A queued or running job is never touched.

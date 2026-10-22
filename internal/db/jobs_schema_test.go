@@ -50,16 +50,19 @@ func TestMigration00004ProviderSourceAndConnections(t *testing.T) {
 	}
 	bizB := seedBusiness(t, pool, ctx)
 	acctB := seedAccount(t, pool, ctx, bizB, "Main")
-	if err := connect(bizB, acctB, "acc-1"); err == nil {
-		t.Fatal("one provider account must not feed two businesses")
+	if err := connect(bizB, acctB, "acc-1"); err != nil {
+		t.Fatalf("uniqueness is per business, so another business may use the same reference: %v", err)
+	}
+	if err := connect(biz, acct, "acc-1"); err == nil {
+		t.Fatal("one business must not connect the same provider account twice")
 	}
 	if err := connect(bizB, acct, "acc-2"); err == nil {
 		t.Fatal("a connection must not point at another business's account")
 	}
-	if _, err := pool.Exec(ctx, `UPDATE provider_connections SET deleted_at = now() WHERE external_ref = 'acc-1'`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE provider_connections SET deleted_at = now() WHERE business_id = $1 AND external_ref = 'acc-1'`, biz); err != nil {
 		t.Fatal(err)
 	}
-	if err := connect(bizB, acctB, "acc-1"); err != nil {
-		t.Fatalf("a deleted connection frees the provider account: %v", err)
+	if err := connect(biz, acct, "acc-1"); err != nil {
+		t.Fatalf("a deleted connection frees the provider account in its business: %v", err)
 	}
 }

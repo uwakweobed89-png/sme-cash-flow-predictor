@@ -40,12 +40,16 @@ func (q *Queue) WithClock(now func() time.Time) *Queue {
 	return q
 }
 
-// reviveAfter is how long a finished or dead job must have been idle before a repeat of its key runs it again.
-const reviveAfter = time.Minute
+// A finished job may run again for the same key after reviveDoneAfter. A dead one waits longer, so a
+// permanently failing connection is not retried (with a fresh attempt budget) on every manual sync.
+const (
+	reviveDoneAfter = time.Minute
+	reviveDeadAfter = 15 * time.Minute
+)
 
 // Enqueue adds a job on the caller's transaction. runs reports whether a job will run because of this call:
-// true for a new job, or for an existing job with the same key that is done or dead and has been idle for a
-// minute (it is requeued with a fresh attempt budget, so a manual sync or a new webhook for the same window
+// true for a new job, or for an existing job with the same key that is done (idle for a minute) or dead (idle for
+// 15 minutes) (it is requeued with a fresh attempt budget, so a manual sync or a new webhook for the same window
 // is not silently ignored). A queued or running job, or one finished moments ago, is left alone and
 // returned with runs == false, so replay storms add no work.
 func (q *Queue) Enqueue(ctx context.Context, tx pgx.Tx, typ string, payload []byte, key string, maxAttempts int) (id uuid.UUID, runs bool, err error) {
@@ -63,8 +67,9 @@ func (q *Queue) Enqueue(ctx context.Context, tx pgx.Tx, typ string, payload []by
 	now := q.now()
 	err = tx.QueryRow(ctx, `
 		UPDATE jobs SET status = 'queued', attempts = 0, run_at = $2, last_error = NULL, completed_at = NULL, updated_at = $2
-		WHERE idempotency_key = $1 AND status IN ('done', 'dead') AND updated_at <= $3
-		RETURNING id`, key, now, now.Add(-reviveAfter)).Scan(&id)
+		WHERE idempotency_key = $1
+		  AND ((status = 'done' AND updated_at <= $3) OR (status = 'dead' AND updated_at <= $4))
+		RETURNING id`, key, now, now.Add(-reviveDoneAfter), now.Add(-reviveDeadAfter)).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}

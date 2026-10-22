@@ -135,7 +135,7 @@ func TestConfigFormattingNeverContainsDatabaseURL(t *testing.T) {
 }
 
 func TestFakeProviderSecretIsLoadedButNeverPrinted(t *testing.T) {
-	const secret = "fake-secret-value-123"
+	const secret = "fake-secret-value-0123456789-abcdefghij"
 	cfg, err := Load(envFrom(map[string]string{
 		"DATABASE_URL":                 "postgres://u:p@host/db",
 		"SUPABASE_URL":                 "https://abc.supabase.co",
@@ -163,5 +163,17 @@ func TestEnvSetReportsWhetherAppEnvWasProvided(t *testing.T) {
 	cfg, err = Load(envFrom(base))
 	if err != nil || !cfg.EnvSet || cfg.Env != "staging" {
 		t.Fatalf("set: %v %+v", err, cfg.EnvSet)
+	}
+}
+
+func TestShortFakeProviderSecretIsRejectedWithoutEchoingIt(t *testing.T) {
+	const secret = "short-secret"
+	_, err := Load(envFrom(map[string]string{
+		"DATABASE_URL":                 "postgres://u:p@host/db",
+		"SUPABASE_URL":                 "https://abc.supabase.co",
+		"FAKE_PROVIDER_WEBHOOK_SECRET": secret,
+	}))
+	if err == nil || !strings.Contains(err.Error(), "FAKE_PROVIDER_WEBHOOK_SECRET") || strings.Contains(err.Error(), secret) {
+		t.Fatalf("a short secret must be rejected by name only: %v", err)
 	}
 }
