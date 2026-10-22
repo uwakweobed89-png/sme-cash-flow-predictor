@@ -7,11 +7,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/time/rate"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
@@ -22,7 +24,10 @@ import (
 )
 
 // maxBody bounds what is read before the signature is checked.
-const maxBody = 64 * 1024
+const (
+	maxBody                    = 64 * 1024
+	defaultDeliveriesPerMinute = 1000
+)
 
 // Deps are the collaborators of the webhook route.
 type Deps struct {
@@ -30,6 +35,9 @@ type Deps struct {
 	Queue    *jobs.Queue
 	Pool     *pgxpool.Pool
 	Logger   *slog.Logger
+	// DeliveriesPerMinute caps verified deliveries per provider (0 means 1000, architecture section 11), so
+	// a holder of a valid signature cannot enqueue unbounded jobs.
+	DeliveriesPerMinute int
 }
 
 type eventKey struct{}
@@ -42,13 +50,19 @@ func New(d Deps, failed *ratelimit.Limiter, key func(*http.Request) string) http
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	h := &handler{Deps: d, now: time.Now}
+	perMinute := d.DeliveriesPerMinute
+	if perMinute <= 0 {
+		perMinute = defaultDeliveriesPerMinute
+	}
+	h := &handler{Deps: d, now: time.Now, deliveries: ratelimit.New(rate.Limit(float64(perMinute)/60), perMinute), retryAfter: max(60/perMinute, 1)}
 	return ratelimit.ChargeOnDeny(failed, key, h.verify)(http.HandlerFunc(h.enqueue))
 }
 
 type handler struct {
 	Deps
-	now func() time.Time
+	now        func() time.Time
+	deliveries *ratelimit.Limiter // verified deliveries, keyed by provider
+	retryAfter int                // seconds
 }
 
 func unauthorized(w http.ResponseWriter, r *http.Request) {
@@ -87,6 +101,11 @@ type verified struct {
 // answer 202, so the response reveals nothing about which connections exist.
 func (h *handler) enqueue(w http.ResponseWriter, r *http.Request) {
 	v := r.Context().Value(eventKey{}).(verified)
+	if !h.deliveries.Allow("provider:" + v.provider) {
+		w.Header().Set("Retry-After", strconv.Itoa(h.retryAfter))
+		httpx.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "Too many deliveries. Try again shortly.")
+		return
+	}
 	err := db.WithTx(r.Context(), h.Pool, func(tx pgx.Tx) error {
 		var one int
 		err := tx.QueryRow(r.Context(), `

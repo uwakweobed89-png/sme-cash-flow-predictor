@@ -186,3 +186,46 @@ func TestHeartbeatAndCompleteAfterLosingTheLeaseAreRejected(t *testing.T) {
 		t.Fatalf("status %s", s)
 	}
 }
+
+func TestEnqueueRevivesAFinishedOrDeadJobOnlyAfterAMinute(t *testing.T) {
+	e := newEnv(t)
+	id, _ := e.enqueue(t, "k1", 3)
+	job, _ := e.q.Claim(e.ctx, "w1", lease)
+	if err := e.q.Complete(e.ctx, job.ID, "w1"); err != nil {
+		t.Fatal(err)
+	}
+	if same, runs := e.enqueue(t, "k1", 3); same != id || runs {
+		t.Fatalf("within a minute a finished job is left alone: %s %v", same, runs)
+	}
+	e.now = e.now.Add(2 * time.Minute)
+	again, runs := e.enqueue(t, "k1", 3)
+	if again != id || !runs {
+		t.Fatalf("after a minute the same key must run again: %s %v", again, runs)
+	}
+	if status, attempts, lastError, _ := e.row(t, id); status != "queued" || attempts != 0 || lastError != nil {
+		t.Fatalf("revived job: %s attempts %d lastError %v", status, attempts, lastError)
+	}
+
+	// A dead job is revived the same way, with a fresh attempt budget.
+	job, _ = e.q.Claim(e.ctx, "w1", lease)
+	if err := e.q.Fail(e.ctx, job.ID, "w1", errors.New("cap reached"), false, 0); err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(2 * time.Minute)
+	if _, runs := e.enqueue(t, "k1", 3); !runs {
+		t.Fatal("a dead job must be revivable")
+	}
+
+	// A queued or running job is never touched.
+	if _, runs := e.enqueue(t, "k1", 3); runs {
+		t.Fatal("a queued job must not be re-enqueued")
+	}
+	job, _ = e.q.Claim(e.ctx, "w1", lease)
+	e.now = e.now.Add(2 * time.Minute)
+	if _, runs := e.enqueue(t, "k1", 3); runs {
+		t.Fatal("a running job must not be re-enqueued")
+	}
+	if status, attempts, _, _ := e.row(t, id); status != "running" || attempts != job.Attempts {
+		t.Fatalf("running job changed: %s %d", status, attempts)
+	}
+}

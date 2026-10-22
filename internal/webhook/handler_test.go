@@ -41,7 +41,10 @@ type env struct {
 	handler http.Handler
 }
 
-func newEnv(t *testing.T, burst int) *env {
+func newEnv(t *testing.T, burst int) *env { return newEnvWith(t, burst, 0) }
+
+// newEnvWith sets the failed-verification burst and the per-provider deliveries per minute (0 = default).
+func newEnvWith(t *testing.T, burst, perProvider int) *env {
 	t.Helper()
 	dsn := testdb.Start(t)
 	ctx := context.Background()
@@ -62,7 +65,7 @@ func newEnv(t *testing.T, burst int) *env {
 		}},
 	}}))
 	e.failed = ratelimit.New(rate.Every(time.Hour), burst)
-	h := webhook.New(webhook.Deps{Registry: e.reg, Queue: e.queue, Pool: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))},
+	h := webhook.New(webhook.Deps{Registry: e.reg, Queue: e.queue, Pool: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DeliveriesPerMinute: perProvider},
 		e.failed, func(*http.Request) string { return "ip:test" })
 	r := chi.NewRouter()
 	r.Post("/webhooks/{provider}", h.ServeHTTP)
@@ -227,5 +230,26 @@ func TestFailedVerificationsAreRateLimitedButValidOnesAreNot(t *testing.T) {
 	// Garbage from the same address must not block a correctly signed delivery.
 	if rec := e.signed(b); rec.Code != http.StatusAccepted {
 		t.Fatalf("a valid delivery was blocked: %d", rec.Code)
+	}
+}
+
+func TestValidDeliveriesAreCappedPerProvider(t *testing.T) {
+	e := newEnvWith(t, 100, 3)
+	for i := 0; i < 3; i++ {
+		if rec := e.signed(body(e.conn.String(), time.Now())); rec.Code != http.StatusAccepted {
+			t.Fatalf("delivery %d = %d", i, rec.Code)
+		}
+	}
+	rec := e.signed(body(e.conn.String(), time.Now()))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("a fourth delivery in the window = %d, want 429 with Retry-After", rec.Code)
+	}
+	// Failed verifications do not use the provider's delivery allowance.
+	other := newEnvWith(t, 100, 3)
+	for i := 0; i < 3; i++ {
+		other.post("fake", body(other.conn.String(), time.Now()), "00")
+	}
+	if rec := other.signed(body(other.conn.String(), time.Now())); rec.Code != http.StatusAccepted {
+		t.Fatalf("garbage consumed the delivery allowance: %d", rec.Code)
 	}
 }

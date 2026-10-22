@@ -173,11 +173,11 @@ func TestPanicIsRetriedThenDead(t *testing.T) {
 	e := realEnv(t)
 	id := e.enqueueType(t, "sync_provider", "k1", 2)
 	start(t, newWorker(e, "w1", map[string]jobs.Spec{"sync_provider": fastSpec(func(context.Context, jobs.Job) error {
-		panic("boom")
+		panic("boom with customer text")
 	})}))
 	attempts, lastError := waitStatus(t, e, id, "dead")
-	if attempts != 2 || lastError == nil || *lastError == "" {
-		t.Fatalf("attempts=%d lastError=%v", attempts, lastError)
+	if attempts != 2 || lastError == nil || *lastError != "handler panicked" {
+		t.Fatalf("attempts=%d lastError=%v: a panic message can carry row data and must not be stored", attempts, lastError)
 	}
 }
 
@@ -215,5 +215,17 @@ func TestUnknownJobTypeDies(t *testing.T) {
 	attempts, lastError := waitStatus(t, e, id, "dead")
 	if attempts != 1 || lastError == nil || *lastError != "unknown job type" {
 		t.Fatalf("attempts=%d lastError=%v", attempts, lastError)
+	}
+}
+
+func TestOpaqueErrorStoresOnlyThePublicText(t *testing.T) {
+	e := realEnv(t)
+	id := e.enqueueType(t, "sync_provider", "k1", 1)
+	start(t, newWorker(e, "w1", map[string]jobs.Spec{"sync_provider": fastSpec(func(context.Context, jobs.Job) error {
+		return jobs.Opaque(errors.New("duplicate key value (external_id)=(SECRET ROW TEXT)"), "database error")
+	})}))
+	_, lastError := waitStatus(t, e, id, "dead")
+	if lastError == nil || *lastError != "database error" {
+		t.Fatalf("lastError=%v", lastError)
 	}
 }

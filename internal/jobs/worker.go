@@ -32,6 +32,18 @@ func (e *permanentError) Unwrap() error { return e.err }
 // Permanent marks err as not worth retrying: the job goes straight to dead.
 func Permanent(err error) error { return &permanentError{err: err} }
 
+type opaqueError struct {
+	public string
+	err    error
+}
+
+func (e *opaqueError) Error() string { return e.public }
+func (e *opaqueError) Unwrap() error { return e.err }
+
+// Opaque returns an error whose text is public. The worker stores only that text in last_error and logs
+// the wrapped cause, so driver errors and panics that echo row data never reach the jobs table.
+func Opaque(err error, public string) error { return &opaqueError{public: public, err: err} }
+
 // IsPermanent reports whether err, or an error it wraps, was marked with Permanent.
 func IsPermanent(err error) bool {
 	var perm *permanentError
@@ -123,7 +135,7 @@ func (w *Worker) process(ctx context.Context, job Job) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("panic: %v", r)
+				done <- Opaque(fmt.Errorf("panic: %v", r), "handler panicked")
 			}
 		}()
 		done <- spec.Handler(hctx, job)
@@ -194,7 +206,12 @@ func (w *Worker) record(ctx context.Context, job Job, cause error, retryable boo
 		w.logger.Warn("fail not recorded", "job_id", job.ID, "error", err)
 		return
 	}
-	w.logger.Warn("job failed", "job_id", job.ID, "type", job.Type, "attempt", job.Attempts, "retryable", retryable)
+	attrs := []any{"job_id", job.ID, "type", job.Type, "attempt", job.Attempts, "retryable", retryable}
+	var opaque *opaqueError
+	if errors.As(cause, &opaque) {
+		attrs = append(attrs, "detail", opaque.err.Error())
+	}
+	w.logger.Warn("job failed", attrs...)
 }
 
 // recordCtx lets the result be written even while the worker is shutting down.

@@ -11,7 +11,10 @@ import (
 )
 
 type Config struct {
-	Env         string
+	Env string
+	// EnvSet reports whether APP_ENV was provided. Env defaults to development, so anything that must
+	// not be enabled by default (the mock provider) checks EnvSet as well.
+	EnvSet      bool
 	Port        string
 	DatabaseURL string
 	SupabaseURL string
@@ -26,8 +29,10 @@ type Config struct {
 var validEnvs = map[string]bool{"development": true, "staging": true, "production": true}
 
 func Load(getenv func(string) string) (Config, error) {
+	rawEnv := clean(getenv("APP_ENV"))
 	cfg := Config{
-		Env:         valueOr(clean(getenv("APP_ENV")), "development"),
+		Env:         valueOr(rawEnv, "development"),
+		EnvSet:      rawEnv != "",
 		Port:        valueOr(clean(getenv("PORT")), "8080"),
 		DatabaseURL: clean(getenv("DATABASE_URL")),
 		SupabaseURL: strings.TrimRight(clean(getenv("SUPABASE_URL")), "/"),

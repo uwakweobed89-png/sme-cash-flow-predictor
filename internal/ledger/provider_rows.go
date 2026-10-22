@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -21,6 +22,9 @@ const (
 	maxProviderExternalID     = 200
 	earliestProviderYear      = 2000
 )
+
+// ErrBalanceRange means the insert would take the account balance outside the int64 range.
+var ErrBalanceRange = errors.New("account balance out of range")
 
 // ErrInvalidProviderRow means a provider row failed validation; nothing was stored.
 var ErrInvalidProviderRow = errors.New("invalid provider row")
@@ -69,13 +73,20 @@ func storedCounts(ctx context.Context, tx pgx.Tx, businessID uuid.UUID) (stored,
 	return stored, userStored, nil
 }
 
-func validProviderRow(r ProviderRow, now time.Time) bool {
+// ValidProviderRow reports whether r may be stored. The sync handler uses it to skip bad rows instead of
+// letting one poison row block a whole connection.
+func ValidProviderRow(r ProviderRow, now time.Time) bool {
 	narration := csvingest.CleanText(r.Narration)
-	return r.AmountKobo != 0 &&
+	return validExternalID(r.ExternalID) && r.AmountKobo != 0 &&
 		r.AmountKobo >= -int64(money.MaxKobo) && r.AmountKobo <= int64(money.MaxKobo) &&
 		r.PostedOn.Year() >= earliestProviderYear && !r.PostedOn.After(now.AddDate(0, 0, 1)) &&
-		utf8.RuneCountInString(narration) <= maxProviderNarrationRunes &&
-		len(r.ExternalID) >= 1 && len(r.ExternalID) <= maxProviderExternalID
+		utf8.RuneCountInString(narration) <= maxProviderNarrationRunes
+}
+
+// validExternalID rejects ids Postgres cannot store as text (NUL, invalid UTF-8) as well as empty or
+// oversized ones, so they fail as bad rows and not as retryable database errors.
+func validExternalID(id string) bool {
+	return len(id) >= 1 && len(id) <= maxProviderExternalID && utf8.ValidString(id) && !strings.ContainsRune(id, 0)
 }
 
 // InsertProviderRows stores rows fetched from a provider inside the caller's transaction, so the caller
@@ -85,7 +96,7 @@ func validProviderRow(r ProviderRow, now time.Time) bool {
 func (s *Service) InsertProviderRows(ctx context.Context, tx pgx.Tx, businessID, accountID uuid.UUID, rows []ProviderRow) (inserted, duplicate int, err error) {
 	now := s.now()
 	for i, r := range rows {
-		if !validProviderRow(r, now) {
+		if !ValidProviderRow(r, now) {
 			return 0, 0, &ProviderRowError{Index: i}
 		}
 	}
@@ -135,6 +146,9 @@ func (s *Service) InsertProviderRows(ctx context.Context, tx pgx.Tx, businessID,
 		return 0, 0, err
 	}
 	if _, err := accountBalance(ctx, tx, businessID, accountID); err != nil {
+		if errors.Is(err, errBalanceRange) {
+			return 0, 0, ErrBalanceRange
+		}
 		return 0, 0, err
 	}
 	inserted = int(tag.RowsAffected())

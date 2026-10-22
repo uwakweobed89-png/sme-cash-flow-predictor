@@ -139,7 +139,7 @@ func TestWebhookSyncEndToEndAndReplay(t *testing.T) {
 	if n := hn.count(`SELECT count(*) FROM jobs`); n != 2 {
 		t.Fatalf("jobs = %d, want 2 (one per window)", n)
 	}
-	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'sync_provider'`, biz); n != 2 {
-		t.Fatalf("sync audit rows = %d, want 2", n)
+	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'sync_provider'`, biz); n != 3 {
+		t.Fatalf("sync audit rows = %d, want 3 (two pages in the first job, one page in the second, which resumes from the stored cursor)", n)
 	}
 }

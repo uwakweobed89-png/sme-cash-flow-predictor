@@ -40,14 +40,31 @@ func (q *Queue) WithClock(now func() time.Time) *Queue {
 	return q
 }
 
-// Enqueue adds a job on the caller's transaction. A duplicate key returns the existing job id and
-// created == false, so replays of the same event never add work.
-func (q *Queue) Enqueue(ctx context.Context, tx pgx.Tx, typ string, payload []byte, key string, maxAttempts int) (id uuid.UUID, created bool, err error) {
+// reviveAfter is how long a finished or dead job must have been idle before a repeat of its key runs it again.
+const reviveAfter = time.Minute
+
+// Enqueue adds a job on the caller's transaction. runs reports whether a job will run because of this call:
+// true for a new job, or for an existing job with the same key that is done or dead and has been idle for a
+// minute (it is requeued with a fresh attempt budget, so a manual sync or a new webhook for the same window
+// is not silently ignored). A queued or running job, or one finished moments ago, is left alone and
+// returned with runs == false, so replay storms add no work.
+func (q *Queue) Enqueue(ctx context.Context, tx pgx.Tx, typ string, payload []byte, key string, maxAttempts int) (id uuid.UUID, runs bool, err error) {
 	err = tx.QueryRow(ctx, `
 		INSERT INTO jobs (type, payload, max_attempts, idempotency_key, run_at, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $5, $5)
 		ON CONFLICT (idempotency_key) DO NOTHING
 		RETURNING id`, typ, payload, maxAttempts, key, q.now()).Scan(&id)
+	if err == nil {
+		return id, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, false, err
+	}
+	now := q.now()
+	err = tx.QueryRow(ctx, `
+		UPDATE jobs SET status = 'queued', attempts = 0, run_at = $2, last_error = NULL, completed_at = NULL, updated_at = $2
+		WHERE idempotency_key = $1 AND status IN ('done', 'dead') AND updated_at <= $3
+		RETURNING id`, key, now, now.Add(-reviveAfter)).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}

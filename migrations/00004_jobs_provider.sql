@@ -36,6 +36,7 @@ CREATE TABLE provider_connections (
     FOREIGN KEY (account_id, business_id) REFERENCES financial_accounts (id, business_id),
     UNIQUE (id, business_id)
 );
+CREATE INDEX provider_connections_business_idx ON provider_connections (business_id) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX provider_connections_ref_idx
     ON provider_connections (provider, external_ref) WHERE deleted_at IS NULL;
 

@@ -126,6 +126,8 @@ func TestInvalidProviderRowsAreRejectedWholeWithoutEchoingText(t *testing.T) {
 		"long narration":    {ExternalID: "a", PostedOn: jan5, AmountKobo: 1, Narration: strings.Repeat("n", 501)},
 		"empty external id": {ExternalID: "", PostedOn: jan5, AmountKobo: 1, Narration: "x"},
 		"long external id":  {ExternalID: strings.Repeat("e", 201), PostedOn: jan5, AmountKobo: 1, Narration: "x"},
+		"nul external id":   {ExternalID: "a" + string(rune(0)) + "b", PostedOn: jan5, AmountKobo: 1, Narration: "x"},
+		"bad utf8 id":       {ExternalID: "a" + string([]byte{0xff}) + "b", PostedOn: jan5, AmountKobo: 1, Narration: "x"},
 	}
 	for name, r := range bad {
 		_, _, err := s.insertRows(t, row("good", 5), r)
@@ -183,8 +185,8 @@ func TestConcurrentProviderInsertsCannotOverflowTheBalance(t *testing.T) {
 	if err := tx1.Commit(s.e.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-second; err == nil {
-		t.Fatal("the second insert would push the balance past int64 and must fail")
+	if err := <-second; !errors.Is(err, ledger.ErrBalanceRange) {
+		t.Fatalf("the second insert would push the balance past int64: want ErrBalanceRange, got %v", err)
 	}
 	if s.storedCount(t) != 2 { // the seed row and row a
 		t.Fatalf("stored %d, want 2", s.storedCount(t))

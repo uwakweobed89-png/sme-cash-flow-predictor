@@ -152,3 +152,16 @@ func TestFakeProviderSecretIsLoadedButNeverPrinted(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvSetReportsWhetherAppEnvWasProvided(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://u:p@host/db", "SUPABASE_URL": "https://abc.supabase.co"}
+	cfg, err := Load(envFrom(base))
+	if err != nil || cfg.EnvSet || cfg.Env != "development" {
+		t.Fatalf("unset: %v %+v", err, cfg.EnvSet)
+	}
+	base["APP_ENV"] = "staging"
+	cfg, err = Load(envFrom(base))
+	if err != nil || !cfg.EnvSet || cfg.Env != "staging" {
+		t.Fatalf("set: %v %+v", err, cfg.EnvSet)
+	}
+}

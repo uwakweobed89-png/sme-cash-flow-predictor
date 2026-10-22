@@ -43,9 +43,10 @@ func main() {
 }
 
 // newRegistry builds the provider registry. The fake provider is a MOCK, so it is registered only outside
-// production and only when its webhook secret is configured.
+// production, only when APP_ENV was set explicitly (it defaults to development) and only when its webhook
+// secret is configured.
 func newRegistry(cfg config.Config) *provider.Registry {
-	if (cfg.Env == "development" || cfg.Env == "staging") && cfg.FakeProviderSecret != "" {
+	if cfg.EnvSet && (cfg.Env == "development" || cfg.Env == "staging") && cfg.FakeProviderSecret != "" {
 		return provider.NewRegistry(fake.New([]byte(cfg.FakeProviderSecret), fake.DemoFixtures()))
 	}
 	return provider.NewRegistry()

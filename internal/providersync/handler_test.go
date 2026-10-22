@@ -4,6 +4,7 @@ package providersync_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -46,11 +47,14 @@ func (f *flaky) VerifyWebhook(http.Header, []byte, time.Time) (provider.Event, e
 	return provider.Event{}, provider.ErrBadSignature
 }
 
-// endless never stops paginating.
-type endless struct{ *fake.Fake }
+// scripted returns a fixed page for every cursor.
+type scripted struct {
+	*fake.Fake
+	page func(cursor string) provider.Page
+}
 
-func (endless) Fetch(context.Context, string, string) (provider.Page, error) {
-	return provider.Page{Transactions: []provider.Transaction{tx("x", 1)}, NextCursor: "more"}, nil
+func (s scripted) Fetch(_ context.Context, _, cursor string) (provider.Page, error) {
+	return s.page(cursor), nil
 }
 
 type env struct {
@@ -90,6 +94,11 @@ func newEnv(t *testing.T, pages []provider.Page) *env {
 	return e
 }
 
+// use swaps in a provider that returns scripted pages.
+func (e *env) use(page func(cursor string) provider.Page) {
+	e.handler = providersync.NewHandler(e.pool, provider.NewRegistry(scripted{Fake: e.flaky.Fake, page: page}), e.led)
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -108,6 +117,8 @@ func (e *env) count(t *testing.T, query string, args ...any) int {
 	must(t, e.pool.QueryRow(e.ctx, query, args...).Scan(&n))
 	return n
 }
+
+func (e *env) rows(t *testing.T) int { return e.count(t, `SELECT count(*) FROM transactions`) }
 
 func (e *env) cursor(t *testing.T) string {
 	t.Helper()
@@ -142,12 +153,12 @@ func TestRunningTheSamePayloadAgainInsertsNothing(t *testing.T) {
 	must(t, e.run(e.conn))
 	var after int64
 	must(t, e.pool.QueryRow(e.ctx, `SELECT sum(amount_kobo) FROM transactions`).Scan(&after))
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 3 || before != after {
+	if n := e.rows(t); n != 3 || before != after {
 		t.Fatalf("rows=%d balance %d -> %d", n, before, after)
 	}
 }
 
-func TestProviderErrorOnALaterPageStoresNothingThenRecovers(t *testing.T) {
+func TestProviderErrorOnALaterPageKeepsEarlierPagesThenRecovers(t *testing.T) {
 	e := newEnv(t, twoPages())
 	second := "p1"
 	e.flaky.failCursor.Store(&second)
@@ -158,13 +169,13 @@ func TestProviderErrorOnALaterPageStoresNothingThenRecovers(t *testing.T) {
 	if strings.Contains(err.Error(), "secret-token-abc") {
 		t.Fatalf("provider text leaked into the error: %v", err)
 	}
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 0 || e.cursor(t) != "" {
-		t.Fatalf("rows=%d cursor=%q: a failed run must change nothing", n, e.cursor(t))
+	if n := e.rows(t); n != 2 || e.cursor(t) != "" {
+		t.Fatalf("rows=%d cursor=%q: page one is committed, the cursor stays on it", n, e.cursor(t))
 	}
 	e.flaky.failCursor.Store(nil)
 	must(t, e.run(e.conn))
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 3 {
-		t.Fatalf("rows = %d after recovery", n)
+	if n := e.rows(t); n != 3 || e.cursor(t) != "p1" {
+		t.Fatalf("after recovery rows=%d cursor=%q", n, e.cursor(t))
 	}
 }
 
@@ -183,7 +194,7 @@ func TestUnusableConnectionsFailPermanentlyAndWriteNothing(t *testing.T) {
 			if err == nil || !jobs.IsPermanent(err) {
 				t.Fatalf("want a permanent failure, got %v", err)
 			}
-			if n := e.count(t, `SELECT count(*) FROM transactions`); n != 0 {
+			if n := e.rows(t); n != 0 {
 				t.Fatalf("rows = %d", n)
 			}
 		})
@@ -203,50 +214,115 @@ func TestUnusableConnectionsFailPermanentlyAndWriteNothing(t *testing.T) {
 	})
 }
 
-func TestOverTheCapIsPermanentAndAdvancesNothing(t *testing.T) {
+func TestOverTheCapKeepsEarlierPagesAndDiesPermanently(t *testing.T) {
 	e := newEnv(t, twoPages())
 	e.led.WithLimits(ledger.Limits{ImportsPerHour: 100, MaxTransactions: 2, MaxTransactionsPerUser: 1000})
 	err := e.run(e.conn)
 	if err == nil || !jobs.IsPermanent(err) {
 		t.Fatalf("want a permanent failure, got %v", err)
 	}
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 0 || e.cursor(t) != "" {
+	if n := e.rows(t); n != 2 || e.cursor(t) != "" {
+		t.Fatalf("rows=%d cursor=%q: page one fits and stays, page two is refused whole", n, e.cursor(t))
+	}
+}
+
+func TestInvalidRowsAreSkippedNotFatal(t *testing.T) {
+	bad := []provider.Transaction{
+		{ExternalID: "zero", PostedOn: jan5, AmountKobo: 0, Narration: "CUSTOMER NAME SECRET"},
+		{ExternalID: "nul" + string(rune(0)), PostedOn: jan5, AmountKobo: 5, Narration: "x"},
+		{ExternalID: "old", PostedOn: time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC), AmountKobo: 5, Narration: "x"},
+	}
+	e := newEnv(t, []provider.Page{{Transactions: append([]provider.Transaction{tx("a", 5)}, bad...)}})
+	must(t, e.run(e.conn))
+	if n := e.rows(t); n != 1 {
+		t.Fatalf("rows = %d, want only the valid one", n)
+	}
+	var after string
+	must(t, e.pool.QueryRow(e.ctx, `SELECT after_state::text FROM audit_events WHERE action = 'sync_provider'`).Scan(&after))
+	if !strings.Contains(after, `"rows_skipped": 3`) || strings.Contains(after, "SECRET") {
+		t.Fatalf("audit after_state = %s", after)
+	}
+}
+
+func TestAHistoryLongerThanOneRunIsBackfilledAcrossRuns(t *testing.T) {
+	const total = 25
+	e := newEnv(t, nil)
+	e.use(func(cursor string) provider.Page {
+		index := 0
+		if cursor != "" {
+			fmt.Sscanf(cursor, "p%d", &index)
+		}
+		page := provider.Page{Transactions: []provider.Transaction{tx(fmt.Sprintf("r%d", index), int64(index+1))}}
+		if index+1 < total {
+			page.NextCursor = fmt.Sprintf("p%d", index+1)
+		}
+		return page
+	})
+	must(t, e.run(e.conn))
+	if n := e.rows(t); n != 20 || e.cursor(t) != "p19" {
+		t.Fatalf("first run: rows=%d cursor=%q, want 20 and p19", n, e.cursor(t))
+	}
+	must(t, e.run(e.conn))
+	if n := e.rows(t); n != total || e.cursor(t) != "p24" {
+		t.Fatalf("second run: rows=%d cursor=%q, want %d and p24", n, e.cursor(t), total)
+	}
+}
+
+func TestAnEndlessProviderStopsAtTheBound(t *testing.T) {
+	e := newEnv(t, nil)
+	e.use(func(string) provider.Page {
+		return provider.Page{Transactions: []provider.Transaction{tx("x", 1)}, NextCursor: "more"}
+	})
+	must(t, e.run(e.conn))
+	if n := e.rows(t); n != 1 || e.cursor(t) != "more" {
 		t.Fatalf("rows=%d cursor=%q", n, e.cursor(t))
 	}
 }
 
-func TestInvalidProviderRowIsPermanentAndLeaksNoText(t *testing.T) {
-	bad := provider.Transaction{ExternalID: "bad", PostedOn: jan5, AmountKobo: 0, Narration: "CUSTOMER NAME SECRET"}
-	e := newEnv(t, []provider.Page{{Transactions: []provider.Transaction{tx("a", 5), bad}}})
+func TestAnOversizedPageIsPermanentAndStoresNothing(t *testing.T) {
+	e := newEnv(t, nil)
+	e.use(func(string) provider.Page {
+		page := provider.Page{}
+		for i := 0; i < 1001; i++ {
+			page.Transactions = append(page.Transactions, tx(fmt.Sprintf("r%d", i), 1))
+		}
+		return page
+	})
 	err := e.run(e.conn)
-	if err == nil || !jobs.IsPermanent(err) || strings.Contains(err.Error(), "SECRET") {
-		t.Fatalf("got %v", err)
-	}
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 0 {
-		t.Fatalf("rows = %d", n)
+	if err == nil || !jobs.IsPermanent(err) || e.rows(t) != 0 {
+		t.Fatalf("err=%v rows=%d", err, e.rows(t))
 	}
 }
 
-func TestEndlessPaginationStopsAtTheBound(t *testing.T) {
-	e := newEnv(t, twoPages())
-	e.handler = providersync.NewHandler(e.pool, provider.NewRegistry(endless{e.flaky.Fake}), e.led)
-	err := e.run(e.conn)
-	if err == nil || !jobs.IsPermanent(err) {
-		t.Fatalf("want a permanent failure, got %v", err)
-	}
-	if n := e.count(t, `SELECT count(*) FROM transactions`); n != 0 {
-		t.Fatalf("rows = %d", n)
+func TestABadNextCursorIsPermanentAfterTheGoodPageCommits(t *testing.T) {
+	for name, cursor := range map[string]string{
+		"nul":       "a" + string(rune(0)) + "b",
+		"bad utf8":  "a" + string([]byte{0xff}) + "b",
+		"oversized": strings.Repeat("c", 501),
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t, nil)
+			e.use(func(string) provider.Page {
+				return provider.Page{Transactions: []provider.Transaction{tx("x", 1)}, NextCursor: cursor}
+			})
+			err := e.run(e.conn)
+			if err == nil || !jobs.IsPermanent(err) || e.rows(t) != 1 || e.cursor(t) != "" {
+				t.Fatalf("err=%v rows=%d cursor=%q", err, e.rows(t), e.cursor(t))
+			}
+		})
 	}
 }
 
-func TestAuditRowHoldsCountsAndNoNarration(t *testing.T) {
+func TestAuditRowsHoldCountsAndNoNarration(t *testing.T) {
 	e := newEnv(t, twoPages())
 	must(t, e.run(e.conn))
-	var after string
+	var inserted int
 	must(t, e.pool.QueryRow(e.ctx, `
-		SELECT after_state::text FROM audit_events WHERE business_id = $1 AND action = 'sync_provider' AND result = 'allowed'`,
-		e.biz).Scan(&after))
-	if !strings.Contains(after, `"rows_inserted": 3`) || strings.Contains(after, "POS SETTLEMENT") {
-		t.Fatalf("audit after_state = %s", after)
+		SELECT COALESCE(sum((after_state->>'rows_inserted')::int), 0) FROM audit_events
+		WHERE business_id = $1 AND action = 'sync_provider' AND result = 'allowed'`, e.biz).Scan(&inserted))
+	var leaked int
+	must(t, e.pool.QueryRow(e.ctx, `SELECT count(*) FROM audit_events WHERE after_state::text LIKE '%POS SETTLEMENT%'`).Scan(&leaked))
+	if inserted != 3 || leaked != 0 {
+		t.Fatalf("audited inserts %d (want 3), rows containing narration %d", inserted, leaked)
 	}
 }
