@@ -9,6 +9,10 @@ import (
 // cleanText turns control characters, line and paragraph separators, zero-width characters and
 // bidirectional formatting characters into spaces, collapses runs of whitespace and trims. It keeps
 // everything else verbatim (including a leading "=" or "@"): see the formula-injection decision.
+// CleanText strips control and invisible characters and collapses whitespace, exactly as the parser
+// does to a narration, so other sources store text the same way.
+func CleanText(s string) string { return cleanText(s) }
+
 func cleanText(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))

@@ -180,14 +180,11 @@ func (s *Service) importHoldingSlot(ctx context.Context, c Caller, businessID, a
 		// Refuse an import that would pass the row cap before inserting anything, so a business at its
 		// cap cannot cause insert-and-rollback churn. The refusal is committed as an import row with no
 		// inserted rows, so repeated attempts still count toward the hourly cap.
-		if _, err := tx.Exec(ctx, `
-			SELECT pg_advisory_xact_lock(hashtextextended((SELECT created_by::text FROM businesses WHERE id = $1), 1))`, businessID); err != nil {
+		stored, userStored, err := storedCounts(ctx, tx, businessID)
+		if err != nil {
 			return err
 		}
-		var stored, fresh int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
-			return err
-		}
+		var fresh int
 		if err := tx.QueryRow(ctx, `
 			SELECT count(*) FROM unnest($2::text[]) AS r(external_id)
 			WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = $1 AND t.source = 'csv' AND t.external_id = r.external_id)`,
@@ -198,14 +195,6 @@ func (s *Service) importHoldingSlot(ctx context.Context, c Caller, businessID, a
 			INSERT INTO imports (id, business_id, account_id, uploaded_by, file_sha256, byte_size, rows_total)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			result.ImportID, businessID, accountID, c.UserID, fileHash, len(data), len(rows)); err != nil {
-			return err
-		}
-		// Count by creator, deleted businesses included: soft delete keeps the rows, so the ceiling must too.
-		// The creator lock (taken above) serialises their imports across businesses, so two cannot pass together.
-		var userStored int
-		if err := tx.QueryRow(ctx, `
-			SELECT count(*) FROM transactions t JOIN businesses b ON b.id = t.business_id
-			WHERE b.created_by = (SELECT created_by FROM businesses WHERE id = $1)`, businessID).Scan(&userStored); err != nil {
 			return err
 		}
 		if stored+fresh > s.limits.MaxTransactions || userStored+fresh > s.limits.MaxTransactionsPerUser {
