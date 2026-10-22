@@ -2,7 +2,7 @@
 
 ## 2026-10-22 (M4 forecast core, branch m4-forecast, not merged)
 - internal/forecast: Forecaster interface, naive same-weekday forecaster, baseline weekday-median forecaster with a simulated 80 percent band on the running total, 8-week insufficient-history rule, input hash, rolling-origin backtest, seeded invented businesses.
-- cmd/backtest writes docs/forecast-backtest.md. On the seeded data the baseline beats naive on daily MAE (36 and 29 percent lower); the band is miscalibrated (see the report).
+- cmd/backtest writes docs/forecast-backtest.md. On invented data the baseline had lower daily MAE than naive, but review showed that bar is weak: a predict-zero benchmark is about equal to or better than the baseline (see docs/SECURITY_LOG.md, M4 review). The band is miscalibrated.
 - Migration 00005: forecast_runs and forecast_points, append-only (triggers refuse update, delete, truncate), band order and 56-day minimum enforced by CHECKs, one run per distinct input.
 - internal/forecastrun: Run (authz run_forecast, re-checked in the transaction) loads the dense daily net flow of live accounts up to yesterday, stores the baseline forecast with its input hash and an audit row; a repeat on unchanged data returns the same run. Latest (authz view_forecast).
 - Not yet: scheduled-item handling, an HTTP route, the run_forecast job. No new dependencies.

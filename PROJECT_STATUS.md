@@ -138,7 +138,12 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Second review (Sonnet) findings and fixes are in docs/SECURITY_LOG.md. Open gates before a real provider: bind external_ref through the provider's own auth flow, settle cursor semantics. Not run: `-race`, mutation checks of the new tests, a re-review of 161759e, M3 against Neon.
 
 ## M4 progress (2026-10-22, branch m4-forecast, NOT merged)
-- Built and tested (pure Go, no Docker): internal/forecast (naive, baseline, backtest, seeded data) and cmd/backtest. `go vet` and `go test ./internal/forecast/` pass; report in docs/forecast-backtest.md. Baseline beat naive on both invented businesses; band coverage is off the nominal 80 percent. Invented data only; real data untested.
+- Built and tested (pure Go, no Docker): internal/forecast (naive, baseline, backtest, seeded data) and cmd/backtest. `go vet` and `go test ./internal/forecast/` pass; report in docs/forecast-backtest.md. CORRECTED after review: the baseline beat naive, but a predict-zero benchmark scores about the same (the baseline is about 5 percent better on steady retail and worse on the volatile trader); do not rely on the earlier "beats naive" claim. Band coverage is off the nominal 80 percent. Invented data only; real data untested.
 - Added later the same day: migration 00005 and internal/forecastrun (store a run, read the latest). Verified with Docker running: `go build`, `go vet`, `go test -count=1 -p 2 ./...` all pass. Mutation-checked: dropping the deleted-account filter and weakening run_forecast to view_forecast both fail tests; the idempotent re-run, immutability triggers and horizon checks were not mutation-checked.
 - NOT done: explicit scheduled items, band calibration, a forecast route and run_forecast job, a reviewer pass (none run on M4), `-race`, Neon check of migration 00005. Not pushed or merged.
 - Docker Desktop is running again (it had been quit on request); quit it when not testing.
+
+## M4 review (2026-10-22, end of session)
+- Sonnet reviewer ran on m4-forecast; 10 findings and several weak tests are logged in docs/SECURITY_LOG.md, NONE fixed. Worst: stored net_kobo and the balance band contradict each other (reproduced by the reviewer), the backtest has no trivial benchmarks, runs accept extra points after sealing, Latest ignores horizon, sparse data passes the 56-day gate.
+- Do not merge m4-forecast and do not build the forecast route until findings 1 to 5 are fixed. The roadmap exit criterion ("baseline beats naive, or say honestly it does not") is NOT yet honestly met.
+- Docker Desktop is running; quit it when done.

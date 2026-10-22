@@ -124,3 +124,12 @@ Test weaknesses to fix:
 - [ ] Calibrate the band (coverage is 62 to 70 percent at mid horizons, 98 percent at day 30 on the steady seed)
 - [ ] Forecast route and the run_forecast job (M5 depends on this)
 - [ ] Reviewer pass on internal/forecast; mutation-check the tests
+
+## From the M4 review (fix before the forecast route, in this order)
+- [ ] Make net_kobo and the balance band consistent (one definition); centre and weekday-stratify the residuals
+- [ ] Backtest: add predict-zero and trailing-mean benchmarks; drop WAPE on net flow; n/a for zero denominators; handle the discarded hasBand error
+- [ ] Seal runs: block INSERT into forecast_points after creation (count must equal horizon_days); test session_replication_role and owner bypass
+- [ ] Latest: take a horizon or order by as_of; expose staleness
+- [ ] Insufficient history by count of non-empty days and recency, not by span
+- [ ] Run caps and retention per business; bound the balance query; REPEATABLE READ for the read phase; model parameters in the idempotency key
+- [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
