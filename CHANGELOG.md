@@ -3,7 +3,9 @@
 ## 2026-10-22 (M4 forecast core, branch m4-forecast, not merged)
 - internal/forecast: Forecaster interface, naive same-weekday forecaster, baseline weekday-median forecaster with a simulated 80 percent band on the running total, 8-week insufficient-history rule, input hash, rolling-origin backtest, seeded invented businesses.
 - cmd/backtest writes docs/forecast-backtest.md. On the seeded data the baseline beats naive on daily MAE (36 and 29 percent lower); the band is miscalibrated (see the report).
-- No database tables yet (forecast_runs, forecast_points), no scheduled-item handling, no HTTP route. No new dependencies.
+- Migration 00005: forecast_runs and forecast_points, append-only (triggers refuse update, delete, truncate), band order and 56-day minimum enforced by CHECKs, one run per distinct input.
+- internal/forecastrun: Run (authz run_forecast, re-checked in the transaction) loads the dense daily net flow of live accounts up to yesterday, stores the baseline forecast with its input hash and an audit row; a repeat on unchanged data returns the same run. Latest (authz view_forecast).
+- Not yet: scheduled-item handling, an HTTP route, the run_forecast job. No new dependencies.
 
 ## 2026-10-22 (M3 jobs and provider sync, branch m3-jobs-sync, not merged)
 - Migration 00004: jobs and provider_connections. Postgres job queue with lease, reaper, backoff, heartbeat; worker with graceful shutdown.

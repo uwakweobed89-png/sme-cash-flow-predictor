@@ -139,5 +139,6 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 
 ## M4 progress (2026-10-22, branch m4-forecast, NOT merged)
 - Built and tested (pure Go, no Docker): internal/forecast (naive, baseline, backtest, seeded data) and cmd/backtest. `go vet` and `go test ./internal/forecast/` pass; report in docs/forecast-backtest.md. Baseline beat naive on both invented businesses; band coverage is off the nominal 80 percent. Invented data only; real data untested.
-- NOT done: migration 00005 (forecast_runs, forecast_points) and the code that stores runs (needs Docker for its tests), explicit scheduled items, a forecast route, reviewer pass, tests not mutation-checked.
-- Docker Desktop was quit on the owner's request; DB tests will fail until it is started again.
+- Added later the same day: migration 00005 and internal/forecastrun (store a run, read the latest). Verified with Docker running: `go build`, `go vet`, `go test -count=1 -p 2 ./...` all pass. Mutation-checked: dropping the deleted-account filter and weakening run_forecast to view_forecast both fail tests; the idempotent re-run, immutability triggers and horizon checks were not mutation-checked.
+- NOT done: explicit scheduled items, band calibration, a forecast route and run_forecast job, a reviewer pass (none run on M4), `-race`, Neon check of migration 00005. Not pushed or merged.
+- Docker Desktop is running again (it had been quit on request); quit it when not testing.

@@ -118,7 +118,8 @@ Test weaknesses to fix:
 - [ ] Mutation-check the worker, webhook cap and revive tests; run `-race`
 
 ## From M4 (forecast)
-- [ ] Migration 00005: forecast_runs and forecast_points with input hash and model version; store a run (needs Docker for tests)
+- [x] Migration 00005 and internal/forecastrun (store and read a run), 2026-10-22
+- [ ] Cap runs per business (today distinct inputs each add a run; the route needs a rate limit) and check migration 00005 on Neon
 - [ ] Apply known scheduled items (payroll, rent) explicitly instead of leaving them in the residuals
 - [ ] Calibrate the band (coverage is 62 to 70 percent at mid horizons, 98 percent at day 30 on the steady seed)
 - [ ] Forecast route and the run_forecast job (M5 depends on this)
