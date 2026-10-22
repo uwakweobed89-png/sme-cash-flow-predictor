@@ -52,3 +52,11 @@ A second reviewer pass found regressions and gaps in the first wave. Status:
 - R8: ImportCSVHoldingSlot was exported and skipped the guards; now unexported. F4 logging now unwraps only internalError.
 - Not fixed: cross-instance overshoot of the hourly and row caps (needs more than one instance); a signed-Amount export with a Type column of channel values (POS, Transfer) is accepted, but one whose Type column holds only D or C values is rejected.
 - Follow-up: businesses per user are now capped at 10 (live, created by the user), with a per-user advisory lock; a test with 20 racing creates produced 17 businesses without the lock. Deleted businesses stop counting, so a create/delete loop is limited only by the write rate limit.
+
+### Third review (2026-10-22), Sonnet reviewer, Docker was down so no DB test ran in the review
+- Parser probe (run): balance rows with a figure or carry token in the narration imported as inflows (B/F, C/F, B/D, "Closing Balance: 1,000.00"). FIXED in 9a1bdc7. Residual: "Opening balance for Sept" and "Opening balance NIP transfer" still import, because "Opening balance for new shop stock" is a legitimate purchase and the two cannot be told apart by text.
+- Parser probe (run): one stray value ("REV", "Charge") in a DR/CR column cleared it as a direction column, so a debit imported as income; "Dr.", "D R", full-width and withdrawal/deposit/inflow/outflow also slipped through. FIXED in 9a1bdc7 (any marker flags the column; markers compared after folding). Residual: numeric 1/0 flags and any marker word not in the list.
+- F4, second site (read): authz middleware logged the masked "internal error" for every failed role lookup. FIXED in 7804592 (test captures the log).
+- Quota bypass (read): soft delete plus recreate reset the per-business row cap. FIXED in 8f291be with a 500,000 rows per user ceiling counted across deleted businesses (owner did not set this number; it is my default). Not mutation-checked beyond the test failing before the enforcement landed.
+- NOT fixed, unverified: (a) a dropped upload holds the per-user upload permit up to 90s; (b) the 25s deadline also covers commit, so a committed import could return 500; (c) the refused-over-cap import writes no audit row.
+- Standing rule proposed: a quota keyed on live rows must also count soft-deleted rows, or deletion must purge the data.

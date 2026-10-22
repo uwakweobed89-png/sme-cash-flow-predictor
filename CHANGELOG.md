@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-22 (M2 third review fixes, master)
+- CSV parser: balance rows with a figure or carry token (B/F, C/F, B/D) are rejected; any direction marker in an unmapped column flags it, with wider vocabulary and folding.
+- Authz middleware logs the real cause of a failed role lookup.
+- Ledger: 500,000 stored rows per user across all their businesses, deleted ones included.
+- No new dependencies.
+
 ## 2026-10-14 (M2 ledger and CSV import, branch m2-ledger, not merged)
 - Money: integer-kobo type and strict NGN amount parser. Ledger schema (migration 00002): financial accounts, imports, transactions with a unique dedupe key per account. CSV parser with limits and row-level errors, dedupe keys (v1), versioned rule-based categorizer.
 - Ledger service and routes: accounts (create, list with computed balance), idempotent all-or-nothing CSV import in one transaction, cursor-paged transaction reads. Authz matrix grows to 30 actions (`create_financial_account`, `import_transactions`).

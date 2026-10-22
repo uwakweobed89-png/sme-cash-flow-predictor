@@ -61,6 +61,12 @@ Record the result in this file. If step 4 returns 401, the token may be from a p
 
 - Which LLM provider to use for the Phase 2 chatbot. Gemini's free tier states inputs are used to improve Google's products (checked 2026-10-08); Groq and OpenRouter have free tiers but their data terms were not verified.
 
+## Third review fixes (2026-10-22)
+- A Sonnet reviewer ran a third pass; 3 bugs and 1 quota gap were confirmed (details in docs/SECURITY_LOG.md). Fixed and committed on master: 9a1bdc7 (parser), 7804592 (authz log), 8f291be (per-user row ceiling). NOT pushed.
+- Verified 2026-10-22: `go vet ./...`, `go build ./...` and `go test -count=1 -p 2 ./...` all passed on this machine with Docker running. The fixes have not been re-reviewed by an agent, and F5's test was not mutation-checked.
+- Known gaps: "Opening balance for Sept" still imports; the three unfixed hypotheses in the security log; real bank CSVs still untested. The 500,000 per-user figure is my default, not an owner decision.
+- M3: Mono signup needs a work email, so the owner cannot register. Plan: build the queue and a labelled fake provider first, defer the Mono adapter. Not started.
+
 ## Prototype review (2026-10-08)
 The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-memory Express server, no real auth, and a demo-only forecast engine (has a use-before-declare bug at line 197). Keep: screen flows, product ideas, brand art, chart intent, Lane 2 prompts. Discard: data layer and forecast engine. Not run; UI only partially read.
 

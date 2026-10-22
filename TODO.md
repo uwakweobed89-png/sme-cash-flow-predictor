@@ -89,6 +89,12 @@ Test weaknesses to fix:
 - [ ] Multi-instance: the one-import-per-business and upload guards are in process memory; the hourly and row caps can overshoot across instances (use an advisory lock or a table counter)
 - [ ] Audit row for import attempts refused by the row cap (today the refusal is an import row with no inserted rows and no audit event)
 
+- [ ] Decide the 500,000 per-user row ceiling (my default) and document the business and row caps for API clients
+- [ ] Upload permit is held up to 90s after a dropped upload; 25s deadline also covers commit; audit row for refused over-cap imports
+- [ ] Reject or flag numeric 1/0 direction flags; "Opening balance for <text>" still imports
+- [ ] Re-review the 2026-10-22 fixes with an agent; mutation-check the per-user ceiling test
+- [ ] M3 without Mono: jobs queue, fake provider, webhook; Mono adapter once an account exists (needs a work email)
+
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs
 - [ ] TimescaleDB when time-series volume justifies it
