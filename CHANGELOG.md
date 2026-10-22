@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-22 (M4 forecast core, branch m4-forecast, not merged)
+- internal/forecast: Forecaster interface, naive same-weekday forecaster, baseline weekday-median forecaster with a simulated 80 percent band on the running total, 8-week insufficient-history rule, input hash, rolling-origin backtest, seeded invented businesses.
+- cmd/backtest writes docs/forecast-backtest.md. On the seeded data the baseline beats naive on daily MAE (36 and 29 percent lower); the band is miscalibrated (see the report).
+- No database tables yet (forecast_runs, forecast_points), no scheduled-item handling, no HTTP route. No new dependencies.
+
 ## 2026-10-22 (M3 jobs and provider sync, branch m3-jobs-sync, not merged)
 - Migration 00004: jobs and provider_connections. Postgres job queue with lease, reaper, backoff, heartbeat; worker with graceful shutdown.
 - Fake provider (a MOCK; registered only in development or staging with APP_ENV set and FAKE_PROVIDER_WEBHOOK_SECRET). Connection and manual sync routes, sync_provider handler, signed POST /webhooks/{provider}.

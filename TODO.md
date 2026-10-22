@@ -116,3 +116,10 @@ Test weaknesses to fix:
 - [ ] Make `Queue.Fail` store a fixed class by default instead of `cause.Error()`
 - [ ] Stable sort and explicit page dedupe in InsertProviderRows; decide what a provider correction does
 - [ ] Mutation-check the worker, webhook cap and revive tests; run `-race`
+
+## From M4 (forecast)
+- [ ] Migration 00005: forecast_runs and forecast_points with input hash and model version; store a run (needs Docker for tests)
+- [ ] Apply known scheduled items (payroll, rent) explicitly instead of leaving them in the residuals
+- [ ] Calibrate the band (coverage is 62 to 70 percent at mid horizons, 98 percent at day 30 on the steady seed)
+- [ ] Forecast route and the run_forecast job (M5 depends on this)
+- [ ] Reviewer pass on internal/forecast; mutation-check the tests

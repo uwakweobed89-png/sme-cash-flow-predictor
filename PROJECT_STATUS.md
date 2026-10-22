@@ -136,3 +136,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## M3 merged (2026-10-22)
 - m3-jobs-sync fast-forwarded into master and pushed (head 1011225) at the owner's request. The `ci` workflow succeeded on GitHub for 1011225 (gh run 39812694753).
 - Second review (Sonnet) findings and fixes are in docs/SECURITY_LOG.md. Open gates before a real provider: bind external_ref through the provider's own auth flow, settle cursor semantics. Not run: `-race`, mutation checks of the new tests, a re-review of 161759e, M3 against Neon.
+
+## M4 progress (2026-10-22, branch m4-forecast, NOT merged)
+- Built and tested (pure Go, no Docker): internal/forecast (naive, baseline, backtest, seeded data) and cmd/backtest. `go vet` and `go test ./internal/forecast/` pass; report in docs/forecast-backtest.md. Baseline beat naive on both invented businesses; band coverage is off the nominal 80 percent. Invented data only; real data untested.
+- NOT done: migration 00005 (forecast_runs, forecast_points) and the code that stores runs (needs Docker for its tests), explicit scheduled items, a forecast route, reviewer pass, tests not mutation-checked.
+- Docker Desktop was quit on the owner's request; DB tests will fail until it is started again.
