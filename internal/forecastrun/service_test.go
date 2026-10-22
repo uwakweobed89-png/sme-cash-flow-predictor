@@ -1,0 +1,231 @@
+// internal/forecastrun/service_test.go
+package forecastrun_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
+)
+
+var today = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) // history ends on 2026-02-28
+
+type env struct {
+	svc  *forecastrun.Service
+	pool *pgxpool.Pool
+	ctx  context.Context
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	dsn := testdb.Start(t)
+	ctx := context.Background()
+	if err := db.Migrate(ctx, dsn); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := db.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return &env{svc: forecastrun.NewService(pool).WithClock(func() time.Time { return today }), pool: pool, ctx: ctx}
+}
+
+func caller(user uuid.UUID) forecastrun.Caller {
+	return forecastrun.Caller{UserID: user, RequestID: "req-test"}
+}
+
+func (e *env) exec(t *testing.T, query string, args ...any) {
+	t.Helper()
+	if _, err := e.pool.Exec(e.ctx, query, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (e *env) business(t *testing.T, owner uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := e.pool.QueryRow(e.ctx, `INSERT INTO businesses (name, created_by) VALUES ('Shop', $1) RETURNING id`, owner).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	e.member(t, id, owner, "owner")
+	return id
+}
+
+func (e *env) member(t *testing.T, biz, user uuid.UUID, role string) {
+	t.Helper()
+	e.exec(t, `INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, $3)`, user, biz, role)
+}
+
+func (e *env) account(t *testing.T, biz uuid.UUID, openingKobo int64) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := e.pool.QueryRow(e.ctx, `
+		INSERT INTO financial_accounts (business_id, name, kind, opening_balance_kobo, created_by)
+		VALUES ($1, 'Acct ' || gen_random_uuid()::text, 'bank', $2, gen_random_uuid()) RETURNING id`, biz, openingKobo).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// fill inserts one transaction per day for days days ending on 2026-02-28, each worth kobo.
+func (e *env) fill(t *testing.T, biz, acct uuid.UUID, days int, kobo int64) {
+	t.Helper()
+	e.exec(t, `
+		INSERT INTO transactions (business_id, account_id, source, external_id, posted_on, amount_kobo, narration, category, category_rule, categorizer_version)
+		SELECT $1, $2, 'csv', 'd' || g, DATE '2026-02-28' - g, $4, 'seed', 'uncategorized', 'none', 1
+		FROM generate_series(0, $3 - 1) AS g`, biz, acct, days, kobo)
+}
+
+func (e *env) count(t *testing.T, query string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := e.pool.QueryRow(e.ctx, query, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestRunStoresAnImmutableSnapshotAndReadsItBack(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 1_000_000)
+	e.fill(t, biz, acct, 70, 100_000) // 70 days of +100,000 kobo
+
+	run, err := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.HorizonDays != 30 || len(run.Points) != 30 || run.HistoryDays != 70 || len(run.InputHash) != 64 {
+		t.Fatalf("run: %+v", run)
+	}
+	wantOpening := int64(1_000_000 + 70*100_000)
+	if run.OpeningBalanceKobo != wantOpening {
+		t.Fatalf("opening balance %d, want %d", run.OpeningBalanceKobo, wantOpening)
+	}
+	first := run.Points[0]
+	if first.Day.Format("2006-01-02") != "2026-03-01" || first.NetKobo != 100_000 || first.BalanceMedianKobo != wantOpening+100_000 {
+		t.Fatalf("first point: %+v", first)
+	}
+	if last := run.Points[29]; last.BalanceMedianKobo != wantOpening+30*100_000 {
+		t.Fatalf("last point balance %d", last.BalanceMedianKobo)
+	}
+	if n := e.count(t, `SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'run_forecast'`, biz); n != 1 {
+		t.Fatalf("audit rows %d, want 1", n)
+	}
+
+	latest, err := e.svc.Latest(e.ctx, caller(owner), biz)
+	if err != nil || latest.ID != run.ID || len(latest.Points) != 30 {
+		t.Fatalf("latest: %v %+v", err, latest)
+	}
+}
+
+func TestRunWithTheSameInputsReturnsTheSameRun(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	e.fill(t, biz, e.account(t, biz, 0), 60, 5_000)
+
+	a, err := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil || b.ID != a.ID {
+		t.Fatalf("a repeat must return the same run: %v %v %v", err, a.ID, b.ID)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 1 {
+		t.Fatalf("runs %d, want 1", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'run_forecast'`, biz); n != 1 {
+		t.Fatalf("a repeat must not add an audit row; got %d", n)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 14); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 2 {
+		t.Fatalf("a different horizon is a different run; got %d", n)
+	}
+}
+
+func TestRunRefusesUnderEightWeeksAndStoresNothing(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	e.fill(t, biz, e.account(t, biz, 0), 55, 5_000)
+
+	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 30); !errors.Is(err, forecastrun.ErrInsufficientHistory) {
+		t.Fatalf("55 days: %v, want ErrInsufficientHistory", err)
+	}
+	if _, err := e.svc.Latest(e.ctx, caller(owner), biz); !errors.Is(err, forecastrun.ErrNotFound) {
+		t.Fatalf("latest with no run: %v, want ErrNotFound", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs`); n != 0 {
+		t.Fatalf("runs %d, want 0", n)
+	}
+}
+
+func TestRunIgnoresDeletedAccountsAndFutureRows(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	live := e.account(t, biz, 0)
+	gone := e.account(t, biz, 777)
+	e.exec(t, `UPDATE financial_accounts SET deleted_at = now() WHERE id = $1`, gone)
+	e.fill(t, biz, live, 60, 1_000)
+	e.exec(t, `
+		INSERT INTO transactions (business_id, account_id, source, external_id, posted_on, amount_kobo, narration, category, category_rule, categorizer_version)
+		VALUES ($1, $2, 'csv', 'future', DATE '2026-03-02', 9999999, 'seed', 'uncategorized', 'none', 1),
+		       ($1, $3, 'csv', 'ghost', DATE '2026-02-27', 8888888, 'seed', 'uncategorized', 'none', 1)`, biz, live, gone)
+
+	run, err := e.svc.Run(e.ctx, caller(owner), biz, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.OpeningBalanceKobo != 60*1_000 {
+		t.Fatalf("balance %d: a deleted account or a future row leaked in", run.OpeningBalanceKobo)
+	}
+}
+
+func TestAccessIsCheckedOnTheServer(t *testing.T) {
+	e := newEnv(t)
+	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
+	biz := e.business(t, owner)
+	e.member(t, biz, viewer, "viewer")
+	e.fill(t, biz, e.account(t, biz, 0), 60, 5_000)
+	other := e.business(t, uuid.New())
+
+	if _, err := e.svc.Run(e.ctx, caller(viewer), biz, 30); !errors.Is(err, forecastrun.ErrForbidden) {
+		t.Fatalf("viewer run: %v, want ErrForbidden", err)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(stranger), biz, 30); !errors.Is(err, authz.ErrNoMembership) {
+		t.Fatalf("stranger run: %v, want ErrNoMembership", err)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(owner), other, 30); !errors.Is(err, authz.ErrNoMembership) {
+		t.Fatalf("another business: %v, want ErrNoMembership", err)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(owner), uuid.New(), 30); !errors.Is(err, forecastrun.ErrNotFound) {
+		t.Fatalf("unknown business: %v, want ErrNotFound", err)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Latest(e.ctx, caller(viewer), biz); err != nil {
+		t.Fatalf("a viewer may read the forecast: %v", err)
+	}
+	if _, err := e.svc.Latest(e.ctx, caller(stranger), biz); !errors.Is(err, authz.ErrNoMembership) {
+		t.Fatalf("stranger latest: %v, want ErrNoMembership", err)
+	}
+	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 0); !errors.Is(err, forecastrun.ErrBadHorizon) {
+		t.Fatalf("horizon 0: %v, want ErrBadHorizon", err)
+	}
+}
