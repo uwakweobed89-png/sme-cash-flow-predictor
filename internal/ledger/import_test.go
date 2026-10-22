@@ -498,3 +498,31 @@ func TestImportsAreIndexedByBusinessAndTime(t *testing.T) {
 		t.Fatalf("the hourly import count needs an index on (business_id, created_at), found %d", n)
 	}
 }
+
+func TestDeletingAndRecreatingABusinessDoesNotResetTheUserRowCeiling(t *testing.T) {
+	s := setupImport(t)
+	s.e.svc.WithLimits(ledger.Limits{ImportsPerHour: 100, MaxTransactions: 1000, MaxTransactionsPerUser: 4})
+	if _, err := s.run(t, "Date,Narration,Amount\n13/01/2026,a,1\n13/01/2026,b,2\n13/01/2026,c,3\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.e.pool.Exec(s.e.ctx, `UPDATE businesses SET deleted_at = now() WHERE id = $1`, s.biz); err != nil {
+		t.Fatal(err)
+	}
+	fresh := s.e.business(t, s.owner)
+	freshAcct := s.e.account(t, fresh, "Main")
+	_, err := s.e.svc.ImportCSV(s.e.ctx, caller(s.owner), fresh, freshAcct,
+		[]byte("Date,Narration,Amount\n13/01/2026,d,4\n13/01/2026,e,5\n"))
+	if !errors.Is(err, ledger.ErrTransactionLimit) {
+		t.Fatalf("the deleted business's rows must still count: want ErrTransactionLimit, got %v", err)
+	}
+	if _, err := s.e.svc.ImportCSV(s.e.ctx, caller(s.owner), fresh, freshAcct,
+		[]byte("Date,Narration,Amount\n13/01/2026,d,4\n")); err != nil {
+		t.Fatalf("exactly at the ceiling is allowed: %v", err)
+	}
+	other := uuid.New()
+	otherBiz := s.e.business(t, other)
+	if _, err := s.e.svc.ImportCSV(s.e.ctx, caller(other), otherBiz, s.e.account(t, otherBiz, "Main"),
+		[]byte("Date,Narration,Amount\n13/01/2026,x,1\n")); err != nil {
+		t.Fatalf("another user must not share the ceiling: %v", err)
+	}
+}

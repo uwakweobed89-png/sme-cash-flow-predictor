@@ -29,9 +29,14 @@ const (
 type Limits struct {
 	ImportsPerHour  int
 	MaxTransactions int
+	// MaxTransactionsPerUser bounds the rows stored across every business a user created, deleted ones
+	// included, so deleting and recreating a business cannot reset the per-business cap. Zero means the default.
+	MaxTransactionsPerUser int
 }
 
-func DefaultLimits() Limits { return Limits{ImportsPerHour: 20, MaxTransactions: 200_000} }
+func DefaultLimits() Limits {
+	return Limits{ImportsPerHour: 20, MaxTransactions: 200_000, MaxTransactionsPerUser: 500_000}
+}
 
 type Service struct {
 	pool     *pgxpool.Pool
@@ -55,6 +60,9 @@ func NewService(pool *pgxpool.Pool) *Service {
 
 // WithLimits replaces the per-business limits and returns the service. Call it before serving.
 func (s *Service) WithLimits(l Limits) *Service {
+	if l.MaxTransactionsPerUser == 0 {
+		l.MaxTransactionsPerUser = DefaultLimits().MaxTransactionsPerUser
+	}
 	s.limits = l
 	return s
 }
