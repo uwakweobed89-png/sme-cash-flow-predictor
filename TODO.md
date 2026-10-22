@@ -93,7 +93,7 @@ Test weaknesses to fix:
 - [ ] Upload permit is held up to 90s after a dropped upload; 25s deadline also covers commit; audit row for refused over-cap imports
 - [ ] Reject or flag numeric 1/0 direction flags; "Opening balance for <text>" still imports
 - [ ] Re-review the 2026-10-22 fixes with an agent; mutation-check the per-user ceiling test
-- [ ] M3 without Mono: jobs queue, fake provider, webhook; Mono adapter once an account exists (needs a work email)
+- [ ] M3: jobs queue, fake provider and webhook are built on m3-jobs-sync (review fixes 65687cc); still open: re-review, mutation checks, -race, merge decision, Mono adapter once an account exists
 
 ## Deferred
 - [ ] Redis (cache, rate limits) when more than one API instance runs

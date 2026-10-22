@@ -60,3 +60,14 @@ A second reviewer pass found regressions and gaps in the first wave. Status:
 - Quota bypass (read): soft delete plus recreate reset the per-business row cap. FIXED in 8f291be with a 500,000 rows per user ceiling counted across deleted businesses (owner did not set this number; it is my default). Not mutation-checked beyond the test failing before the enforcement landed.
 - NOT fixed, unverified: (a) a dropped upload holds the per-user upload permit up to 90s; (b) the 25s deadline also covers commit, so a committed import could return 500; (c) the refused-over-cap import writes no audit row.
 - Standing rule proposed: a quota keyed on live rows must also count soft-deleted rows, or deletion must purge the data.
+
+### M3 review fixes (2026-10-22), commit 65687cc
+Reconstructed from the diff in a later session; the reviewer's original report was not available, so the findings below are inferred from what changed. Treat the list as unverified against the report.
+- Error text stored in jobs.last_error could echo provider or driver values (panics, pgx errors). FIXED: jobs.Opaque stores a fixed class and logs the cause.
+- One invalid provider row failed the whole run forever, and a long history failed instead of progressing. FIXED: per-page commit with cursor, invalid rows skipped and counted, page size capped at 1000, cursor validated.
+- Done or dead jobs with the same idempotency key were ignored, so a repeat sync never ran. FIXED: revived after one minute idle with a fresh attempt budget.
+- A holder of a valid webhook signature could enqueue unbounded jobs. FIXED: 1000 verified deliveries per minute per provider, 429 with Retry-After.
+- The mock provider could be enabled by the APP_ENV default. FIXED: it also requires APP_ENV to be set explicitly.
+- Missing index on provider_connections(business_id). ADDED in migration 00004.
+- Standing rule proposed: anything persisted from an error (last_error, audit, response) must come from a fixed class, never err.Error() of a third-party error.
+- Not mutation-checked: the new worker, webhook cap and revive tests.

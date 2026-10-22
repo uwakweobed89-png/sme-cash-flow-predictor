@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-22 (M3 jobs and provider sync, branch m3-jobs-sync, not merged)
+- Migration 00004: jobs and provider_connections. Postgres job queue with lease, reaper, backoff, heartbeat; worker with graceful shutdown.
+- Fake provider (a MOCK; registered only in development or staging with APP_ENV set and FAKE_PROVIDER_WEBHOOK_SECRET). Connection and manual sync routes, sync_provider handler, signed POST /webhooks/{provider}.
+- Review fixes (65687cc): per-page commits, skipped invalid rows, opaque stored errors, job revival, per-provider delivery cap.
+- No new dependencies beyond golang.org/x/time/rate use in webhook (already in go.mod).
+
 ## 2026-10-22 (M2 third review fixes, master)
 - CSV parser: balance rows with a figure or carry token (B/F, C/F, B/D) are rejected; any direction marker in an unmapped column flags it, with wider vocabulary and folding.
 - Authz middleware logs the real cause of a failed role lookup.

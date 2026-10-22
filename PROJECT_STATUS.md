@@ -126,3 +126,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT yet checked: transaction read-back and pagination over HTTP on Neon, the 422 rejection response, a real bank CSV, and migration log lines (not pasted). stmt.csv sits untracked in the repo root; do not commit it.
 - Later in the same check (owner, 2026-10-14, observed from pasted output): `GET /transactions?limit=2` on Neon returned 2 items newest first with amounts in kobo (-50000 and -45000000), categories airtime_data and payroll, and a next_cursor. A one-row file with date 31/02/2026 returned 422 `unprocessable` with one row error (line 2, column date, code invalid_date, value echoed) and no internal text. Not re-checked after the rejection: that the balance stayed 79950050 and that no import row was written (covered by automated tests, not observed on Neon).
 - Still untested: a real bank CSV, the second page of transactions, cold start after Neon suspend.
+
+## M3 state (2026-10-22, branch m3-jobs-sync, NOT pushed or merged)
+- Built: jobs queue and worker, fake provider (mock), connections and manual sync, sync_provider handler, signed webhook, end-to-end test; review fixes committed in 65687cc.
+- Verified 2026-10-22 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed. One e2e expectation was corrected (audit rows 3, not 4: the second job resumes from the stored cursor and reads one page).
+- NOT verified: `-race`; mutation checks of worker, webhook cap and revive tests; a re-review of 65687cc by an agent; the original reviewer report was not available so the log entry is reconstructed from the diff. No Mono adapter (signup needs a work email).
+- Next: owner decides push and merge; optional second reviewer pass (Sonnet, not Opus).
