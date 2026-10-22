@@ -64,7 +64,12 @@ func Require(lookup RoleLookup, auditor audit.Execer, logger *slog.Logger, actio
 				return
 			}
 			if err != nil {
-				logger.Error("role lookup failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+				// A masked error has fixed Error() text; log the wrapped cause so a timeout or outage is diagnosable.
+				logged := err
+				if cause := errors.Unwrap(err); cause != nil {
+					logged = cause
+				}
+				logger.Error("role lookup failed", "error", logged, "request_id", httpx.RequestIDFrom(r.Context()))
 				httpx.WriteError(w, r, http.StatusInternalServerError, "internal_error", "Something went wrong. Try again.")
 				return
 			}
