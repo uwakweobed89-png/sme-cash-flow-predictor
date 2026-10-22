@@ -71,3 +71,17 @@ Reconstructed from the diff in a later session; the reviewer's original report w
 - Missing index on provider_connections(business_id). ADDED in migration 00004.
 - Standing rule proposed: anything persisted from an error (last_error, audit, response) must come from a fixed class, never err.Error() of a third-party error.
 - Not mutation-checked: the new worker, webhook cap and revive tests.
+
+### M3 second review (2026-10-22), Sonnet reviewer on 65687cc. Every finding below was READ from the code, none reproduced.
+- 1 HIGH (design, real providers): connection `external_ref` is client-supplied free text; nothing proves the caller owns that provider account, so a member could sync someone else's account into their ledger. With the mock, `demo-account` is attachable by anyone. NOT fixed; gate for the Mono adapter: bind the reference through the provider's own link or OAuth step.
+- 2 HIGH: `(provider, external_ref)` was unique across all businesses, allowing squatting and a 409 oracle on which accounts are connected. FIXED: unique per `(business_id, provider, external_ref)` (migration 00004 edited in place, it is unmerged); cross-business test now expects 201.
+- 3 HIGH: rows failing validation were dropped and the cursor moved on. PARTLY FIXED: long narrations are truncated to 500 runes instead of dropped. Still dropped (counted as `rows_skipped` in the audit row): bad external id, zero or out-of-range amount, date before 2000 or more than a day ahead. No quarantine table or user-facing count yet.
+- 4 HIGH (hypothesis): the stored cursor is the one used to fetch the last page. That is right for append-ordered providers and wrong for newest-first ones; `WindowStart` and `WindowEnd` are unused; a stale cursor fails every run with no reset path. NOT fixed; decide when the real provider's ordering is known. (Disputed in part: re-reading the last page is deliberate.)
+- 5 MEDIUM: revive reset `attempts` every minute, so manual syncs re-ran a permanently failing connection. FIXED: done jobs revive after 1 minute, dead jobs after 15.
+- 6 MEDIUM: a replayed signed body spends the per-provider delivery bucket (1000/min) for all tenants for up to the 5 minute timestamp window; done and dead job rows are never deleted. NOT fixed.
+- 7 MEDIUM: `last_error` safety is opt-in (handlers must use `classify` or `Opaque`); `Queue.Fail` stores `cause.Error()` for anything else. NOT fixed.
+- 8 MEDIUM: the mock secret had no minimum length. FIXED: at least 32 bytes, error names the variable and never echoes the value.
+- 9 LOW: unstable sort in `InsertProviderRows`; a provider correction for an existing id is ignored (DO NOTHING). NOT fixed.
+- 10 LOW: 404 for an unknown webhook provider vs 401 for a bad signature; a shutdown can leave a handler running up to 5 minutes (idempotent, so waste only); unused `failed` status in the jobs CHECK. NOT fixed.
+- Reviewer found no race in revive vs claim, lease handling, webhook signature check, or business scoping.
+- Standing rule proposed: any value that identifies an external account must be bound to the caller by the provider's own authorization flow, never accepted as free text.

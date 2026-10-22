@@ -107,3 +107,12 @@ Test weaknesses to fix:
 - [ ] Intermittent test failures when all packages run in parallel on Windows: internal/audit failed once (rootless Docker not supported, daemon busy) and internal/server failed once on a full `go test ./...` (failing test not captured); both passed on an immediate re-run (2026-10-09). Investigate: run with `-p 1` or limit container concurrency, and capture the failing test name next time.
 
 - [ ] Flaky: internal/server TestUserLimitKeysOnVerifiedUserNotIP fails intermittently (1 of 15 isolated runs, and once in a full run on 2026-10-14). It sends 605 requests and allows only 5 tokens of refill margin (0.5s at 10 tokens/s), so a slow loop refills past it. Not confirmed on master. Fix by widening the margin or using a limiter with an injectable clock.
+
+## From the M3 second review (gates for the Mono adapter)
+- [ ] GATE: bind `external_ref` to the caller through the provider's link or OAuth flow; free text is only acceptable for the mock
+- [ ] GATE: settle cursor and window semantics once the real provider's ordering is known; add a cursor reset path
+- [ ] Quarantine table and a user-facing count for rows the sync skips
+- [ ] Per-connection delivery bucket, replay dedupe on webhook timestamp and signature, and a retention sweep for done and dead jobs
+- [ ] Make `Queue.Fail` store a fixed class by default instead of `cause.Error()`
+- [ ] Stable sort and explicit page dedupe in InsertProviderRows; decide what a provider correction does
+- [ ] Mutation-check the worker, webhook cap and revive tests; run `-race`
