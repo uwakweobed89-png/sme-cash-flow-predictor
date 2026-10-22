@@ -13,8 +13,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider/fake"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
 )
@@ -63,6 +67,7 @@ func buildAPI(t *testing.T, mutate func(*chi.Mux)) (http.Handler, *testutil.Issu
 	h := New(Deps{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), DB: pool,
 		Verifier: issuer.Verifier(), Businesses: business.NewService(pool), Ledger: ledger.NewService(pool), Auditor: pool,
+		Connections: connections.NewService(pool, jobs.NewQueue(pool), provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
 	})
 	if mutate != nil {
 		mutate(h.(*chi.Mux))
@@ -109,8 +114,8 @@ func checkRouteGating(t *testing.T, h http.Handler, issuer *testutil.Issuer) (ga
 
 func TestEveryBusinessRouteIsAuthenticatedAndAuthorized(t *testing.T) {
 	h, issuer := buildAPI(t, nil)
-	if got := checkRouteGating(t, h, issuer); got != 12 {
-		t.Fatalf("walked %d business_id routes, want 12", got)
+	if got := checkRouteGating(t, h, issuer); got != 15 {
+		t.Fatalf("walked %d business_id routes, want 15", got)
 	}
 }
 

@@ -16,8 +16,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider/fake"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/server"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
@@ -58,7 +62,9 @@ func setup(t *testing.T) *harness {
 		Verifier:   issuer.Verifier(),
 		Businesses: business.NewService(pool),
 		Ledger:     ledger.NewService(pool),
-		Auditor:    pool,
+		Connections: connections.NewService(pool, jobs.NewQueue(pool),
+			provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
+		Auditor: pool,
 	})
 	return &harness{t: t, pool: pool, newClient: func() *client {
 		id := uuid.New()
