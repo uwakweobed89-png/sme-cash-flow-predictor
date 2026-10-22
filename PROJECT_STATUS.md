@@ -132,3 +132,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Verified 2026-10-22 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed. One e2e expectation was corrected (audit rows 3, not 4: the second job resumes from the stored cursor and reads one page).
 - NOT verified: `-race`; mutation checks of worker, webhook cap and revive tests; a re-review of 65687cc by an agent; the original reviewer report was not available so the log entry is reconstructed from the diff. No Mono adapter (signup needs a work email).
 - Next: owner decides push and merge; optional second reviewer pass (Sonnet, not Opus).
+
+## M3 merged (2026-10-22)
+- m3-jobs-sync fast-forwarded into master and pushed (head 1011225) at the owner's request. See the CI line below.
+- Second review (Sonnet) findings and fixes are in docs/SECURITY_LOG.md. Open gates before a real provider: bind external_ref through the provider's own auth flow, settle cursor semantics. Not run: `-race`, mutation checks of the new tests, a re-review of 161759e, M3 against Neon.
