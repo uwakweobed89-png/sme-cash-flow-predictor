@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
@@ -126,6 +127,56 @@ func TestRunStoresAnImmutableSnapshotAndReadsItBack(t *testing.T) {
 	latest, err := e.svc.Latest(e.ctx, caller(owner), biz)
 	if err != nil || latest.ID != run.ID || len(latest.Points) != 30 {
 		t.Fatalf("latest: %v %+v", err, latest)
+	}
+}
+
+// A sealed run has exactly horizon_days points, one for each day after as_of, and no way to add more.
+func TestSealedRunsRejectExtraAndMissingPoints(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+	run, err := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const insertPoint = `INSERT INTO forecast_points (run_id, business_id, day, net_kobo, balance_lower_kobo, balance_median_kobo, balance_upper_kobo)
+		VALUES ($1, $2, $3, 0, 0, 0, 0)`
+	for name, day := range map[string]string{
+		"after the horizon": "2026-03-31", // as_of is 2026-02-28, so day 31 is out of range
+		"far future":        "2030-01-01",
+		"on as_of itself":   "2026-02-28",
+		"duplicate day":     "2026-03-05",
+	} {
+		if _, err := e.pool.Exec(e.ctx, insertPoint, run.ID, biz, day); err == nil {
+			t.Errorf("%s: extra point accepted", name)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_points WHERE run_id = $1`, run.ID); n != 30 {
+		t.Fatalf("run has %d points, want 30", n)
+	}
+
+	// A run committed with too few points, or none, must fail at commit.
+	for name, points := range map[string]int{"no points": 0, "one of three points": 1} {
+		err := db.WithTx(e.ctx, e.pool, func(tx pgx.Tx) error {
+			var id uuid.UUID
+			if err := tx.QueryRow(e.ctx, `
+				INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+				VALUES ($1, $2, $3, DATE '2026-02-28', 3, 70, repeat('a', 64), 0) RETURNING id`, biz, owner, name).Scan(&id); err != nil {
+				return err
+			}
+			for i := 0; i < points; i++ {
+				if _, err := tx.Exec(e.ctx, insertPoint, id, biz, "2026-03-01"); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err == nil {
+			t.Errorf("%s: incomplete run committed", name)
+		}
 	}
 }
 

@@ -47,7 +47,44 @@ CREATE TRIGGER forecast_points_no_change BEFORE UPDATE OR DELETE ON forecast_poi
 CREATE TRIGGER forecast_points_no_truncate BEFORE TRUNCATE ON forecast_points
     FOR EACH STATEMENT EXECUTE FUNCTION forecast_immutable();
 
+-- A run is sealed at commit: every point lies on a day after as_of and within horizon_days, the primary
+-- key allows one point per day, and a deferred check demands exactly horizon_days points. Together they
+-- leave no way to add, drop or move a point once the run exists.
+-- +goose StatementBegin
+CREATE FUNCTION forecast_point_in_range() RETURNS trigger AS $$
+DECLARE
+    run forecast_runs%ROWTYPE;
+BEGIN
+    SELECT * INTO run FROM forecast_runs WHERE id = NEW.run_id;
+    IF NEW.day <= run.as_of OR NEW.day > run.as_of + run.horizon_days THEN
+        RAISE EXCEPTION 'forecast point day % is outside the run horizon', NEW.day;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+-- +goose StatementEnd
+
+CREATE TRIGGER forecast_points_in_range BEFORE INSERT ON forecast_points
+    FOR EACH ROW EXECUTE FUNCTION forecast_point_in_range();
+
+-- +goose StatementBegin
+CREATE FUNCTION forecast_run_complete() RETURNS trigger AS $$
+BEGIN
+    IF (SELECT count(*) FROM forecast_points WHERE run_id = NEW.id) <> NEW.horizon_days THEN
+        RAISE EXCEPTION 'forecast run % must have exactly % points', NEW.id, NEW.horizon_days;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+-- +goose StatementEnd
+
+CREATE CONSTRAINT TRIGGER forecast_runs_complete AFTER INSERT ON forecast_runs
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION forecast_run_complete();
+
 -- +goose Down
 DROP TABLE forecast_points;
 DROP TABLE forecast_runs;
 DROP FUNCTION forecast_immutable();
+DROP FUNCTION forecast_point_in_range();
+DROP FUNCTION forecast_run_complete();
