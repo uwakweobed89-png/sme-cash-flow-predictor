@@ -20,7 +20,7 @@ const (
 
 var (
 	// ErrInsufficientHistory means fewer than MinHistoryDays of history were supplied.
-	ErrInsufficientHistory = errors.New("not enough history: at least 8 weeks of daily data are needed")
+	ErrInsufficientHistory = errors.New("not enough history: at least 8 weeks of data with recent activity on at least 20 days are needed")
 	// ErrBadHistory means the days are not one UTC midnight date after another.
 	ErrBadHistory = errors.New("history must be consecutive UTC calendar days")
 	// ErrBadHorizon means the horizon is outside 1..MaxHorizonDays.

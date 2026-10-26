@@ -53,6 +53,41 @@ func TestBaselineRefusesUnderEightWeeks(t *testing.T) {
 	}
 }
 
+// 56 calendar days are not enough on their own: the window needs real activity, and recent activity.
+func TestBaselineRefusesSparseOrStaleHistory(t *testing.T) {
+	activeOn := func(active map[int]bool) []forecast.DailyFlow {
+		return series(120, func(i int, _ time.Time) int64 {
+			if active[i] {
+				return 1_000_000
+			}
+			return 0
+		})
+	}
+	days := func(from, to int) map[int]bool {
+		m := map[int]bool{}
+		for i := from; i < to; i++ {
+			m[i] = true
+		}
+		return m
+	}
+	twoRows := activeOn(map[int]bool{0: true, 59: true, 119: true})
+	// 19 active days in the last 56, then 20.
+	nineteen, twenty := activeOn(days(101, 120)), activeOn(days(100, 120))
+	// plenty of activity that stopped 30 days before the last day, then 14 days before it.
+	stale, recent := activeOn(days(60, 90)), activeOn(days(60, 106))
+
+	for name, history := range map[string][]forecast.DailyFlow{"two rows": twoRows, "19 active days": nineteen, "stale": stale} {
+		if _, err := (forecast.Baseline{}).Forecast(history, 30); !errors.Is(err, forecast.ErrInsufficientHistory) {
+			t.Errorf("%s: %v, want ErrInsufficientHistory", name, err)
+		}
+	}
+	for name, history := range map[string][]forecast.DailyFlow{"20 active days": twenty, "activity 14 days ago": recent} {
+		if _, err := (forecast.Baseline{}).Forecast(history, 30); err != nil {
+			t.Errorf("%s: %v, want accepted", name, err)
+		}
+	}
+}
+
 func TestBaselineOnAPerfectWeekdayPatternHasNoBand(t *testing.T) {
 	res, err := forecast.Baseline{}.Forecast(series(84, weekdayPattern), 14)
 	if err != nil || !res.HasBand {

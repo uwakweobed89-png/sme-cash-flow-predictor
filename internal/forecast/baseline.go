@@ -13,6 +13,9 @@ const (
 	simPaths   = 1000
 	lowerPct   = 10 // an 80 percent band
 	upperPct   = 90
+
+	minActiveDays = 20 // days with a non-zero net flow needed in the window (owner has not set this; my default)
+	maxIdleDays   = 14 // the newest active day may be at most this many days before the window ends
 )
 
 // Baseline centres on the median net flow of each weekday over the last eight weeks. The band comes from
@@ -33,6 +36,9 @@ func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 	}
 	window := history[len(history)-windowDays:]
 	last := window[len(window)-1].Date
+	if !hasEnoughActivity(window) {
+		return Result{}, ErrInsufficientHistory
+	}
 
 	var byWeekday [7][]int64
 	for _, d := range window {
@@ -82,6 +88,19 @@ func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 		previous = median
 	}
 	return Result{Model: Baseline{}.Name(), HasBand: true, Points: points}, nil
+}
+
+// hasEnoughActivity guards against a window that spans eight weeks but holds almost no data: it needs
+// minActiveDays days with a non-zero net flow and the latest of them within maxIdleDays of the window's end.
+func hasEnoughActivity(window []DailyFlow) bool {
+	active, idle := 0, len(window)
+	for i, d := range window {
+		if d.NetKobo != 0 {
+			active++
+			idle = len(window) - 1 - i
+		}
+	}
+	return active >= minActiveDays && idle <= maxIdleDays
 }
 
 // median of a non-empty slice; the mean of the two middle values (rounded toward zero) for even lengths.

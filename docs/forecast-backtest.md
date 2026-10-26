@@ -50,7 +50,7 @@ Nominal coverage is 80%.
 
 ## Insufficient history
 
-55 days of history: the baseline refuses with "not enough history: at least 8 weeks of daily data are needed".
+55 days of history: the baseline refuses with "not enough history: at least 8 weeks of data with recent activity on at least 20 days are needed".
 
 ## Caveats
 
