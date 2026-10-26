@@ -124,9 +124,54 @@ func TestRunStoresAnImmutableSnapshotAndReadsItBack(t *testing.T) {
 		t.Fatalf("audit rows %d, want 1", n)
 	}
 
-	latest, err := e.svc.Latest(e.ctx, caller(owner), biz)
+	latest, err := e.svc.Latest(e.ctx, caller(owner), biz, 30)
 	if err != nil || latest.ID != run.ID || len(latest.Points) != 30 {
 		t.Fatalf("latest: %v %+v", err, latest)
+	}
+}
+
+func TestLatestIsPerHorizonNewestAndSaysHowStale(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+
+	thirty, err := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seven, err := e.svc.Run(e.ctx, caller(owner), biz, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.svc.Latest(e.ctx, caller(owner), biz, 30); err != nil || got.ID != thirty.ID {
+		t.Fatalf("latest 30 after running 7: %v %+v", err, got)
+	}
+	if got, err := e.svc.Latest(e.ctx, caller(owner), biz, 7); err != nil || got.ID != seven.ID {
+		t.Fatalf("latest 7: %v %+v", err, got)
+	}
+	if _, err := e.svc.Latest(e.ctx, caller(owner), biz, 14); !errors.Is(err, forecastrun.ErrNotFound) {
+		t.Fatalf("latest 14 never run: %v", err)
+	}
+	if _, err := e.svc.Latest(e.ctx, caller(owner), biz, 0); !errors.Is(err, forecastrun.ErrBadHorizon) {
+		t.Fatalf("latest 0: %v", err)
+	}
+	if got, _ := e.svc.Latest(e.ctx, caller(owner), biz, 30); got.StaleDays != 0 {
+		t.Fatalf("fresh run reports %d stale days", got.StaleDays)
+	}
+
+	later := today.AddDate(0, 0, 3)
+	laterSvc := forecastrun.NewService(e.pool).WithClock(func() time.Time { return later })
+	if got, err := laterSvc.Latest(e.ctx, caller(owner), biz, 30); err != nil || got.ID != thirty.ID || got.StaleDays != 3 {
+		t.Fatalf("three days on: %v id %v stale %d, want the same run and 3", err, got.ID, got.StaleDays)
+	}
+	newer, err := laterSvc.Run(e.ctx, caller(owner), biz, 30)
+	if err != nil || newer.ID == thirty.ID {
+		t.Fatalf("a later as_of must store a new run: %v", err)
+	}
+	if got, err := laterSvc.Latest(e.ctx, caller(owner), biz, 30); err != nil || got.ID != newer.ID || got.StaleDays != 0 {
+		t.Fatalf("latest after re-run: %v id %v stale %d", err, got.ID, got.StaleDays)
 	}
 }
 
@@ -217,7 +262,7 @@ func TestRunRefusesUnderEightWeeksAndStoresNothing(t *testing.T) {
 	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 30); !errors.Is(err, forecastrun.ErrInsufficientHistory) {
 		t.Fatalf("55 days: %v, want ErrInsufficientHistory", err)
 	}
-	if _, err := e.svc.Latest(e.ctx, caller(owner), biz); !errors.Is(err, forecastrun.ErrNotFound) {
+	if _, err := e.svc.Latest(e.ctx, caller(owner), biz, 30); !errors.Is(err, forecastrun.ErrNotFound) {
 		t.Fatalf("latest with no run: %v, want ErrNotFound", err)
 	}
 	if n := e.count(t, `SELECT count(*) FROM forecast_runs`); n != 0 {
@@ -270,10 +315,10 @@ func TestAccessIsCheckedOnTheServer(t *testing.T) {
 	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 30); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Latest(e.ctx, caller(viewer), biz); err != nil {
+	if _, err := e.svc.Latest(e.ctx, caller(viewer), biz, 30); err != nil {
 		t.Fatalf("a viewer may read the forecast: %v", err)
 	}
-	if _, err := e.svc.Latest(e.ctx, caller(stranger), biz); !errors.Is(err, authz.ErrNoMembership) {
+	if _, err := e.svc.Latest(e.ctx, caller(stranger), biz, 30); !errors.Is(err, authz.ErrNoMembership) {
 		t.Fatalf("stranger latest: %v, want ErrNoMembership", err)
 	}
 	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 0); !errors.Is(err, forecastrun.ErrBadHorizon) {

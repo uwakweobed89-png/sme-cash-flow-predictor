@@ -59,7 +59,9 @@ type Run struct {
 	InputHash          string    `json:"input_hash"`
 	OpeningBalanceKobo int64     `json:"opening_balance_kobo"`
 	CreatedAt          time.Time `json:"created_at"`
-	Points             []Point   `json:"points"`
+	// StaleDays is how many days the run's as_of is behind the newest day a run could use. Only Latest sets it.
+	StaleDays int     `json:"stale_days"`
+	Points    []Point `json:"points"`
 }
 
 type Service struct {
@@ -175,8 +177,12 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 	return out, nil
 }
 
-// Latest returns the newest stored run for the business.
-func (s *Service) Latest(ctx context.Context, c Caller, businessID uuid.UUID) (Run, error) {
+// Latest returns the newest stored run for the business at the given horizon (newest as_of first), with
+// how many days it lags behind today's possible as_of.
+func (s *Service) Latest(ctx context.Context, c Caller, businessID uuid.UUID, horizon int) (Run, error) {
+	if horizon < 1 || horizon > forecast.MaxHorizonDays {
+		return Run{}, ErrBadHorizon
+	}
 	var out Run
 	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := requireRole(ctx, tx, c, businessID, authz.ViewForecast); err != nil {
@@ -184,13 +190,19 @@ func (s *Service) Latest(ctx context.Context, c Caller, businessID uuid.UUID) (R
 		}
 		var id uuid.UUID
 		if err := tx.QueryRow(ctx, `
-			SELECT id FROM forecast_runs WHERE business_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
-			businessID).Scan(&id); err != nil {
+			SELECT id FROM forecast_runs WHERE business_id = $1 AND horizon_days = $2
+			ORDER BY as_of DESC, created_at DESC, id DESC LIMIT 1`,
+			businessID, horizon).Scan(&id); err != nil {
 			return notFoundOr(err)
 		}
 		var err error
 		out, err = loadRun(ctx, tx, businessID, id)
-		return err
+		if err != nil {
+			return err
+		}
+		newest := s.now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+		out.StaleDays = max(0, int(newest.Sub(out.AsOf.UTC()).Hours()/24))
+		return nil
 	})
 	if err != nil {
 		return Run{}, expose(err)
