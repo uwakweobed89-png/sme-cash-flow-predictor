@@ -4,17 +4,17 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
+	"slices"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecast"
 )
 
 var reportHorizons = []int{1, 7, 14, 30}
-
-const baselineIndex = 1
 
 func main() {
 	if err := run(os.Stdout); err != nil {
@@ -38,6 +38,10 @@ func run(w io.Writer) error {
 		fmt.Fprint(w, "| Model | Daily MAE | Running-total MAE | Running-total MAE at day 30 |\n|---|---|---|---|\n")
 		for _, m := range res.Models {
 			fmt.Fprintf(w, "| %s | %.0f | %.0f | %.0f |\n", m.Model, m.OverallMAE/100, m.OverallCumMAE/100, m.Horizons[len(m.Horizons)-1].CumMAE/100)
+		}
+		baselineIndex := slices.IndexFunc(res.Models, func(m forecast.ModelScore) bool { return m.Model == forecast.Baseline{}.Name() })
+		if baselineIndex < 0 {
+			return errors.New("baseline missing from the backtest result")
 		}
 		base := res.Models[baselineIndex]
 		bestDaily, bestCum := bestOther(res.Models, baselineIndex)

@@ -147,7 +147,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Findings 1 to 5 fixed and committed; findings 6 to 8 and 10 (partly) fixed in e3f46e2; finding 9 and the erasure wiring are in TODO.md. Details and what was or was not mutation-checked: docs/SECURITY_LOG.md.
 - Verified 2026-10-26 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed on this machine.
 - Honest model result: the baseline does NOT beat predict-zero on the seeded data (docs/forecast-backtest.md). The roadmap exit criterion is met only in the sense of saying so.
-- NOT done: reviewer re-check of these fixes, `-race`, Neon check of migration 00005, any forecast route, rate limit. Owner choices recorded: purge option A (2026-10-26). My defaults awaiting owner: 20 active days, 14 idle days, 500 runs per business.
+- Re-review ran (Sonnet, 2026-10-26); its fixes and the horizon list are committed. Owner approved: fixed horizons 7, 14, 30, 90, and my defaults (20 active days, 14 idle days, 500 runs). Next: the forecast route plan for owner review.
+- NOT done (older note, partly superseded): reviewer re-check of these fixes, `-race`, Neon check of migration 00005, any forecast route, rate limit. Owner choices recorded: purge option A (2026-10-26). My defaults awaiting owner: 20 active days, 14 idle days, 500 runs per business.
 
 ## M4 review (2026-10-22, end of session)
 - Sonnet reviewer ran on m4-forecast; 10 findings and several weak tests are logged in docs/SECURITY_LOG.md, NONE fixed. Worst: stored net_kobo and the balance band contradict each other (reproduced by the reviewer), the backtest has no trivial benchmarks, runs accept extra points after sealing, Latest ignores horizon, sparse data passes the 56-day gate.

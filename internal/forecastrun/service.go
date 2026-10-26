@@ -6,6 +6,7 @@ package forecastrun
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,6 +22,10 @@ import (
 // maxRunsPerBusiness bounds stored runs per business (my default, not an owner decision). Re-running
 // unchanged data stores nothing, so only changed data, models or horizons count toward it.
 const maxRunsPerBusiness = 500
+
+// AllowedHorizons is every horizon a run may use. Runs are immutable and a new one is stored for each
+// day, each ledger change and each horizon, so a fixed short list keeps storage growth bounded.
+var AllowedHorizons = []int{7, 14, 30, 90}
 
 // maxHistoryDays bounds how much history feeds a run; older days still count toward the balance.
 const maxHistoryDays = 365
@@ -145,7 +150,7 @@ func requireRole(ctx context.Context, tx pgx.Tx, c Caller, businessID uuid.UUID,
 // Run forecasts the next horizon days from the business's ledger as of yesterday (UTC) and stores the
 // result. Running again on unchanged data returns the existing run and writes nothing.
 func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horizon int) (Run, error) {
-	if horizon < 1 || horizon > forecast.MaxHorizonDays {
+	if !slices.Contains(AllowedHorizons, horizon) {
 		return Run{}, ErrBadHorizon
 	}
 	var out Run

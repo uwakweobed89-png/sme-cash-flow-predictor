@@ -247,10 +247,10 @@ func TestRunCapHoldsUnderConcurrentRuns(t *testing.T) {
 	biz := e.business(t, owner)
 	acct := e.account(t, biz, 0)
 	e.fill(t, biz, acct, 70, 100_000)
-	capped := e.svc.WithMaxRuns(3)
+	capped := e.svc.WithMaxRuns(2)
 
 	var wg sync.WaitGroup
-	for horizon := 1; horizon <= 10; horizon++ {
+	for _, horizon := range forecastrun.AllowedHorizons {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -258,8 +258,8 @@ func TestRunCapHoldsUnderConcurrentRuns(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n > 3 {
-		t.Fatalf("%d runs stored under a cap of 3", n)
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n > 2 {
+		t.Fatalf("%d runs stored under a cap of 2", n)
 	}
 }
 
@@ -465,5 +465,28 @@ func TestAccessIsCheckedOnTheServer(t *testing.T) {
 	}
 	if _, err := e.svc.Run(e.ctx, caller(owner), biz, 0); !errors.Is(err, forecastrun.ErrBadHorizon) {
 		t.Fatalf("horizon 0: %v, want ErrBadHorizon", err)
+	}
+}
+
+// Only a fixed list of horizons may be stored, so runs per business grow by at most that many a day.
+func TestOnlyAllowedHorizonsAreAccepted(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+
+	for _, horizon := range []int{1, 8, 29, 45, 91} {
+		if _, err := e.svc.Run(e.ctx, caller(owner), biz, horizon); !errors.Is(err, forecastrun.ErrBadHorizon) {
+			t.Errorf("horizon %d: %v, want ErrBadHorizon", horizon, err)
+		}
+	}
+	for _, horizon := range forecastrun.AllowedHorizons {
+		if _, err := e.svc.Run(e.ctx, caller(owner), biz, horizon); err != nil {
+			t.Errorf("horizon %d: %v, want accepted", horizon, err)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != len(forecastrun.AllowedHorizons) {
+		t.Fatalf("%d runs stored, want %d", n, len(forecastrun.AllowedHorizons))
 	}
 }
