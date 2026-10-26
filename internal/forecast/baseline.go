@@ -15,9 +15,10 @@ const (
 	upperPct   = 90
 )
 
-// Baseline predicts each day as the median net flow of that weekday over the last eight weeks. The band
-// comes from resampling the in-window residuals (actual minus weekday median) over simPaths simulated
-// paths, so the band on the running total widens with the horizon. It is a plain statistical baseline,
+// Baseline centres on the median net flow of each weekday over the last eight weeks. The band comes from
+// resampling that weekday's own residuals (actual minus weekday median) over simPaths simulated paths, so
+// the band on the running total widens with the horizon. The reported daily net is the step of the median
+// simulated path, which keeps net and band consistent. It is a plain statistical baseline,
 // not a model of the business: known one-off items (payroll, rent) are not applied explicitly yet.
 type Baseline struct{}
 
@@ -42,9 +43,13 @@ func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 	for w := range typical {
 		typical[w] = median(byWeekday[w])
 	}
-	residuals := make([]int64, len(window))
-	for i, d := range window {
-		residuals[i] = d.NetKobo - typical[d.Date.Weekday()]
+	// Residuals are kept per weekday so a quiet Sunday is not blurred with a payroll Friday.
+	var residuals [7][]int64
+	for w := range residuals {
+		residuals[w] = make([]int64, len(byWeekday[w]))
+		for i, net := range byWeekday[w] {
+			residuals[w][i] = net - typical[w]
+		}
 	}
 
 	rng := rand.New(rand.NewPCG(seedFrom(history), 0))
@@ -55,25 +60,26 @@ func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 	for p := 0; p < simPaths; p++ {
 		var cum int64
 		for h := 0; h < horizon; h++ {
-			cum += typical[day(last, h+1).Weekday()] + residuals[rng.IntN(len(residuals))]
+			w := day(last, h+1).Weekday()
+			cum += typical[w] + residuals[w][rng.IntN(len(residuals[w]))]
 			cums[h][p] = cum
 		}
 	}
 
+	// The stored daily net is the step of the median path, so a point always agrees with its own band.
 	points := make([]Point, horizon)
-	var expected int64
+	var previous int64
 	for h := 0; h < horizon; h++ {
-		date := day(last, h+1)
-		net := typical[date.Weekday()]
-		expected += net
 		slices.Sort(cums[h])
+		median := percentile(cums[h], 50)
 		points[h] = Point{
-			Date:      date,
-			NetKobo:   net,
+			Date:      day(last, h+1),
+			NetKobo:   median - previous,
 			CumLower:  percentile(cums[h], lowerPct),
-			CumMedian: percentile(cums[h], 50),
+			CumMedian: median,
 			CumUpper:  percentile(cums[h], upperPct),
 		}
+		previous = median
 	}
 	return Result{Model: Baseline{}.Name(), HasBand: true, Points: points}, nil
 }

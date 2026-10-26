@@ -92,6 +92,29 @@ func TestBaselineBandWidensWithHorizonAndIsDeterministic(t *testing.T) {
 	}
 }
 
+// A stored point must agree with its own band: the daily net is the step of the median balance path, so
+// the sum of daily nets is the median cumulative change. Outlier days (payroll, rent) must not pull the
+// two apart.
+func TestBaselineNetAndBandAgree(t *testing.T) {
+	for _, profile := range []forecast.Profile{forecast.SteadyRetail, forecast.VolatileTrader} {
+		res, err := forecast.Baseline{}.Forecast(profile.Generate()[:90], 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum, previous int64
+		for i, p := range res.Points {
+			sum += p.NetKobo
+			if step := p.CumMedian - previous; p.NetKobo != step {
+				t.Fatalf("%s day %d: net %d but median path stepped %d", profile.Name, i+1, p.NetKobo, step)
+			}
+			previous = p.CumMedian
+			if sum != p.CumMedian {
+				t.Fatalf("%s day %d: net sums to %d, median %d", profile.Name, i+1, sum, p.CumMedian)
+			}
+		}
+	}
+}
+
 func TestForecastersRejectGapsWrongZoneAndBadHorizon(t *testing.T) {
 	gap := series(70, weekdayPattern)
 	gap[30].Date = gap[30].Date.AddDate(0, 0, 1)
