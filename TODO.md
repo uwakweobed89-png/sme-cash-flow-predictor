@@ -135,8 +135,8 @@ Test weaknesses to fix:
 - [x] (2026-10-26, owner chose all of my recommendations) Run-cap lockout: Run accepts only horizons 7, 14, 30 and 90 (AllowedHorizons), so at most 4 runs a day per business; cap stays 500; add a rate limit with the route. Was: DECISION NEEDED (re-review MEDIUM 1): the 500-run cap is a permanent lockout. Runs are immutable and key on input hash, so every day, every ledger edit and every horizon (1 to 90) adds one; a writer can reach 500 in about 6 days. Options: restrict horizons to a short fixed list; cap per (business, horizon) with retention that compacts old runs (needs the immutability rule relaxed); or raise the cap and rate limit the route
 - [ ] Re-review LOW items: REVOKE UPDATE on businesses.deleted_at from the app role or make purge_forecasts SECURITY DEFINER (the purge setting is a plain GUC); collapse ErrNotFound and ErrNoMembership; cmd/backtest finds the baseline by index; hasBand is set from the last origin
 - [ ] Wire purge_forecasts into a real erasure job. It is NOT called from business.Delete: soft delete keeps transactions too, and erasure of production data needs the owner's say-so
-- [ ] Rate limit the future run_forecast route (not built yet)
-- [ ] HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)
+- [x] Rate limit the run_forecast route (10 a minute per user, built 2026-10-26)
+- [x] (built 2026-10-26) HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)
 - [ ] Review finding 10 leftovers: unchecked int64 sums in Go, percentile 50 takes the lower middle, "as of yesterday UTC" is a day behind in Lagos 00:00 to 01:00, overlapping backtest origins
 - [ ] Decide the model: baseline does not beat predict-zero on seeded data (docs/forecast-backtest.md)
 - [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses

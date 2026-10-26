@@ -18,6 +18,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/provider"
@@ -62,6 +63,7 @@ func setup(t *testing.T) *harness {
 		Verifier:   issuer.Verifier(),
 		Businesses: business.NewService(pool),
 		Ledger:     ledger.NewService(pool),
+		Forecasts:  forecastrun.NewService(pool),
 		Connections: connections.NewService(pool, jobs.NewQueue(pool),
 			provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
 		Auditor: pool,

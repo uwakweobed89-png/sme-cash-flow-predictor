@@ -143,6 +143,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT done: explicit scheduled items, band calibration, a forecast route and run_forecast job, a reviewer pass (none run on M4), `-race`, Neon check of migration 00005. Not pushed or merged.
 - Docker Desktop is running again (it had been quit on request); quit it when not testing.
 
+## M4 forecast routes (2026-10-26, branch m4-forecast, NOT pushed or merged)
+- Built POST /forecasts and GET /forecasts/latest (docs/API_FORECASTS.md). Full `go build`, `go vet`, `go test -count=1 -p 2 ./...` passed with Docker running. A reviewer pass on the route is next; merge only after the owner agrees. Rate limit of 10 a minute per user and the experimental flag are my choices, not owner decisions.
+
 ## M4 review fixes (2026-10-26, branch m4-forecast, NOT pushed or merged)
 - Findings 1 to 5 fixed and committed; findings 6 to 8 and 10 (partly) fixed in e3f46e2; finding 9 and the erasure wiring are in TODO.md. Details and what was or was not mutation-checked: docs/SECURITY_LOG.md.
 - Verified 2026-10-26 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed on this machine.

@@ -71,8 +71,10 @@ type Run struct {
 	OpeningBalanceKobo int64     `json:"opening_balance_kobo"`
 	CreatedAt          time.Time `json:"created_at"`
 	// StaleDays is how many days the run's as_of is behind the newest day a run could use. Only Latest sets it.
-	StaleDays int     `json:"stale_days"`
-	Points    []Point `json:"points"`
+	StaleDays int `json:"stale_days"`
+	// Created is true when this call stored the run, false when it returned an existing one.
+	Created bool    `json:"-"`
+	Points  []Point `json:"points"`
 }
 
 type Service struct {
@@ -210,6 +212,7 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 			}
 		}
 		out, err = loadRun(ctx, tx, businessID, id)
+		out.Created = created
 		return err
 	})
 	if err != nil {

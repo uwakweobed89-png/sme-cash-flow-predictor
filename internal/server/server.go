@@ -14,6 +14,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ratelimit"
@@ -30,6 +31,8 @@ type Deps struct {
 	Verifier   authn.TokenVerifier
 	Businesses *business.Service
 	Ledger     *ledger.Service
+	// Forecasts, when set, mounts the forecast routes under each business.
+	Forecasts *forecastrun.Service
 	// Connections, when set, mounts the provider connection routes under each business.
 	Connections *connections.Service
 	// Webhooks, when set, mounts POST /webhooks/{provider}. The route is unauthenticated: the provider's
@@ -47,6 +50,11 @@ const (
 	anonBurst  = 60 // per client address per minute, failed authentication only
 	userBurst  = 600
 	writeBurst = 60
+
+	// forecastRunBurst and forecastRunInterval allow 10 runs, then one every 6 seconds (10 a minute) per user.
+	// My default, not an owner decision.
+	forecastRunBurst    = 10
+	forecastRunInterval = 6 * time.Second
 )
 
 func New(deps Deps) http.Handler {
@@ -95,6 +103,11 @@ func New(deps Deps) http.Handler {
 			var mounts []func(chi.Router)
 			if deps.Ledger != nil {
 				mounts = append(mounts, ledger.Routes(deps.Ledger, deps.Businesses, deps.Auditor, deps.Logger))
+			}
+			if deps.Forecasts != nil {
+				// Runs do real work, so each user gets a tighter limit than the general write bucket.
+				runs := ratelimit.New(rate.Every(forecastRunInterval), forecastRunBurst)
+				mounts = append(mounts, forecastrun.Routes(deps.Forecasts, deps.Businesses, deps.Auditor, deps.Logger, ratelimit.Middleware(runs, userKey)))
 			}
 			if deps.Connections != nil {
 				mounts = append(mounts, connections.Routes(deps.Connections, deps.Businesses, deps.Auditor, deps.Logger))

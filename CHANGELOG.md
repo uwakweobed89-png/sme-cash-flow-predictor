@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-26 (M4 forecast routes, branch m4-forecast, not merged)
+- POST /api/v1/businesses/{id}/forecasts (horizon 7, 14, 30 or 90; 201 new, 200 unchanged) and GET .../forecasts/latest?horizon_days=N, behind authz.Require (run_forecast: owner, admin, accountant; view_forecast: everyone), the uniform 404 for strangers and unknown businesses (review finding 9), strict input validation, and a per-user limit of 10 runs a minute (my default). Every response says experimental: true. See docs/API_FORECASTS.md.
+- Verified with Docker running: full build, vet and test suite pass. Mutation-checked: the rate limit and the GET horizon check. NOT provable from outside: the middleware permission on POST, because the service re-checks the role itself.
+
 ## 2026-10-26 (M4 review fixes, branch m4-forecast, not merged)
 - Forecast: stored daily net is the step of the median path and residuals are resampled per weekday (finding 2). The baseline refuses a window with under 20 active days or no activity in the last 14 days (finding 5; 20 and 14 are my defaults).
 - Backtest: Zero and TrailingMean benchmarks, WAPE removed, running-total error reported, verdicts against the best other model (finding 1). Result: the baseline does NOT beat predict-zero on the seeded data.
