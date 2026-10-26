@@ -139,4 +139,5 @@ Test weaknesses to fix:
 - [x] (built 2026-10-26) HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)
 - [ ] Review finding 10 leftovers: unchecked int64 sums in Go, percentile 50 takes the lower middle, "as of yesterday UTC" is a day behind in Lagos 00:00 to 01:00, overlapping backtest origins
 - [ ] Decide the model: baseline does not beat predict-zero on seeded data (docs/forecast-backtest.md)
-- [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
+- [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
+- [ ] DECISION NEEDED before merge (routes review HIGH): a writer can exhaust the 500-run cap in about an hour and nothing can be pruned while the business is live. Options: prune runs older than N days that are not the latest per horizon (relaxes immutability for them), or archive them. See docs/SECURITY_LOG.md, M4 forecast routes review

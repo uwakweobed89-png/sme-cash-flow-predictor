@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -210,24 +211,93 @@ func TestForecastWithTooLittleHistoryIs422(t *testing.T) {
 
 func TestForecastRunsAreRateLimitedPerUser(t *testing.T) {
 	hn := setup(t)
+	owner, other := hn.newClient(), hn.newClient()
+	biz, otherBiz := createBusiness(t, owner), createBusiness(t, other)
+	hn.seedHistory(biz, createAccount(t, owner, biz, "Main"))
+	hn.seedHistory(otherBiz, createAccount(t, other, otherBiz, "Main"))
+
+	// The burst is 10: runs 1 to 10 are served, run 11 is the first to be refused.
+	for i := 1; i <= 10; i++ {
+		if rec := owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 30}); rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("run %d limited, want the burst of 10 to pass", i)
+		}
+	}
+	rec := owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 30})
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || decodeEnvelope(t, rec).Error.Code != "rate_limited" {
+		t.Fatalf("run 11 = %d %s, want 429 rate_limited with Retry-After", rec.Code, rec.Body.String())
+	}
+	if rec := owner.do("GET", forecastPath(biz)+"/latest?horizon_days=30", nil); rec.Code != http.StatusOK {
+		t.Errorf("reads must not be charged to the run limit: %d", rec.Code)
+	}
+	if rec := other.do("POST", forecastPath(otherBiz), map[string]any{"horizon_days": 30}); rec.Code != http.StatusCreated {
+		t.Errorf("another user was affected by the first user's limit: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestConcurrentIdenticalForecastRunsStoreOne(t *testing.T) {
+	hn := setup(t)
 	owner := hn.newClient()
 	biz := createBusiness(t, owner)
 	hn.seedHistory(biz, createAccount(t, owner, biz, "Main"))
 
-	limited := 0
-	for i := 0; i < 15; i++ {
-		rec := owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 30})
-		if rec.Code == http.StatusTooManyRequests {
-			limited++
-			if rec.Header().Get("Retry-After") == "" || decodeEnvelope(t, rec).Error.Code != "rate_limited" {
-				t.Errorf("429 without Retry-After or rate_limited code: %s", rec.Body.String())
-			}
+	codes := make(chan int, 8)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes <- owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 14}).Code
+		}()
+	}
+	wg.Wait()
+	close(codes)
+	created, ok := 0, 0
+	for code := range codes {
+		switch code {
+		case http.StatusCreated:
+			created++
+		case http.StatusOK:
+			ok++
+		default:
+			t.Errorf("unexpected status %d", code)
 		}
 	}
-	if limited == 0 {
-		t.Fatal("15 rapid runs by one user were never limited")
+	if created != 1 || ok != 7 {
+		t.Fatalf("%d created and %d existing, want exactly 1 and 7", created, ok)
 	}
-	if rec := owner.do("GET", forecastPath(biz)+"/latest?horizon_days=30", nil); rec.Code != http.StatusOK {
-		t.Errorf("reads must not be charged to the run limit: %d", rec.Code)
+	if n := hn.count(`SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 1 {
+		t.Fatalf("%d runs stored, want 1", n)
+	}
+}
+
+func TestForecastRoutesOnADeletedBusinessAndWrongMethods(t *testing.T) {
+	hn := setup(t)
+	owner := hn.newClient()
+	biz := createBusiness(t, owner)
+	hn.seedHistory(biz, createAccount(t, owner, biz, "Main"))
+	if rec := owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 30}); rec.Code != http.StatusCreated {
+		t.Fatalf("run = %d", rec.Code)
+	}
+	for method, path := range map[string]string{"PUT": forecastPath(biz), "DELETE": forecastPath(biz), "PATCH": forecastPath(biz) + "/latest", "POST ": forecastPath(biz) + "/latest"} {
+		if rec := owner.do(strings.TrimSpace(method), path, nil); rec.Code != http.StatusMethodNotAllowed {
+			t.Errorf("%s %s = %d, want 405", method, path, rec.Code)
+		}
+	}
+	for _, query := range []string{"+30", "030", "0030", "%2030", "30%20"} {
+		if rec := owner.do("GET", forecastPath(biz)+"/latest?horizon_days="+query, nil); rec.Code != http.StatusBadRequest {
+			t.Errorf("horizon_days=%q = %d, want 400", query, rec.Code)
+		}
+	}
+
+	if rec := owner.do("DELETE", apiBase+"/"+biz, nil); rec.Code != http.StatusNoContent && rec.Code != http.StatusOK {
+		t.Fatalf("delete business = %d %s", rec.Code, rec.Body.String())
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"POST": owner.do("POST", forecastPath(biz), map[string]any{"horizon_days": 30}),
+		"GET":  owner.do("GET", forecastPath(biz)+"/latest?horizon_days=30", nil),
+	} {
+		if rec.Code != http.StatusNotFound || decodeEnvelope(t, rec).Error.Code != "not_found" {
+			t.Errorf("%s on a deleted business = %d %s, want the uniform 404", name, rec.Code, rec.Body.String())
+		}
 	}
 }

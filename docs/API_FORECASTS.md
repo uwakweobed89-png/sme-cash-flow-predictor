@@ -21,7 +21,7 @@ Computes a forecast from the business's ledger as of yesterday (UTC) and stores 
 
 ## `GET /forecasts/latest?horizon_days=30`
 
-Returns the newest run for that horizon (404 if none exists), including `stale_days`: how many days its `as_of` lags behind the `as_of` a run made now would use. `horizon_days` is required, appears once, and must be one of the four values above.
+Returns the newest run for that horizon (404 if none exists), including `stale_days`: how many days its `as_of` lags behind the `as_of` a run made now would use. `horizon_days` is required, appears once, and must be exactly `7`, `14`, `30` or `90` (no sign, no leading zeros).
 
 ## Roles
 
@@ -33,6 +33,6 @@ Returns the newest run for that horizon (404 if none exists), including `stale_d
 
 ## Response
 
-`id`, `business_id`, `model`, `model_params`, `as_of`, `horizon_days`, `history_days`, `input_hash`, `opening_balance_kobo`, `created_at`, `stale_days`, `experimental`, and `points`. Each point has `day`, `net_kobo` and the balance band `balance_lower_kobo`, `balance_median_kobo`, `balance_upper_kobo` (an 80 percent band).
+`id`, `business_id`, `model`, `model_params`, `as_of`, `horizon_days`, `history_days`, `input_hash`, `opening_balance_kobo`, `created_at`, `stale_days`, `experimental`, and `points`. Each point has `day`, `net_kobo` and the balance band `balance_lower_kobo`, `balance_median_kobo`, `balance_upper_kobo` (nominally an 80 percent band: coverage was measured only on invented data and is off, see `forecast-backtest.md`). `stale_days` is 0 on a `POST`, which always computes as of the newest day; it is meaningful on `GET`.
 
 **`experimental` is always `true`.** The baseline does not beat predicting zero on the invented backtest data (see `forecast-backtest.md`) and has never seen real data, so clients must not present it as a trusted forecast.

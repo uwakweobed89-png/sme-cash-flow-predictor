@@ -224,7 +224,7 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 // Latest returns the newest stored run for the business at the given horizon (newest as_of first), with
 // how many days it lags behind today's possible as_of.
 func (s *Service) Latest(ctx context.Context, c Caller, businessID uuid.UUID, horizon int) (Run, error) {
-	if horizon < 1 || horizon > forecast.MaxHorizonDays {
+	if !slices.Contains(AllowedHorizons, horizon) {
 		return Run{}, ErrBadHorizon
 	}
 	var out Run

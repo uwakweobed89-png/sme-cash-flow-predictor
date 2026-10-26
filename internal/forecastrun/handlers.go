@@ -102,7 +102,8 @@ func (h *handlers) latest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	horizon, err := strconv.Atoi(values[0])
-	if err != nil || !slices.Contains(AllowedHorizons, horizon) {
+	// Atoi also accepts "+30" and "030"; only the plain digits are valid.
+	if err != nil || strconv.Itoa(horizon) != values[0] || !slices.Contains(AllowedHorizons, horizon) {
 		badHorizon(w, r)
 		return
 	}
@@ -145,7 +146,7 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, state
 }
 
 // auditDenied records a denial the service found (a role changed after the middleware ran), outside the
-// rolled-back service transaction. A failed write is logged and never changes the response.
+// rolled-back service transaction. It uses the same entity shape as authz.Require so one query finds both. A failed write is logged and never changes the response.
 func (h *handlers) auditDenied(r *http.Request) {
 	userID, ok := authn.UserIDFrom(r.Context())
 	if !ok {
@@ -153,7 +154,7 @@ func (h *handlers) auditDenied(r *http.Request) {
 	}
 	businessID := h.businessID(r)
 	if err := audit.WriteDetached(r.Context(), h.auditor, audit.Event{
-		BusinessID: &businessID, UserID: &userID, EntityType: "forecast_run", EntityID: "",
+		BusinessID: &businessID, UserID: &userID, EntityType: "business", EntityID: businessID.String(),
 		Action: string(authz.RunForecast), Result: audit.ResultDenied, RequestID: httpx.RequestIDFrom(r.Context()),
 	}); err != nil {
 		h.logger.Error("audit write failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
