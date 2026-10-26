@@ -144,6 +144,40 @@ func TestHashChangesWithAnyInputChange(t *testing.T) {
 	}
 }
 
+func TestBenchmarksPredictZeroAndTheTrailingMean(t *testing.T) {
+	history := series(60, func(i int, _ time.Time) int64 {
+		if i < 32 {
+			return 9_000_000 // older than the four-week window, must be ignored
+		}
+		return 2_000_000
+	})
+	zero, err := forecast.Zero{}.Forecast(history, 5)
+	if err != nil || len(zero.Points) != 5 || zero.HasBand {
+		t.Fatalf("zero: %v %+v", err, zero)
+	}
+	mean, err := forecast.TrailingMean{}.Forecast(history, 5)
+	if err != nil || len(mean.Points) != 5 || mean.HasBand {
+		t.Fatalf("trailing mean: %v %+v", err, mean)
+	}
+	for i, p := range mean.Points {
+		if zero.Points[i].NetKobo != 0 || zero.Points[i].CumMedian != 0 {
+			t.Fatalf("zero day %d: %+v", i+1, zero.Points[i])
+		}
+		if p.NetKobo != 2_000_000 || p.CumMedian != int64(i+1)*2_000_000 {
+			t.Fatalf("mean day %d: %+v", i+1, p)
+		}
+	}
+	if !mean.Points[0].Date.Equal(history[59].Date.AddDate(0, 0, 1)) {
+		t.Fatalf("first forecast day %s", mean.Points[0].Date)
+	}
+	if _, err := (forecast.TrailingMean{}).Forecast(history[:27], 5); !errors.Is(err, forecast.ErrInsufficientHistory) {
+		t.Fatalf("27 days: %v", err)
+	}
+	if _, err := (forecast.Zero{}).Forecast(history, 0); !errors.Is(err, forecast.ErrBadHorizon) {
+		t.Fatalf("horizon 0: %v", err)
+	}
+}
+
 func TestBacktestUsesOnlyDataBeforeEachOrigin(t *testing.T) {
 	// A series whose future is wildly different from its past: a forecaster that peeked would score well.
 	flat := series(150, func(i int, _ time.Time) int64 {

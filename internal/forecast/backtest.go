@@ -12,18 +12,18 @@ const (
 type HorizonScore struct {
 	Horizon  int
 	MAEKobo  float64 // mean absolute error of that day's net flow
-	WAPE     float64 // sum of absolute errors over sum of absolute actuals, for the day's net flow
 	CumMAE   float64 // mean absolute error of the running total
 	Coverage float64 // share of actual running totals inside the band; 0 when the model has no band
 }
 
 // ModelScore is one forecaster's backtest result.
 type ModelScore struct {
-	Model       string
-	HasBand     bool
-	Horizons    []HorizonScore // index 0 is horizon 1
-	OverallMAE  float64
-	OverallWAPE float64
+	Model      string
+	HasBand    bool
+	Horizons   []HorizonScore // index 0 is horizon 1
+	OverallMAE float64
+	// OverallCumMAE averages the running-total error over every horizon; cash planning cares about this.
+	OverallCumMAE float64
 }
 
 // BacktestResult compares forecasters over the same origins.
@@ -35,13 +35,16 @@ type BacktestResult struct {
 
 // Backtest runs a rolling-origin evaluation: at each origin it forecasts 30 days from the data before the
 // origin only, then scores against what happened. Origins start once MinHistoryDays exist and move one
-// week at a time until 30 days of actuals remain.
+// week at a time until 30 days of actuals remain. Include trivial benchmarks (Zero, TrailingMean) among the
+// models: a "beats X" claim means nothing until it is compared against them.
 func Backtest(profile string, series []DailyFlow, models []Forecaster) (BacktestResult, error) {
 	type acc struct {
-		absErr, absActual, cumAbsErr [backtestHorizon]float64
-		inside, count                [backtestHorizon]int
-		overallErr, overallActual    float64
-		overallN                     int
+		absErr, cumAbsErr [backtestHorizon]float64
+		inside, count     [backtestHorizon]int
+		overallErr        float64
+		overallCumErr     float64
+		overallN          int
+		hasBand           bool
 	}
 	accs := make([]acc, len(models))
 	origins := 0
@@ -60,18 +63,18 @@ func Backtest(profile string, series []DailyFlow, models []Forecaster) (Backtest
 				return BacktestResult{}, err
 			}
 			a := &accs[m]
+			a.hasBand = res.HasBand
 			for h, pt := range res.Points {
-				actual := series[origin+h].NetKobo
-				e := math.Abs(float64(pt.NetKobo - actual))
+				e := math.Abs(float64(pt.NetKobo - series[origin+h].NetKobo))
+				cumErr := math.Abs(float64(pt.CumMedian - actualCums[h]))
 				a.absErr[h] += e
-				a.absActual[h] += math.Abs(float64(actual))
-				a.cumAbsErr[h] += math.Abs(float64(pt.CumMedian - actualCums[h]))
+				a.cumAbsErr[h] += cumErr
 				a.count[h]++
 				if res.HasBand && actualCums[h] >= pt.CumLower && actualCums[h] <= pt.CumUpper {
 					a.inside[h]++
 				}
 				a.overallErr += e
-				a.overallActual += math.Abs(float64(actual))
+				a.overallCumErr += cumErr
 				a.overallN++
 			}
 		}
@@ -80,22 +83,14 @@ func Backtest(profile string, series []DailyFlow, models []Forecaster) (Backtest
 	out := BacktestResult{Profile: profile, Origins: origins}
 	for m, model := range models {
 		a := accs[m]
-		hasBand := false
-		if origins > 0 {
-			res, _ := model.Forecast(series[:MinHistoryDays], 1)
-			hasBand = res.HasBand
-		}
-		score := ModelScore{Model: model.Name(), HasBand: hasBand}
+		score := ModelScore{Model: model.Name(), HasBand: a.hasBand}
 		for h := 0; h < backtestHorizon; h++ {
 			hs := HorizonScore{Horizon: h + 1}
 			if a.count[h] > 0 {
 				n := float64(a.count[h])
 				hs.MAEKobo = a.absErr[h] / n
 				hs.CumMAE = a.cumAbsErr[h] / n
-				if a.absActual[h] > 0 {
-					hs.WAPE = a.absErr[h] / a.absActual[h]
-				}
-				if hasBand {
+				if a.hasBand {
 					hs.Coverage = float64(a.inside[h]) / n
 				}
 			}
@@ -103,9 +98,7 @@ func Backtest(profile string, series []DailyFlow, models []Forecaster) (Backtest
 		}
 		if a.overallN > 0 {
 			score.OverallMAE = a.overallErr / float64(a.overallN)
-		}
-		if a.overallActual > 0 {
-			score.OverallWAPE = a.overallErr / a.overallActual
+			score.OverallCumMAE = a.overallCumErr / float64(a.overallN)
 		}
 		out.Models = append(out.Models, score)
 	}
