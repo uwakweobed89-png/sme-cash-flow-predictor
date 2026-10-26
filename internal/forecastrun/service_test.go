@@ -13,6 +13,7 @@ import (
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecast"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 )
@@ -175,6 +176,124 @@ func TestLatestIsPerHorizonNewestAndSaysHowStale(t *testing.T) {
 	}
 }
 
+// variant is the baseline reporting different settings under the same model name.
+type variant struct {
+	forecast.Baseline
+	params string
+}
+
+func (v variant) Forecast(history []forecast.DailyFlow, horizon int) (forecast.Result, error) {
+	res, err := v.Baseline.Forecast(history, horizon)
+	res.Params = v.params
+	return res, err
+}
+
+func TestChangedModelSettingsStoreANewRun(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+
+	a, err := e.svc.WithForecaster(variant{params: "window=56"}).Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _ := e.svc.Run(e.ctx, caller(owner), biz, 30)
+	same, _ := e.svc.WithForecaster(variant{params: "window=56"}).Run(e.ctx, caller(owner), biz, 30)
+	other, err := e.svc.WithForecaster(variant{params: "window=84"}).Run(e.ctx, caller(owner), biz, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same.ID != a.ID {
+		t.Fatal("identical settings must reuse the run")
+	}
+	if other.ID == a.ID || other.ModelParams != "window=84" || a.ModelParams != "window=56" {
+		t.Fatalf("changed settings must store a new run: %q %q", a.ModelParams, other.ModelParams)
+	}
+	if again.ID == a.ID {
+		t.Fatalf("the real baseline reports its own settings, so it must not reuse a stub's run (%q)", again.ModelParams)
+	}
+}
+
+func TestRunsPerBusinessAreCappedAndRerunsAreFree(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+	capped := e.svc.WithMaxRuns(2)
+
+	for _, horizon := range []int{7, 14} {
+		if _, err := capped.Run(e.ctx, caller(owner), biz, horizon); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := capped.Run(e.ctx, caller(owner), biz, 14); err != nil {
+		t.Fatalf("re-running unchanged data stores nothing and must not hit the cap: %v", err)
+	}
+	if _, err := capped.Run(e.ctx, caller(owner), biz, 30); !errors.Is(err, forecastrun.ErrTooManyRuns) {
+		t.Fatalf("third run: %v, want ErrTooManyRuns", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 2 {
+		t.Fatalf("%d runs stored, want 2 (the refused run must leave nothing behind)", n)
+	}
+}
+
+func TestForecastsCanBePurgedOnlyForADeletedBusiness(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+	other := e.business(t, owner)
+	otherAcct := e.account(t, other, 0)
+	e.fill(t, other, otherAcct, 70, 100_000)
+	for _, b := range []uuid.UUID{biz, other} {
+		if _, err := e.svc.Run(e.ctx, caller(owner), b, 7); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A live business cannot be purged, and a plain delete is still refused even with the setting forged.
+	if _, err := e.pool.Exec(e.ctx, `SELECT purge_forecasts($1)`, biz); err == nil {
+		t.Fatal("purge of a live business must raise")
+	}
+	if err := db.WithTx(e.ctx, e.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(e.ctx, `SELECT set_config('app.forecast_purge', $1, true)`, biz.String()); err != nil {
+			return err
+		}
+		_, err := tx.Exec(e.ctx, `DELETE FROM forecast_points WHERE business_id = $1`, biz)
+		return err
+	}); err == nil {
+		t.Fatal("a forged purge setting must not delete a live business's points")
+	}
+
+	e.exec(t, `UPDATE businesses SET deleted_at = now() WHERE id = $1`, biz)
+	var removed int
+	if err := e.pool.QueryRow(e.ctx, `SELECT purge_forecasts($1)`, biz).Scan(&removed); err != nil || removed != 1 {
+		t.Fatalf("purge: removed %d, err %v", removed, err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 0 {
+		t.Fatalf("%d runs left for the purged business", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_points WHERE business_id = $1`, biz); n != 0 {
+		t.Fatalf("%d points left for the purged business", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, other); n != 1 {
+		t.Fatalf("the other business has %d runs, want 1", n)
+	}
+	// The setting does not leak: a later delete on the other (live) business is still refused.
+	if _, err := e.pool.Exec(e.ctx, `DELETE FROM forecast_runs WHERE business_id = $1`, other); err == nil {
+		t.Fatal("deleting a live business's run must still be refused")
+	}
+	// A soft-deleted business's rows still cannot be edited.
+	e.exec(t, `UPDATE businesses SET deleted_at = now() WHERE id = $1`, other)
+	if _, err := e.pool.Exec(e.ctx, `UPDATE forecast_runs SET horizon_days = 8 WHERE business_id = $1`, other); err == nil {
+		t.Fatal("update must stay refused for a deleted business")
+	}
+}
+
 // A sealed run has exactly horizon_days points, one for each day after as_of, and no way to add more.
 func TestSealedRunsRejectExtraAndMissingPoints(t *testing.T) {
 	e := newEnv(t)
@@ -208,8 +327,8 @@ func TestSealedRunsRejectExtraAndMissingPoints(t *testing.T) {
 		err := db.WithTx(e.ctx, e.pool, func(tx pgx.Tx) error {
 			var id uuid.UUID
 			if err := tx.QueryRow(e.ctx, `
-				INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
-				VALUES ($1, $2, $3, DATE '2026-02-28', 3, 70, repeat('a', 64), 0) RETURNING id`, biz, owner, name).Scan(&id); err != nil {
+				INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+				VALUES ($1, $2, $3, '', DATE '2026-02-28', 3, 70, repeat('a', 64), 0) RETURNING id`, biz, owner, name).Scan(&id); err != nil {
 				return err
 			}
 			for i := 0; i < points; i++ {

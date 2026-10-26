@@ -18,6 +18,10 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecast"
 )
 
+// maxRunsPerBusiness bounds stored runs per business (my default, not an owner decision). Re-running
+// unchanged data stores nothing, so only changed data, models or horizons count toward it.
+const maxRunsPerBusiness = 500
+
 // maxHistoryDays bounds how much history feeds a run; older days still count toward the balance.
 const maxHistoryDays = 365
 
@@ -26,6 +30,7 @@ var (
 	ErrForbidden           = errors.New("forbidden")
 	ErrInsufficientHistory = forecast.ErrInsufficientHistory
 	ErrBadHorizon          = forecast.ErrBadHorizon
+	ErrTooManyRuns         = errors.New("too many stored forecasts for this business")
 	ErrInternal            = errors.New("internal error")
 )
 
@@ -53,6 +58,7 @@ type Run struct {
 	ID                 uuid.UUID `json:"id"`
 	BusinessID         uuid.UUID `json:"business_id"`
 	Model              string    `json:"model"`
+	ModelParams        string    `json:"model_params"`
 	AsOf               time.Time `json:"as_of"`
 	HorizonDays        int       `json:"horizon_days"`
 	HistoryDays        int       `json:"history_days"`
@@ -68,10 +74,25 @@ type Service struct {
 	pool       *pgxpool.Pool
 	forecaster forecast.Forecaster
 	now        func() time.Time
+	maxRuns    int
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, forecaster: forecast.Baseline{}, now: func() time.Time { return time.Now().UTC() }}
+	return &Service{pool: pool, forecaster: forecast.Baseline{}, now: func() time.Time { return time.Now().UTC() }, maxRuns: maxRunsPerBusiness}
+}
+
+// WithMaxRuns lowers the per-business run cap; tests use it.
+func (s *Service) WithMaxRuns(n int) *Service {
+	copied := *s
+	copied.maxRuns = n
+	return &copied
+}
+
+// WithForecaster swaps the model; tests use it to prove the idempotency key sees model settings.
+func (s *Service) WithForecaster(f forecast.Forecaster) *Service {
+	copied := *s
+	copied.forecaster = f
+	return &copied
 }
 
 func (s *Service) WithClock(now func() time.Time) *Service { s.now = now; return s }
@@ -80,7 +101,7 @@ func expose(err error) error {
 	if err == nil {
 		return nil
 	}
-	for _, known := range []error{ErrNotFound, ErrForbidden, ErrInsufficientHistory, ErrBadHorizon, authz.ErrNoMembership} {
+	for _, known := range []error{ErrNotFound, ErrForbidden, ErrInsufficientHistory, ErrBadHorizon, ErrTooManyRuns, authz.ErrNoMembership} {
 		if errors.Is(err, known) {
 			return known
 		}
@@ -141,22 +162,29 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `
-			INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-			ON CONFLICT (business_id, model, horizon_days, input_hash, opening_balance_kobo) DO NOTHING
+			INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			ON CONFLICT (business_id, model, model_params, horizon_days, input_hash, opening_balance_kobo) DO NOTHING
 			RETURNING id`,
-			businessID, c.UserID, result.Model, asOf, horizon, len(history), hash, balance).Scan(&id)
+			businessID, c.UserID, result.Model, result.Params, asOf, horizon, len(history), hash, balance).Scan(&id)
 		created := err == nil
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = tx.QueryRow(ctx, `
 				SELECT id FROM forecast_runs
-				WHERE business_id = $1 AND model = $2 AND horizon_days = $3 AND input_hash = $4 AND opening_balance_kobo = $5`,
-				businessID, result.Model, horizon, hash, balance).Scan(&id)
+				WHERE business_id = $1 AND model = $2 AND model_params = $3 AND horizon_days = $4 AND input_hash = $5 AND opening_balance_kobo = $6`,
+				businessID, result.Model, result.Params, horizon, hash, balance).Scan(&id)
 		}
 		if err != nil {
 			return err
 		}
 		if created {
+			var stored int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
+				return err
+			}
+			if stored > s.maxRuns {
+				return ErrTooManyRuns
+			}
 			if err := insertPoints(ctx, tx, id, businessID, balance, result.Points); err != nil {
 				return err
 			}
@@ -213,36 +241,52 @@ func (s *Service) Latest(ctx context.Context, c Caller, businessID uuid.UUID, ho
 // loadHistory returns the dense daily net flow of the business's live accounts up to and including asOf
 // (at most maxHistoryDays of it) and the balance on that day: opening balances plus every transaction.
 func loadHistory(ctx context.Context, tx pgx.Tx, businessID uuid.UUID, asOf time.Time) ([]forecast.DailyFlow, int64, error) {
-	var balance int64
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(sum(opening_balance_kobo), 0)::bigint FROM financial_accounts
-		WHERE business_id = $1 AND deleted_at IS NULL`, businessID).Scan(&balance); err != nil {
-		return nil, 0, err
-	}
+	// One statement, so the balance and the daily rows come from the same snapshot. The 'balance' row holds
+	// the balance, summed in the database over the whole ledger, and the date of the earliest transaction;
+	// the 'day' rows are the days inside the history window, so a long ledger is not pulled into Go.
+	// sum()::bigint errors on overflow instead of wrapping.
 	rows, err := tx.Query(ctx, `
-		SELECT t.posted_on, sum(t.amount_kobo)::bigint
-		FROM transactions t
-		JOIN financial_accounts a ON a.id = t.account_id AND a.business_id = t.business_id
-		WHERE t.business_id = $1 AND a.deleted_at IS NULL AND t.posted_on <= $2
-		GROUP BY t.posted_on ORDER BY t.posted_on`, businessID, asOf)
+		WITH live AS (
+			SELECT id, business_id, opening_balance_kobo FROM financial_accounts
+			WHERE business_id = $1 AND deleted_at IS NULL
+		)
+		SELECT 'balance' AS kind, (SELECT min(t.posted_on) FROM transactions t JOIN live a ON a.id = t.account_id
+		                                AND a.business_id = t.business_id WHERE t.business_id = $1 AND t.posted_on <= $2) AS day, (
+			COALESCE((SELECT sum(opening_balance_kobo) FROM live), 0)
+			+ COALESCE((SELECT sum(t.amount_kobo) FROM transactions t
+			            JOIN live a ON a.id = t.account_id AND a.business_id = t.business_id
+			            WHERE t.business_id = $1 AND t.posted_on <= $2), 0)
+		)::bigint AS kobo
+		UNION ALL
+		SELECT * FROM (
+			SELECT 'day', t.posted_on, sum(t.amount_kobo)::bigint
+			FROM transactions t
+			JOIN live a ON a.id = t.account_id AND a.business_id = t.business_id
+			WHERE t.business_id = $1 AND t.posted_on <= $2 AND t.posted_on >= $3
+			GROUP BY t.posted_on ORDER BY t.posted_on
+		) days`, businessID, asOf, asOf.AddDate(0, 0, -(maxHistoryDays-1)))
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 	byDay := map[time.Time]int64{}
+	var balance int64
 	var first time.Time
 	for rows.Next() {
-		var day time.Time
-		var net int64
-		if err := rows.Scan(&day, &net); err != nil {
+		var kind string
+		var day *time.Time
+		var kobo int64
+		if err := rows.Scan(&kind, &day, &kobo); err != nil {
 			return nil, 0, err
 		}
-		day = day.UTC()
-		if first.IsZero() {
-			first = day
+		if kind == "balance" {
+			balance = kobo
+			if day != nil {
+				first = day.UTC()
+			}
+			continue
 		}
-		byDay[day] = net
-		balance += net
+		byDay[day.UTC()] = kobo
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
@@ -280,9 +324,9 @@ func insertPoints(ctx context.Context, tx pgx.Tx, runID, businessID uuid.UUID, o
 func loadRun(ctx context.Context, tx pgx.Tx, businessID, id uuid.UUID) (Run, error) {
 	run := Run{Points: []Point{}}
 	if err := tx.QueryRow(ctx, `
-		SELECT id, business_id, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo, created_at
+		SELECT id, business_id, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo, created_at
 		FROM forecast_runs WHERE id = $1 AND business_id = $2`, id, businessID).
-		Scan(&run.ID, &run.BusinessID, &run.Model, &run.AsOf, &run.HorizonDays, &run.HistoryDays, &run.InputHash, &run.OpeningBalanceKobo, &run.CreatedAt); err != nil {
+		Scan(&run.ID, &run.BusinessID, &run.Model, &run.ModelParams, &run.AsOf, &run.HorizonDays, &run.HistoryDays, &run.InputHash, &run.OpeningBalanceKobo, &run.CreatedAt); err != nil {
 		return Run{}, notFoundOr(err)
 	}
 	rows, err := tx.Query(ctx, `

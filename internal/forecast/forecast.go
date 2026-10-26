@@ -47,7 +47,10 @@ type Point struct {
 
 // Result is the output of one forecaster run.
 type Result struct {
-	Model   string
+	Model string
+	// Params names every tunable the result depends on (window, paths, percentiles), so a changed setting
+	// is never mistaken for the same forecast. Empty for models with none.
+	Params  string
 	HasBand bool
 	Points  []Point
 }

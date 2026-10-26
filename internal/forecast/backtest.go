@@ -50,7 +50,7 @@ func Backtest(profile string, series []DailyFlow, models []Forecaster) (Backtest
 	origins := 0
 	for origin := MinHistoryDays; origin+backtestHorizon <= len(series); origin += originStep {
 		origins++
-		history := series[:origin]
+		history := series[:origin:origin]
 		var actualCum int64
 		actualCums := make([]int64, backtestHorizon)
 		for h := 0; h < backtestHorizon; h++ {

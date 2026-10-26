@@ -15,8 +15,8 @@ func TestMigration00005ForecastTablesAreImmutableAndChecked(t *testing.T) {
 		defer tx.Rollback(ctx) //nolint:errcheck // rollback after a failed or finished commit is a no-op
 		var run string
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
-			VALUES ($1, gen_random_uuid(), 'm', '2026-01-31', 1, 56, repeat('a', 64), 0) RETURNING id`, biz).Scan(&run); err != nil {
+			INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+			VALUES ($1, gen_random_uuid(), 'm', '', '2026-01-31', 1, 56, repeat('a', 64), 0) RETURNING id`, biz).Scan(&run); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
@@ -45,13 +45,13 @@ func TestMigration00005ForecastTablesAreImmutableAndChecked(t *testing.T) {
 		}
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
-		VALUES ($1, gen_random_uuid(), 'm', '2026-01-31', 1, 55, repeat('a', 64), 0)`, biz); err == nil {
+		INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+		VALUES ($1, gen_random_uuid(), 'm', '', '2026-01-31', 1, 55, repeat('a', 64), 0)`, biz); err == nil {
 		t.Error("a run with under 56 days of history must be rejected")
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO forecast_runs (business_id, requested_by, model, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
-		VALUES ($1, gen_random_uuid(), 'm', '2026-01-31', 1, 56, repeat('a', 64), 0)`, biz); err == nil {
+		INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
+		VALUES ($1, gen_random_uuid(), 'm', '', '2026-01-31', 1, 56, repeat('a', 64), 0)`, biz); err == nil {
 		t.Error("the same inputs must not create a second run")
 	}
 }

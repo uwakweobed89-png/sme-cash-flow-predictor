@@ -4,6 +4,7 @@ package forecast
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 )
@@ -17,6 +18,10 @@ const (
 	minActiveDays = 20 // days with a non-zero net flow needed in the window (owner has not set this; my default)
 	maxIdleDays   = 14 // the newest active day may be at most this many days before the window ends
 )
+
+// baselineParams lists the settings that change a Baseline forecast. Add any new tunable here.
+var baselineParams = fmt.Sprintf("window=%d;paths=%d;band=%d-%d;min_active=%d;max_idle=%d",
+	windowDays, simPaths, lowerPct, upperPct, minActiveDays, maxIdleDays)
 
 // Baseline centres on the median net flow of each weekday over the last eight weeks. The band comes from
 // resampling that weekday's own residuals (actual minus weekday median) over simPaths simulated paths, so
@@ -87,7 +92,7 @@ func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 		}
 		previous = median
 	}
-	return Result{Model: Baseline{}.Name(), HasBand: true, Points: points}, nil
+	return Result{Model: Baseline{}.Name(), Params: baselineParams, HasBand: true, Points: points}, nil
 }
 
 // hasEnoughActivity guards against a window that spans eight weeks but holds almost no data: it needs

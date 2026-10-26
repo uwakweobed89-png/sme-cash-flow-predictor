@@ -126,10 +126,15 @@ Test weaknesses to fix:
 - [ ] Reviewer pass on internal/forecast; mutation-check the tests
 
 ## From the M4 review (fix before the forecast route, in this order)
-- [ ] Make net_kobo and the balance band consistent (one definition); centre and weekday-stratify the residuals
-- [ ] Backtest: add predict-zero and trailing-mean benchmarks; drop WAPE on net flow; n/a for zero denominators; handle the discarded hasBand error
-- [ ] Seal runs: block INSERT into forecast_points after creation (count must equal horizon_days); test session_replication_role and owner bypass
-- [ ] Latest: take a horizon or order by as_of; expose staleness
-- [ ] Insufficient history by count of non-empty days and recency, not by span
-- [ ] Run caps and retention per business; bound the balance query; REPEATABLE READ for the read phase; model parameters in the idempotency key
+- [x] Make net_kobo and the balance band consistent (one definition); centre and weekday-stratify the residuals (b923804)
+- [x] (ef9615a) Backtest: add predict-zero and trailing-mean benchmarks; drop WAPE on net flow; n/a for zero denominators; handle the discarded hasBand error
+- [x] (b8a2431) Seal runs: block INSERT into forecast_points after creation (count must equal horizon_days); test session_replication_role and owner bypass
+- [x] (cae8ccc) Latest: take a horizon or order by as_of; expose staleness
+- [x] (1478b6c) Insufficient history by count of non-empty days and recency, not by span
+- [x] Model parameters in the idempotency key; balance and history read in one statement (one snapshot, no full-ledger scan); per-business run cap of 500 (my default); purge_forecasts(business) for a soft-deleted business (owner chose option A, 2026-10-26)
+- [ ] Wire purge_forecasts into a real erasure job. It is NOT called from business.Delete: soft delete keeps transactions too, and erasure of production data needs the owner's say-so
+- [ ] Rate limit the future run_forecast route (not built yet)
+- [ ] HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)
+- [ ] Review finding 10 leftovers: unchecked int64 sums in Go, percentile 50 takes the lower middle, "as of yesterday UTC" is a day behind in Lagos 00:00 to 01:00, overlapping backtest origins
+- [ ] Decide the model: baseline does not beat predict-zero on seeded data (docs/forecast-backtest.md)
 - [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
