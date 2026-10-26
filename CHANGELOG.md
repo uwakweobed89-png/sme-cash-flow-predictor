@@ -4,6 +4,7 @@
 - Forecast: stored daily net is the step of the median path and residuals are resampled per weekday (finding 2). The baseline refuses a window with under 20 active days or no activity in the last 14 days (finding 5; 20 and 14 are my defaults).
 - Backtest: Zero and TrailingMean benchmarks, WAPE removed, running-total error reported, verdicts against the best other model (finding 1). Result: the baseline does NOT beat predict-zero on the seeded data.
 - Migration 00005 (edited in place, unpushed, never run on Neon): runs sealed at commit (finding 3), model_params in the idempotency key (finding 8), deletes allowed only through purge_forecasts for a soft-deleted business (finding 6).
+- Re-review fixes: baseline renamed baseline-weekday-median-v2 with a pinned-output test; per-business advisory lock so the run cap holds under concurrent runs; WithClock copies the service.
 - forecastrun: Latest takes a horizon, orders by as_of and returns stale_days (finding 4); balance and history read in one statement (finding 7); cap of 500 runs per business (my default).
 
 ## 2026-10-22 (M4 forecast core, branch m4-forecast, not merged)

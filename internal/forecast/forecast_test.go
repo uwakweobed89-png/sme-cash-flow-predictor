@@ -53,6 +53,31 @@ func TestBaselineRefusesUnderEightWeeks(t *testing.T) {
 	}
 }
 
+// If this fails, the baseline's output changed: bump Baseline.Name() (v3) and update the numbers below.
+func TestBaselineOutputIsPinned(t *testing.T) {
+	res, err := forecast.Baseline{}.Forecast(forecast.VolatileTrader.Generate()[:200], 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Model != "baseline-weekday-median-v2" {
+		t.Fatalf("model name %q", res.Model)
+	}
+	want := [][4]int64{
+		{2996356, -67846009, 2996356, 20545956},
+		{5972057, -51861262, 8968413, 34283569},
+		{5743909, -46443118, 14712322, 45452296},
+		{-7337765, -69815224, 7374557, 64081929},
+		{-964280, -68844344, 6410277, 70123039},
+		{5089353, -68637185, 11499630, 82631364},
+		{-7092334, -80408129, 4407296, 80722647},
+	}
+	for i, p := range res.Points {
+		if got := [4]int64{p.NetKobo, p.CumLower, p.CumMedian, p.CumUpper}; got != want[i] {
+			t.Fatalf("day %d: %v, want %v (bump the model name)", i+1, got, want[i])
+		}
+	}
+}
+
 // 56 calendar days are not enough on their own: the window needs real activity, and recent activity.
 func TestBaselineRefusesSparseOrStaleHistory(t *testing.T) {
 	activeOn := func(active map[int]bool) []forecast.DailyFlow {

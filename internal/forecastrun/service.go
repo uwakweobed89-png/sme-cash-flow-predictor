@@ -95,7 +95,11 @@ func (s *Service) WithForecaster(f forecast.Forecaster) *Service {
 	return &copied
 }
 
-func (s *Service) WithClock(now func() time.Time) *Service { s.now = now; return s }
+func (s *Service) WithClock(now func() time.Time) *Service {
+	copied := *s
+	copied.now = now
+	return &copied
+}
 
 func expose(err error) error {
 	if err == nil {
@@ -178,6 +182,10 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 			return err
 		}
 		if created {
+			// Serialize writers per business so the cap holds under concurrent runs.
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, businessID.String()); err != nil {
+				return err
+			}
 			var stored int
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
 				return err

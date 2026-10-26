@@ -132,6 +132,8 @@ Test weaknesses to fix:
 - [x] (cae8ccc) Latest: take a horizon or order by as_of; expose staleness
 - [x] (1478b6c) Insufficient history by count of non-empty days and recency, not by span
 - [x] Model parameters in the idempotency key; balance and history read in one statement (one snapshot, no full-ledger scan); per-business run cap of 500 (my default); purge_forecasts(business) for a soft-deleted business (owner chose option A, 2026-10-26)
+- [ ] DECISION NEEDED (re-review MEDIUM 1): the 500-run cap is a permanent lockout. Runs are immutable and key on input hash, so every day, every ledger edit and every horizon (1 to 90) adds one; a writer can reach 500 in about 6 days. Options: restrict horizons to a short fixed list; cap per (business, horizon) with retention that compacts old runs (needs the immutability rule relaxed); or raise the cap and rate limit the route
+- [ ] Re-review LOW items: REVOKE UPDATE on businesses.deleted_at from the app role or make purge_forecasts SECURITY DEFINER (the purge setting is a plain GUC); collapse ErrNotFound and ErrNoMembership; cmd/backtest finds the baseline by index; hasBand is set from the last origin
 - [ ] Wire purge_forecasts into a real erasure job. It is NOT called from business.Delete: soft delete keeps transactions too, and erasure of production data needs the owner's say-so
 - [ ] Rate limit the future run_forecast route (not built yet)
 - [ ] HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)

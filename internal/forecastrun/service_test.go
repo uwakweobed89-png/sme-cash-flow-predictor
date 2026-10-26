@@ -4,6 +4,7 @@ package forecastrun_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -237,6 +238,28 @@ func TestRunsPerBusinessAreCappedAndRerunsAreFree(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 2 {
 		t.Fatalf("%d runs stored, want 2 (the refused run must leave nothing behind)", n)
+	}
+}
+
+func TestRunCapHoldsUnderConcurrentRuns(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	biz := e.business(t, owner)
+	acct := e.account(t, biz, 0)
+	e.fill(t, biz, acct, 70, 100_000)
+	capped := e.svc.WithMaxRuns(3)
+
+	var wg sync.WaitGroup
+	for horizon := 1; horizon <= 10; horizon++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = capped.Run(e.ctx, caller(owner), biz, horizon)
+		}()
+	}
+	wg.Wait()
+	if n := e.count(t, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n > 3 {
+		t.Fatalf("%d runs stored under a cap of 3", n)
 	}
 }
 

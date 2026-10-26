@@ -9,7 +9,7 @@ Method: rolling origin, a new forecast every 7 days once 56 days of history exis
 | Model | Daily MAE | Running-total MAE | Running-total MAE at day 30 |
 |---|---|---|---|
 | naive-same-weekday-v1 | 104807 | 927109 | 1396522 |
-| baseline-weekday-median-v1 | 82940 | 355186 | 281032 |
+| baseline-weekday-median-v2 | 82940 | 355186 | 281032 |
 | benchmark-zero-v1 | 70908 | 351129 | 278602 |
 | benchmark-trailing-mean-v1 | 74811 | 361156 | 292428 |
 
@@ -31,7 +31,7 @@ Nominal coverage is 80%.
 | Model | Daily MAE | Running-total MAE | Running-total MAE at day 30 |
 |---|---|---|---|
 | naive-same-weekday-v1 | 252962 | 1563699 | 2663650 |
-| baseline-weekday-median-v1 | 181664 | 754002 | 965168 |
+| baseline-weekday-median-v2 | 181664 | 754002 | 965168 |
 | benchmark-zero-v1 | 171791 | 700304 | 892907 |
 | benchmark-trailing-mean-v1 | 178498 | 967290 | 1530929 |
 

@@ -30,7 +30,9 @@ var baselineParams = fmt.Sprintf("window=%d;paths=%d;band=%d-%d;min_active=%d;ma
 // not a model of the business: known one-off items (payroll, rent) are not applied explicitly yet.
 type Baseline struct{}
 
-func (Baseline) Name() string { return "baseline-weekday-median-v1" }
+// Name carries a version. Bump it on ANY change to the output (algorithm, not just settings): stored runs
+// are keyed on it, so an unchanged name would keep serving old snapshots. TestBaselineOutputIsPinned guards this.
+func (Baseline) Name() string { return "baseline-weekday-median-v2" }
 
 func (Baseline) Forecast(history []DailyFlow, horizon int) (Result, error) {
 	if err := validate(history, horizon); err != nil {
