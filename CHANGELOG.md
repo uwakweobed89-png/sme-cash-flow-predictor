@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-26 (M4 review fixes, branch m4-forecast, not merged)
+- Forecast: stored daily net is the step of the median path and residuals are resampled per weekday (finding 2). The baseline refuses a window with under 20 active days or no activity in the last 14 days (finding 5; 20 and 14 are my defaults).
+- Backtest: Zero and TrailingMean benchmarks, WAPE removed, running-total error reported, verdicts against the best other model (finding 1). Result: the baseline does NOT beat predict-zero on the seeded data.
+- Migration 00005 (edited in place, unpushed, never run on Neon): runs sealed at commit (finding 3), model_params in the idempotency key (finding 8), deletes allowed only through purge_forecasts for a soft-deleted business (finding 6).
+- forecastrun: Latest takes a horizon, orders by as_of and returns stale_days (finding 4); balance and history read in one statement (finding 7); cap of 500 runs per business (my default).
+
 ## 2026-10-22 (M4 forecast core, branch m4-forecast, not merged)
 - internal/forecast: Forecaster interface, naive same-weekday forecaster, baseline weekday-median forecaster with a simulated 80 percent band on the running total, 8-week insufficient-history rule, input hash, rolling-origin backtest, seeded invented businesses.
 - cmd/backtest writes docs/forecast-backtest.md. On invented data the baseline had lower daily MAE than naive, but review showed that bar is weak: a predict-zero benchmark is about equal to or better than the baseline (see docs/SECURITY_LOG.md, M4 review). The band is miscalibrated.
