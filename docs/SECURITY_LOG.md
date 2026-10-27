@@ -120,3 +120,5 @@ Reconstructed from the diff in a later session; the reviewer's original report w
 - Added tests: horizon-match rule, forged prune setting for another business, concurrent runs against the daily limit, the 16 * 30 + 4 < 500 invariant, the 429 header.
 - Still open (low): prune writes no audit event; the daily limit is per business, so one writer can use up all 16 runs a day; the isolation level is not pinned by a test; the age test helper needs table ownership.
 - Would a standing rule have prevented the migration finding? Yes, draft: never edit a migration that is committed on a branch others may have run; add a new one.
+
+- Re-review of the retention fixes (2026-10-27, Sonnet, commit 539872c): no blocking or high defects. Low items (lock wait without lock_timeout, constants-only invariant test, one waitForSlot test gap, forged-setting points-only delete) are in TODO.md. Mutation experiments were not run by the reviewer.
