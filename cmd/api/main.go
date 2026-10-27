@@ -18,6 +18,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/charts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
@@ -115,7 +116,7 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastSvc, Alerts: alerts.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastSvc, Alerts: alerts.NewService(pool), Charts: charts.NewService(pool, forecastSvc), Auditor: pool, TrustProxy: cfg.TrustProxy,
 			Connections: connections.NewService(pool, queue, registry),
 			Webhooks:    &webhook.Deps{Registry: registry, Queue: queue, Pool: pool, Logger: logger},
 		}),

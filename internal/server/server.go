@@ -15,6 +15,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/charts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
@@ -36,6 +37,8 @@ type Deps struct {
 	Forecasts *forecastrun.Service
 	// Alerts, when set, mounts the alert routes under each business.
 	Alerts *alerts.Service
+	// Charts, when set, mounts the chart series routes under each business.
+	Charts *charts.Service
 	// Connections, when set, mounts the provider connection routes under each business.
 	Connections *connections.Service
 	// Webhooks, when set, mounts POST /webhooks/{provider}. The route is unauthenticated: the provider's
@@ -58,6 +61,11 @@ const (
 	// My default, not an owner decision.
 	forecastRunBurst    = 10
 	forecastRunInterval = 6 * time.Second
+
+	// chartsInterval and chartsBurst allow 20 chart reads, then one a second (60 a minute) per user. Chart
+	// queries scan the ledger, so reads get their own bucket. My default, not an owner decision.
+	chartsBurst    = 20
+	chartsInterval = time.Second
 )
 
 func New(deps Deps) http.Handler {
@@ -114,6 +122,12 @@ func New(deps Deps) http.Handler {
 			}
 			if deps.Alerts != nil {
 				mounts = append(mounts, alerts.Routes(deps.Alerts, deps.Businesses, deps.Auditor, deps.Logger))
+			}
+			if deps.Charts != nil {
+				chartReads := ratelimit.New(rate.Every(chartsInterval), chartsBurst)
+				mounts = append(mounts, func(r chi.Router) {
+					r.Route("/charts", charts.Routes(deps.Charts, deps.Businesses, deps.Auditor, deps.Logger, ratelimit.Middleware(chartReads, userKey)))
+				})
 			}
 			if deps.Connections != nil {
 				mounts = append(mounts, connections.Routes(deps.Connections, deps.Businesses, deps.Auditor, deps.Logger))
