@@ -292,3 +292,50 @@ func TestEvaluateWritesAuditEventWithJobRequestID(t *testing.T) {
 		t.Fatalf("summary %q", summary)
 	}
 }
+
+func (e *env) setReserve(t *testing.T, kobo int64) {
+	t.Helper()
+	if _, err := e.pool.Exec(e.ctx, `UPDATE businesses SET operating_reserve_kobo = $2 WHERE id = $1`, e.biz, kobo); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (e *env) evaluateLatest(t *testing.T) {
+	t.Helper()
+	if err := e.svc.EvaluateLatest(e.ctx, e.biz, "job:latest"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEvaluateLatestOpensAndResolvesOnReserveChangeWithoutANewRun(t *testing.T) {
+	e := newEnv(t)
+	e.seedRun(t, "2026-10-31", 30, healthy(30))
+	e.evaluateLatest(t)
+	if rows := e.alertRows(t); len(rows) != 0 {
+		t.Fatalf("alerts %+v, want none for a healthy run", rows)
+	}
+
+	// Raise the reserve above the whole band: an alert opens although no run was added.
+	e.setReserve(t, reserve*10)
+	e.evaluateLatest(t)
+	if got := e.only(t); got.status != "open" || got.severity != "critical" {
+		t.Fatalf("alert %+v, want an open critical alert", got)
+	}
+
+	e.setReserve(t, 0)
+	e.evaluateLatest(t)
+	if got := e.only(t); got.status != "resolved" || !got.resolvedAtIsSet {
+		t.Fatalf("alert %+v, want resolved", got)
+	}
+}
+
+func TestEvaluateLatestWithNoRunDoesNothing(t *testing.T) {
+	e := newEnv(t)
+	e.evaluateLatest(t)
+	if err := e.svc.EvaluateLatest(e.ctx, uuid.New(), "job:none"); err != nil {
+		t.Fatal(err)
+	}
+	if rows := e.alertRows(t); len(rows) != 0 {
+		t.Fatalf("alerts %+v", rows)
+	}
+}

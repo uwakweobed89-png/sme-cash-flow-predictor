@@ -48,7 +48,10 @@ func TestSyncThenForecastThenAlertThroughTheWorker(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
+	// One fixed instant (noon UTC) feeds both the seeded rows and the forecast service, so a test that runs
+	// across midnight sees the same "yesterday" in both.
 	today := time.Now().UTC().Truncate(24 * time.Hour)
+	fixedNow := today.Add(12 * time.Hour)
 	rows := make([]provider.Transaction, 0, pipelineDays)
 	for i := 1; i <= pipelineDays; i++ {
 		rows = append(rows, provider.Transaction{
@@ -60,7 +63,7 @@ func TestSyncThenForecastThenAlertThroughTheWorker(t *testing.T) {
 
 	queue := jobs.NewQueue(pool)
 	led := ledger.NewService(pool)
-	forecasts := forecastrun.NewService(pool).WithOnCreate(alerts.OnRunCreated(queue))
+	forecasts := forecastrun.NewService(pool).WithClock(func() time.Time { return fixedNow }).WithOnCreate(alerts.OnRunCreated(queue))
 	syncSpec := providersync.Spec
 	syncSpec.Handler = providersync.EnqueueForecastAfter(providersync.NewHandler(pool, registry, led), pool, queue)
 	forecastSpec := forecastrun.JobSpec
@@ -76,7 +79,8 @@ func TestSyncThenForecastThenAlertThroughTheWorker(t *testing.T) {
 	issuer := testutil.NewIssuer(t)
 	api := server.New(server.Deps{
 		Logger: logger, DB: pool, Verifier: issuer.Verifier(),
-		Businesses: business.NewService(pool), Ledger: led, Forecasts: forecasts, Auditor: pool,
+		Businesses: business.NewService(pool).WithOnReserveChange(alerts.OnReserveChanged(queue)),
+		Ledger:     led, Forecasts: forecasts, Alerts: alerts.NewService(pool), Auditor: pool,
 		Connections: connections.NewService(pool, queue, registry),
 	})
 	hn := &harness{t: t, pool: pool}
@@ -109,5 +113,23 @@ func TestSyncThenForecastThenAlertThroughTheWorker(t *testing.T) {
 	}
 	if n := hn.count(`SELECT count(*) FROM alerts WHERE business_id = $1 AND status = 'open' AND kind = 'low_balance'`, biz); n != 1 {
 		t.Fatalf("%d open low balance alerts, want 1", n)
+	}
+	if n := len(decodeAlertList(t, owner.do("GET", alertsPath(biz), nil))); n != 1 {
+		t.Fatalf("GET alerts lists %d, want 1", n)
+	}
+
+	// Lowering the reserve to zero queues a re-evaluation of the same run: the alert resolves with no new run.
+	if rec := owner.do("PATCH", apiBase+"/"+biz+"/", map[string]any{"operating_reserve_kobo": 0}); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH reserve = %d %s", rec.Code, rec.Body)
+	}
+	waitForJobs(t, hn, 4)
+	if got := decodeAlertList(t, owner.do("GET", alertsPath(biz), nil)); len(got) != 0 {
+		t.Fatalf("GET alerts after the reserve change lists %+v, want none", got)
+	}
+	if n := hn.count(`SELECT count(*) FROM forecast_runs WHERE business_id = $1`, biz); n != 1 {
+		t.Fatalf("%d runs, want the reserve change to add none", n)
+	}
+	if n := hn.count(`SELECT count(*) FROM alerts WHERE business_id = $1 AND status = 'resolved'`, biz); n != 1 {
+		t.Fatalf("%d resolved alerts, want 1", n)
 	}
 }

@@ -113,7 +113,8 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 		<-workerDone
 	}()
 
-	businessSvc := business.NewService(pool)
+	// A reserve change queues a re-evaluation of the open alert in the same transaction as the change.
+	businessSvc := business.NewService(pool).WithOnReserveChange(alerts.OnReserveChanged(queue))
 	alertsSvc := alerts.NewService(pool)
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,

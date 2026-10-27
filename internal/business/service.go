@@ -34,11 +34,26 @@ type roleState struct {
 	Role authz.Role `json:"role"`
 }
 
+// OnReserveChange runs inside the transaction that changes a business's operating reserve, after the row is
+// updated and before the audit row is written. An error aborts the transaction, so the change is not stored.
+// It is a plain func so packages that react to the reserve (alerts) can be wired in without business
+// importing them.
+type OnReserveChange func(ctx context.Context, tx pgx.Tx, businessID uuid.UUID, reserveKobo int64) error
+
 type Service struct {
-	pool *pgxpool.Pool
+	pool            *pgxpool.Pool
+	onReserveChange OnReserveChange
 }
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+
+// WithOnReserveChange sets the hook called when an update stores a reserve that differs from the old one.
+// Name-only updates and updates that repeat the stored reserve do not call it.
+func (s *Service) WithOnReserveChange(fn OnReserveChange) *Service {
+	copied := *s
+	copied.onReserveChange = fn
+	return &copied
+}
 
 // expose passes typed sentinels through and hides everything else (driver and SQL text)
 // behind ErrInternal. The cause stays reachable through errors.Unwrap for server-side logs.
@@ -211,6 +226,11 @@ func (s *Service) Update(ctx context.Context, c Caller, id uuid.UUID, input Upda
 		beforeState, afterState := businessState{ID: before.ID, Name: before.Name}, businessState{ID: after.ID, Name: after.Name}
 		if input.OperatingReserveKobo != nil {
 			beforeState.OperatingReserveKobo, afterState.OperatingReserveKobo = &before.OperatingReserveKobo, &after.OperatingReserveKobo
+		}
+		if s.onReserveChange != nil && after.OperatingReserveKobo != before.OperatingReserveKobo {
+			if err := s.onReserveChange(ctx, tx, id, after.OperatingReserveKobo); err != nil {
+				return err
+			}
 		}
 		return auditAllowed(ctx, tx, c, id, "business", id.String(), string(authz.EditBusinessSettings), beforeState, afterState)
 	})

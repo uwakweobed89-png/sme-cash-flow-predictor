@@ -85,30 +85,45 @@ func (s *Service) EvaluateRun(ctx context.Context, runID uuid.UUID, requestID st
 		if horizon != evaluatedHorizon {
 			return nil
 		}
-		// Evaluations of one business take turns, so the latest-run check below stays true until commit.
-		var reserve int64
-		if err := tx.QueryRow(ctx, `SELECT operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, businessID).Scan(&reserve); err != nil {
-			return ignoreNoRows(err)
-		}
-		var latest uuid.UUID
-		if err := tx.QueryRow(ctx, `
-			SELECT id FROM forecast_runs WHERE business_id = $1 AND horizon_days = $2
-			ORDER BY as_of DESC, created_at DESC, id DESC LIMIT 1`, businessID, evaluatedHorizon).Scan(&latest); err != nil {
-			return ignoreNoRows(err)
-		}
-		if latest != runID {
-			return nil
-		}
-		points, err := loadPoints(ctx, tx, businessID, runID)
-		if err != nil {
-			return err
-		}
-		breach, found := FindBreach(points, reserve)
-		if !found {
-			return resolveActive(ctx, tx, businessID, runID, requestID)
-		}
-		return upsertActive(ctx, tx, businessID, runID, requestID, reserve, breach, breach.Day.Equal(points[0].Day))
+		return evaluateLatestRun(ctx, tx, businessID, runID, requestID)
 	})
+}
+
+// EvaluateLatest applies the same rule to the business's latest 30 day run. It is what a reserve change
+// queues: the run is unchanged but the line it is compared to moved. A business with no such run, or one
+// that no longer exists, has nothing to evaluate.
+func (s *Service) EvaluateLatest(ctx context.Context, businessID uuid.UUID, requestID string) error {
+	return db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		return evaluateLatestRun(ctx, tx, businessID, uuid.Nil, requestID)
+	})
+}
+
+// evaluateLatestRun is the one place the rule is applied. The business row is locked so evaluations of one
+// business take turns and the latest-run check stays true until commit. When onlyRun is set, the evaluation
+// goes ahead only if that run is still the latest 30 day run.
+func evaluateLatestRun(ctx context.Context, tx pgx.Tx, businessID, onlyRun uuid.UUID, requestID string) error {
+	var reserve int64
+	if err := tx.QueryRow(ctx, `SELECT operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, businessID).Scan(&reserve); err != nil {
+		return ignoreNoRows(err)
+	}
+	var latest uuid.UUID
+	if err := tx.QueryRow(ctx, `
+		SELECT id FROM forecast_runs WHERE business_id = $1 AND horizon_days = $2
+		ORDER BY as_of DESC, created_at DESC, id DESC LIMIT 1`, businessID, evaluatedHorizon).Scan(&latest); err != nil {
+		return ignoreNoRows(err)
+	}
+	if onlyRun != uuid.Nil && latest != onlyRun {
+		return nil
+	}
+	points, err := loadPoints(ctx, tx, businessID, latest)
+	if err != nil {
+		return err
+	}
+	breach, found := FindBreach(points, reserve)
+	if !found {
+		return resolveActive(ctx, tx, businessID, latest, requestID)
+	}
+	return upsertActive(ctx, tx, businessID, latest, requestID, reserve, breach, breach.Day.Equal(points[0].Day))
 }
 
 func ignoreNoRows(err error) error {
