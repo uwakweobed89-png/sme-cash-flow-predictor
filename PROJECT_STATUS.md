@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-10-09
+Last updated: 2026-10-27
 
 ## State
 M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. The owner ran the real-token check and a Neon boot on 2026-10-09 (see Real-token and Neon check result). Next: confirm CI on GitHub, then M2.
@@ -171,3 +171,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - m4-forecast was fast-forwarded into local master (head a367b61 when merged) at the owner's request after a re-review with no blocking findings. NOT pushed to origin, so CI has not run on the M4 commits. Neon has not run migrations 00005 and 00006.
 - M5 plan written: docs/superpowers/plans/2026-10-27-m5-alerts-charts-demo.md. Awaiting owner review. Owner decisions listed at the top of the plan (operating reserve column, run-as user for the job, demo route auth, edits to business code, accuracy chart honesty). Nothing built.
 - Next action: owner reviews the M5 plan and picks an execution method; push master and confirm CI; check 00005 to 00006 on Neon.
+
+## M5 built, awaiting final review (2026-10-27, branch m5-alerts-charts-demo, NOT pushed or merged)
+- Built: migration 00007 and the operating reserve, the low_balance alert rule and evaluation, run_forecast and evaluate_danger_zone jobs chained after sync, alert routes, five chart routes, the demo business route, an empty-business sweep test with a route-walk coverage check, and docs/API_ALERTS_CHARTS.md. Charts and alerts are experimental: the baseline does not beat predict-zero (docs/forecast-backtest.md).
+- Verified 2026-10-27 with Docker running: `go build ./...`, `go vet ./...` and `go test -count=1 -p 2 ./...` all passed (every package ok). `go test -race -count=1 ./internal/alerts/ ./internal/charts/ ./internal/forecastrun/` passed (gcc from msys64 mingw64 was on PATH; nothing installed). The sweep test was mutation-checked: removing one route from its table makes the walk assertion fail.
+- NOT verified: Neon has never run migrations 00005, 00006 or 00007 (the 00005 to 00006 upgrade path is also untested); the final reviewer pass over the whole branch and its scoped re-review are pending (controller runs them); the owner check against Neon (Task 9 step 6) has not been done; `-race` on the other packages; no real bank data, so every chart and alert is built on generated or invented data.
+- Deferred review minors are listed in TODO.md under "From the M5 task reviews".
+- Next action: reviewer pass, fix findings test-first and log them in docs/SECURITY_LOG.md, owner check on Neon, then merge only on the owner's go-ahead.

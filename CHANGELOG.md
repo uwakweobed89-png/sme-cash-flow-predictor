@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-27 (M5 alerts, charts and demo, branch m5-alerts-charts-demo, not merged)
+- Migration 00007 (never run on Neon): `businesses.operating_reserve_kobo` and the `alerts` table with a unique index of one unresolved alert per business. `PATCH /businesses/{id}` accepts `operating_reserve_kobo` (0 to 10,000,000,000,000 kobo, owners and admins).
+- Alerts: `low_balance` rule (first day the band's lower balance is below the reserve; critical when the median is below it on any day), `run_forecast` and `evaluate_danger_zone` jobs chained after sync, `GET /alerts` and `POST /alerts/{alert_id}/ack` (idempotent, audited, viewer 403, resolved 409).
+- Charts under `/businesses/{id}/charts`: `cash-position`, `cash-flow`, `categories`, `forecast`, `forecast-accuracy`. Every response carries a `state`; the forecast and accuracy charts are `experimental`. 60 reads a minute per user (burst 20) shared by the five routes.
+- `POST /api/v1/demo/business`: one deterministic demo business per user (201 first call, 200 after), 3 a minute per user.
+- Empty-business sweep test (`internal/server/m5_empty_business_test.go`) with a chi.Walk check that every M5 route is covered. Docs: `docs/API_ALERTS_CHARTS.md`.
+- Final reviewer pass and the owner check are pending; nothing pushed or merged.
+
 ## 2026-10-26 (M4 run retention, branch m4-forecast, not merged)
 - Migration 00006 (never run on Neon; 00005 is unchanged from its commit): `forecast_run_prunable` and `prune_forecasts(business)`; the delete guard allows deleting a run (and its points) only when it is older than 30 days and a newer run exists for the same business and horizon. Adds indexes on forecast_points (business_id, run_id) and forecast_runs (business_id, horizon_days, as_of, created_at, id); prune picks run ids once from this business's runs older than 30 days.
 - Reviewer fixes (2026-10-27): the 429 for the daily limit carries `Retry-After` (seconds until the oldest counted run leaves the window); Run takes the per-business advisory lock before reading or inserting, so a concurrent prune cannot remove the run it returns.

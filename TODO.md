@@ -152,5 +152,23 @@ Test weaknesses to fix:
 - [ ] (re-review 2026-10-27, low) Run now takes the per-business advisory lock on every call, including no-op re-runs, and waits with no lock_timeout while holding a pooled connection (pool is 10): add SET LOCAL lock_timeout or pg_try_advisory_xact_lock with a 429 or 503
 - [ ] (re-review, low) The 16 * 30 + 4 < 500 test only compares constants; add a test that exercises the 30 day rule in SQL against the cap. Add a waitForSlot test with a lowered dailyRuns (OFFSET above 0)
 - [ ] (re-review, info) A forged app.forecast_prune setting can delete only the points of a prunable run, leaving fewer than horizon_days points (never the latest run of a horizon); needs raw SQL access
-- [ ] Owner reviews docs/superpowers/plans/2026-10-27-m5-alerts-charts-demo.md and answers its five owner decisions
+- [x] Owner reviews docs/superpowers/plans/2026-10-27-m5-alerts-charts-demo.md and answers its five owner decisions (done; M5 built on m5-alerts-charts-demo)
 - [ ] Push master to origin and confirm CI for the M4 commits (not pushed yet)
+
+## From the M5 task reviews
+- [ ] Task 1: business.Update validates input before the role check, so an unauthorized empty or out-of-range reserve gets 400/422 with no denied audit row; revisit in the final review
+- [ ] Task 1: extra index alerts_business_created_idx kept for the alert listing query
+- [ ] Task 2: hook.go declares an unused OnCreate type (WithOnCreate takes a raw func type); use it or delete it
+- [ ] Task 2: TestNon30DayRunIsIgnored never evaluates the 7-day run, so the horizon filter is not covered by its closing check
+- [ ] Task 2: a refresh_alert audit row is written on every repeat evaluation of the same run (retried jobs only); revisit if audit volume matters
+- [ ] Task 3: ErrTooManyRuns completion has no test; a business at the 500-run cap gets no post-sync forecast or alert evaluation (known cap behaviour)
+- [ ] Task 3: the chain has no test for a soft-deleted connection or a failed enqueue; forecast_pipeline_test seeds rows from the wall clock (midnight rollover); run_forecast handler lacks the uuid.Nil check the evaluate handler has
+- [ ] Task 4: no concurrent double-acknowledge test (logic sound via FOR UPDATE); List has no in-tx role re-check (consistent with ledger reads, unlike forecastrun Latest); uuid.Parse accepts urn:uuid and braced forms (harmless)
+- [ ] Task 5: cashflow.go date_trunc($3, date) resolves to the timestamptz overload so week and month boundaries depend on the session TimeZone (cast to timestamp); overflow-to-500 path untested; no test for a transaction exactly on the window-start day; rate-limit test relies on 20 requests inside about 1s; no test pins limiter-before-authz order; guarded router built twice in handlers.go; import order
+- [ ] Task 6: a real category named "other" is indistinguishable from the rollup row (add an is_other flag); a soft-deleted business or removed membership mid-request gives a 500 not a 404 in the forecast chart (narrow race, judged acceptable); band-order test only checks fixture order; no test for a remainder tie involving "other" or 1e13-scale totals
+- [ ] Task 7: CoverageBPS is 0 for models with no band (client could misread; consider omitting or asserting the has_band pairing); NaN maps silently to 0 kobo in roundKobo; no per-business coalescing of backtests (123 ms each, behind the shared limiter); implementation and tests were written in one pass (no separate RED run)
+- [ ] Task 8: demo test pins only "exactly one open low_balance alert", not severity or first-breach day; the demo alert opens critical on forecast day 1 (reserve 11.5M vs 1.2M opening), a product choice for the owner; business inserted with is_demo=false then updated (could be one statement); finishIfMissing runs a synchronous forecast on a repeat call when no run exists (bounded by the 3 a minute limiter); import order
+
+## From M5 (alerts, charts, demo)
+- [ ] Before merging m5-alerts-charts-demo: run migrations 00005 to 00007 on Neon, final reviewer pass and owner check (steps in the M5 plan, Task 9 step 6)
+- [ ] Push master to origin and confirm CI once M5 is merged
