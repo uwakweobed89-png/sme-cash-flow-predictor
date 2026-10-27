@@ -166,3 +166,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - A Sonnet reviewer ran on the retention change; the guard held, findings and fixes are in docs/SECURITY_LOG.md. Fixed: retention moved to migration 00006 (00005 restored to its commit), indexes and a set-based prune, `Retry-After` on the daily-limit 429, advisory lock taken before the insert.
 - Verified 2026-10-27 with Docker running: `go test -count=1 ./internal/forecastrun/` passed after the fixes. Mutation-checked: removing the lock fails the concurrent-limit test, newest-first ordering fails the Retry-After test. The full suite result is recorded below once it finishes.
 - NOT verified: migrations 00005 and 00006 on Neon, the upgrade path from a database that already ran 00005, prune cost on a large table, `-race`. Nothing is committed yet.
+
+## M4 merged locally, M5 planned (2026-10-27)
+- m4-forecast was fast-forwarded into local master (head a367b61 when merged) at the owner's request after a re-review with no blocking findings. NOT pushed to origin, so CI has not run on the M4 commits. Neon has not run migrations 00005 and 00006.
+- M5 plan written: docs/superpowers/plans/2026-10-27-m5-alerts-charts-demo.md. Awaiting owner review. Owner decisions listed at the top of the plan (operating reserve column, run-as user for the job, demo route auth, edits to business code, accuracy chart honesty). Nothing built.
+- Next action: owner reviews the M5 plan and picks an execution method; push master and confirm CI; check 00005 to 00006 on Neon.

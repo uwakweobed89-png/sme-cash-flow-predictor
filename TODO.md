@@ -152,3 +152,5 @@ Test weaknesses to fix:
 - [ ] (re-review 2026-10-27, low) Run now takes the per-business advisory lock on every call, including no-op re-runs, and waits with no lock_timeout while holding a pooled connection (pool is 10): add SET LOCAL lock_timeout or pg_try_advisory_xact_lock with a 429 or 503
 - [ ] (re-review, low) The 16 * 30 + 4 < 500 test only compares constants; add a test that exercises the 30 day rule in SQL against the cap. Add a waitForSlot test with a lowered dailyRuns (OFFSET above 0)
 - [ ] (re-review, info) A forged app.forecast_prune setting can delete only the points of a prunable run, leaving fewer than horizon_days points (never the latest run of a horizon); needs raw SQL access
+- [ ] Owner reviews docs/superpowers/plans/2026-10-27-m5-alerts-charts-demo.md and answers its five owner decisions
+- [ ] Push master to origin and confirm CI for the M4 commits (not pushed yet)
