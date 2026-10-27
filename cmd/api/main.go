@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/alerts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
@@ -85,8 +86,17 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 	queue := jobs.NewQueue(pool)
 	syncSpec := providersync.Spec
 	ledgerSvc := ledger.NewService(pool)
-	syncSpec.Handler = providersync.NewHandler(pool, registry, ledgerSvc)
-	worker := jobs.NewWorker(queue, map[string]jobs.Spec{providersync.JobType: syncSpec}, logger)
+	syncSpec.Handler = providersync.EnqueueForecastAfter(providersync.NewHandler(pool, registry, ledgerSvc), pool, queue)
+	// One forecast service serves the worker and the HTTP server, so a manual run also queues its
+	// danger-zone evaluation.
+	forecastSvc := forecastrun.NewService(pool).WithOnCreate(alerts.OnRunCreated(queue))
+	forecastSpec := forecastrun.JobSpec
+	forecastSpec.Handler = forecastSvc.NewJobHandler()
+	alertSpec := alerts.JobSpec
+	alertSpec.Handler = alerts.NewJobHandler(alerts.NewService(pool))
+	worker := jobs.NewWorker(queue, map[string]jobs.Spec{
+		providersync.JobType: syncSpec, forecastrun.JobType: forecastSpec, alerts.JobType: alertSpec,
+	}, logger)
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	workerDone := make(chan struct{})
 	go func() {
@@ -105,7 +115,7 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastrun.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastSvc, Auditor: pool, TrustProxy: cfg.TrustProxy,
 			Connections: connections.NewService(pool, queue, registry),
 			Webhooks:    &webhook.Deps{Registry: registry, Queue: queue, Pool: pool, Logger: logger},
 		}),
