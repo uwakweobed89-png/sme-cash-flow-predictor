@@ -15,7 +15,18 @@ type Business struct {
 	Name      string    `json:"name"`
 	Currency  string    `json:"currency"`
 	CreatedAt time.Time `json:"created_at"`
+	// OperatingReserveKobo is the cash floor low-balance alerts compare the forecast band to.
+	OperatingReserveKobo int64 `json:"operating_reserve_kobo"`
 }
+
+// UpdateInput carries the settings a manager may change; a nil field is left as it is.
+type UpdateInput struct {
+	Name                 *string
+	OperatingReserveKobo *int64
+}
+
+// MaxOperatingReserveKobo matches the CHECK on businesses.operating_reserve_kobo.
+const MaxOperatingReserveKobo int64 = 10_000_000_000_000
 
 type Member struct {
 	UserID    uuid.UUID  `json:"user_id"`
@@ -42,6 +53,10 @@ var (
 	ErrLastOwner      = errors.New("a business must keep at least one owner")
 	ErrAlreadyMember  = errors.New("already a member")
 	ErrInvalidName    = errors.New("name must be 1 to 120 characters")
+	// ErrInvalidReserve means the operating reserve is outside 0 to MaxOperatingReserveKobo.
+	ErrInvalidReserve = errors.New("operating reserve out of range")
+	// ErrNothingToUpdate means an update named no field to change.
+	ErrNothingToUpdate = errors.New("nothing to update")
 	// ErrBusinessLimit means the user already created MaxBusinessesPerUser live businesses.
 	ErrBusinessLimit = errors.New("business limit reached")
 	// ErrForbidden means the caller's current role may not perform the action.

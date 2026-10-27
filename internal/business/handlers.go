@@ -65,6 +65,12 @@ type nameBody struct {
 	Name string `json:"name"`
 }
 
+// updateBody mirrors UpdateInput so a field left out of the JSON stays nil and is not changed.
+type updateBody struct {
+	Name                 *string `json:"name"`
+	OperatingReserveKobo *int64  `json:"operating_reserve_kobo"`
+}
+
 type addMemberBody struct {
 	UserID uuid.UUID `json:"user_id"`
 	Role   string    `json:"role"`
@@ -135,12 +141,12 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
-	var body nameBody
+	var body updateBody
 	if err := httpx.DecodeJSON(w, r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
-	biz, err := h.svc.Update(r.Context(), h.caller(r), h.businessID(r), body.Name)
+	biz, err := h.svc.Update(r.Context(), h.caller(r), h.businessID(r), UpdateInput(body))
 	if err != nil {
 		h.fail(w, r, err, &attempt{authz.EditBusinessSettings, "business", h.businessID(r).String()})
 		return
@@ -236,6 +242,10 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, a *at
 		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "You can create at most 10 businesses. Delete one you no longer use first.")
 	case errors.Is(err, ErrInvalidName):
 		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "Business name must be 1 to 120 characters.")
+	case errors.Is(err, ErrInvalidReserve):
+		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable", "Operating reserve must be between 0 and 10,000,000,000,000 kobo.")
+	case errors.Is(err, ErrNothingToUpdate):
+		invalidRequest(w, r, "Send a name or an operating reserve to change.")
 	case errors.Is(err, ErrSelfRoleChange):
 		httpx.WriteError(w, r, http.StatusForbidden, "forbidden", "You cannot change your own role.")
 	case errors.Is(err, ErrOwnerOnly):

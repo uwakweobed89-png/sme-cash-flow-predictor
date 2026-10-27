@@ -21,6 +21,8 @@ const uniqueViolation = "23505"
 type businessState struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// OperatingReserveKobo is recorded only on updates that touch the reserve.
+	OperatingReserveKobo *int64 `json:"operating_reserve_kobo,omitempty"`
 }
 
 type memberState struct {
@@ -46,7 +48,7 @@ func expose(err error) error {
 	}
 	for _, known := range []error{
 		ErrNotFound, ErrSelfRoleChange, ErrOwnerOnly, ErrLastOwner, ErrAlreadyMember,
-		ErrInvalidName, ErrBusinessLimit, ErrForbidden, authz.ErrNoMembership,
+		ErrInvalidName, ErrInvalidReserve, ErrNothingToUpdate, ErrBusinessLimit, ErrForbidden, authz.ErrNoMembership,
 	} {
 		if errors.Is(err, known) {
 			return known
@@ -95,8 +97,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, requestID, name 
 		}
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO businesses (name, created_by) VALUES ($1, $2)
-			RETURNING id, name, currency, created_at`, clean, userID).
-			Scan(&biz.ID, &biz.Name, &biz.Currency, &biz.CreatedAt); err != nil {
+			RETURNING id, name, currency, created_at, operating_reserve_kobo`, clean, userID).
+			Scan(&biz.ID, &biz.Name, &biz.Currency, &biz.CreatedAt, &biz.OperatingReserveKobo); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, 'owner')`, userID, biz.ID); err != nil {
@@ -116,7 +118,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, requestID, name 
 
 func (s *Service) ListForUser(ctx context.Context, userID uuid.UUID) ([]Business, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT b.id, b.name, b.currency, b.created_at
+		SELECT b.id, b.name, b.currency, b.created_at, b.operating_reserve_kobo
 		FROM businesses b JOIN memberships m ON m.business_id = b.id
 		WHERE m.user_id = $1 AND b.deleted_at IS NULL
 		ORDER BY b.created_at DESC LIMIT 100`, userID)
@@ -127,7 +129,7 @@ func (s *Service) ListForUser(ctx context.Context, userID uuid.UUID) ([]Business
 	out := []Business{}
 	for rows.Next() {
 		var b Business
-		if err := rows.Scan(&b.ID, &b.Name, &b.Currency, &b.CreatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.Name, &b.Currency, &b.CreatedAt, &b.OperatingReserveKobo); err != nil {
 			return nil, expose(err)
 		}
 		out = append(out, b)
@@ -141,8 +143,8 @@ func (s *Service) ListForUser(ctx context.Context, userID uuid.UUID) ([]Business
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Business, error) {
 	var b Business
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, name, currency, created_at FROM businesses WHERE id = $1 AND deleted_at IS NULL`, id).
-		Scan(&b.ID, &b.Name, &b.Currency, &b.CreatedAt)
+		SELECT id, name, currency, created_at, operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL`, id).
+		Scan(&b.ID, &b.Name, &b.Currency, &b.CreatedAt, &b.OperatingReserveKobo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Business{}, ErrNotFound
 	}
@@ -152,29 +154,45 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Business, error) {
 	return b, nil
 }
 
-func (s *Service) Update(ctx context.Context, c Caller, id uuid.UUID, name string) (Business, error) {
-	clean, err := cleanName(name)
-	if err != nil {
-		return Business{}, err
+// Update changes the fields set in input and leaves the others as they are. Input is validated before
+// the transaction; the caller's real role is checked under lock inside it.
+func (s *Service) Update(ctx context.Context, c Caller, id uuid.UUID, input UpdateInput) (Business, error) {
+	if input.Name == nil && input.OperatingReserveKobo == nil {
+		return Business{}, ErrNothingToUpdate
+	}
+	var cleanedName *string
+	if input.Name != nil {
+		clean, err := cleanName(*input.Name)
+		if err != nil {
+			return Business{}, err
+		}
+		cleanedName = &clean
+	}
+	if reserve := input.OperatingReserveKobo; reserve != nil && (*reserve < 0 || *reserve > MaxOperatingReserveKobo) {
+		return Business{}, ErrInvalidReserve
 	}
 	var before, after Business
-	err = db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
-			SELECT id, name, currency, created_at FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).
-			Scan(&before.ID, &before.Name, &before.Currency, &before.CreatedAt); err != nil {
+			SELECT id, name, currency, created_at, operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).
+			Scan(&before.ID, &before.Name, &before.Currency, &before.CreatedAt, &before.OperatingReserveKobo); err != nil {
 			return notFoundOr(err)
 		}
 		if _, err := requireCaller(ctx, tx, c, id, authz.EditBusinessSettings); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `
-			UPDATE businesses SET name = $2, updated_at = now() WHERE id = $1
-			RETURNING id, name, currency, created_at`, id, clean).
-			Scan(&after.ID, &after.Name, &after.Currency, &after.CreatedAt); err != nil {
+			UPDATE businesses SET name = COALESCE($2, name), operating_reserve_kobo = COALESCE($3, operating_reserve_kobo), updated_at = now()
+			WHERE id = $1
+			RETURNING id, name, currency, created_at, operating_reserve_kobo`, id, cleanedName, input.OperatingReserveKobo).
+			Scan(&after.ID, &after.Name, &after.Currency, &after.CreatedAt, &after.OperatingReserveKobo); err != nil {
 			return err
 		}
-		return auditAllowed(ctx, tx, c, id, "business", id.String(), string(authz.EditBusinessSettings),
-			businessState{ID: before.ID, Name: before.Name}, businessState{ID: after.ID, Name: after.Name})
+		beforeState, afterState := businessState{ID: before.ID, Name: before.Name}, businessState{ID: after.ID, Name: after.Name}
+		if input.OperatingReserveKobo != nil {
+			beforeState.OperatingReserveKobo, afterState.OperatingReserveKobo = &before.OperatingReserveKobo, &after.OperatingReserveKobo
+		}
+		return auditAllowed(ctx, tx, c, id, "business", id.String(), string(authz.EditBusinessSettings), beforeState, afterState)
 	})
 	if err != nil {
 		return Business{}, expose(err)

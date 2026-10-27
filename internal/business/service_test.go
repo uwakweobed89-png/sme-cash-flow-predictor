@@ -112,7 +112,7 @@ func TestSoftDeletedBusinessIsInvisible(t *testing.T) {
 	if _, err := svc.Get(ctx, biz.ID); !errors.Is(err, business.ErrNotFound) {
 		t.Fatalf("Get on deleted: %v", err)
 	}
-	if _, err := svc.Update(ctx, c, biz.ID, "New"); !errors.Is(err, business.ErrNotFound) {
+	if _, err := svc.Update(ctx, c, biz.ID, business.UpdateInput{Name: strPtr("New")}); !errors.Is(err, business.ErrNotFound) {
 		t.Fatalf("Update on deleted: %v", err)
 	}
 	if err := svc.Delete(ctx, c, biz.ID); !errors.Is(err, business.ErrNotFound) {
@@ -192,7 +192,7 @@ func TestForgedCallerRoleIsIgnored(t *testing.T) {
 	if _, err := svc.AddMember(ctx, viewerC, biz.ID, uuid.New(), authz.RoleViewer); !errors.Is(err, business.ErrForbidden) {
 		t.Fatalf("viewer AddMember: %v", err)
 	}
-	if _, err := svc.Update(ctx, viewerC, biz.ID, "Hacked"); !errors.Is(err, business.ErrForbidden) {
+	if _, err := svc.Update(ctx, viewerC, biz.ID, business.UpdateInput{Name: strPtr("Hacked")}); !errors.Is(err, business.ErrForbidden) {
 		t.Fatalf("viewer Update: %v", err)
 	}
 	strangerC := business.Caller{UserID: stranger, Role: authz.RoleOwner, RequestID: "r"}
@@ -214,7 +214,7 @@ func TestStateChangesWriteSanitizedAudit(t *testing.T) {
 	owner, member := uuid.New(), uuid.New()
 	biz, _ := svc.Create(ctx, owner, "r", "Shop")
 	c := business.Caller{UserID: owner, Role: authz.RoleOwner, RequestID: "req-xyz"}
-	if _, err := svc.Update(ctx, c, biz.ID, "Shop 2"); err != nil {
+	if _, err := svc.Update(ctx, c, biz.ID, business.UpdateInput{Name: strPtr("Shop 2")}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.AddMember(ctx, c, biz.ID, member, authz.RoleViewer); err != nil {
