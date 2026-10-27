@@ -32,6 +32,7 @@ type env struct {
 	pool *pgxpool.Pool
 	ctx  context.Context
 	biz  uuid.UUID
+	user uuid.UUID
 }
 
 func newEnv(t *testing.T) *env {
@@ -41,14 +42,19 @@ func newEnv(t *testing.T) *env {
 	if err := db.Migrate(ctx, dsn); err != nil {
 		t.Fatal(err)
 	}
+	clock := func() time.Time { return today }
 	pool, err := db.Connect(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	svc := charts.NewService(pool, forecastrun.NewService(pool)).WithClock(func() time.Time { return today })
+	svc := charts.NewService(pool, forecastrun.NewService(pool).WithClock(clock)).WithClock(clock)
 	e := &env{svc: svc, pool: pool, ctx: ctx}
 	e.biz = e.newBusiness(t)
+	e.user = uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, 'viewer')`, e.user, e.biz); err != nil {
+		t.Fatal(err)
+	}
 	return e
 }
 
@@ -194,7 +200,7 @@ func (e *env) get(t *testing.T, path string) *httptest.ResponseRecorder {
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(authn.WithUserID(r.Context(), uuid.New())))
+			next.ServeHTTP(w, r.WithContext(authn.WithUserID(r.Context(), e.user)))
 		})
 	})
 	router.Route("/businesses/{business_id}/charts", charts.Routes(e.svc, fixedRole{authz.RoleViewer}, nopAudit{},

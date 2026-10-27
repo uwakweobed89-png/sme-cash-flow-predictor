@@ -4,21 +4,27 @@ package charts
 import (
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/audit"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 )
 
 const (
 	defaultPositionDays = 90
 	defaultFlowPeriods  = 12
+
+	defaultCategoryDays = 30
 )
 
 type handlers struct {
@@ -44,6 +50,8 @@ func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger 
 		}
 		guarded.Get("/cash-position", h.cashPosition)
 		guarded.Get("/cash-flow", h.cashFlow)
+		guarded.Get("/categories", h.categories)
+		guarded.Get("/forecast", h.forecast)
 	}
 }
 
@@ -122,6 +130,56 @@ func (h *handlers) cashFlow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.CashFlow(r.Context(), h.businessID(r), period, periods)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, out)
+}
+
+func (h *handlers) categories(w http.ResponseWriter, r *http.Request) {
+	values, ok := queryValues(r.URL.Query(), "days", "direction")
+	if !ok {
+		invalid(w, r, "Unknown or repeated query parameter. Use days and direction only.")
+		return
+	}
+	direction, present := values["direction"]
+	if !present {
+		direction = DirectionOut
+	}
+	if direction != DirectionOut && direction != DirectionIn {
+		invalid(w, r, "direction must be out or in.")
+		return
+	}
+	raw, present := values["days"]
+	days, ok := intInRange(raw, present, defaultCategoryDays, MinCategoryDays, MaxCategoryDays)
+	if !ok {
+		invalid(w, r, "days must be a whole number from 7 to 365.")
+		return
+	}
+	out, err := h.svc.Categories(r.Context(), h.businessID(r), days, direction)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, out)
+}
+
+func (h *handlers) forecast(w http.ResponseWriter, r *http.Request) {
+	values, ok := queryValues(r.URL.Query(), "horizon_days")
+	if !ok {
+		invalid(w, r, "Unknown or repeated query parameter. Use horizon_days only.")
+		return
+	}
+	raw, present := values["horizon_days"]
+	horizon, ok := intInRange(raw, present, DefaultForecastHorizon, 1, math.MaxInt32)
+	if !ok || !slices.Contains(forecastrun.AllowedHorizons, horizon) {
+		invalid(w, r, "horizon_days must be one of 7, 14, 30 or 90.")
+		return
+	}
+	userID, _ := authn.UserIDFrom(r.Context())
+	caller := forecastrun.Caller{UserID: userID, RequestID: httpx.RequestIDFrom(r.Context())}
+	out, err := h.svc.Forecast(r.Context(), caller, h.businessID(r), horizon)
 	if err != nil {
 		h.fail(w, r, err)
 		return

@@ -59,31 +59,43 @@ func (s *Service) CashPosition(ctx context.Context, businessID uuid.UUID, days i
 	if days < MinPositionDays || days > MaxPositionDays {
 		return CashPosition{}, ErrInvalid
 	}
-	asOf := s.asOf()
-	start := asOf.AddDate(0, 0, -(days - 1))
-	rows, err := s.pool.Query(ctx, positionSQL, businessID, asOf, start)
+	points, err := s.balanceSeries(ctx, businessID, s.asOf(), days)
 	if err != nil {
-		return CashPosition{}, fmt.Errorf("cash position query: %w", err)
+		return CashPosition{}, err
+	}
+	out := CashPosition{State: StateEmpty, Currency: currency, Points: []BalancePoint{}}
+	if len(points) > 0 {
+		out.State, out.Points = StateOK, points
+	}
+	return out, nil
+}
+
+// balanceSeries returns the end-of-day balance for each of the days days ending on end. It returns no points
+// (not a flat run) when the business has no live transaction up to end.
+func (s *Service) balanceSeries(ctx context.Context, businessID uuid.UUID, end time.Time, days int) ([]BalancePoint, error) {
+	start := end.AddDate(0, 0, -(days - 1))
+	rows, err := s.pool.Query(ctx, positionSQL, businessID, end, start)
+	if err != nil {
+		return nil, fmt.Errorf("cash position query: %w", err)
 	}
 	defer rows.Close()
 
-	out := CashPosition{State: StateEmpty, Currency: currency, Points: []BalancePoint{}}
 	points := make([]BalancePoint, 0, days)
 	hasHistory := false
 	for rows.Next() {
 		var point BalancePoint
 		var history bool
 		if err := rows.Scan(&point.Day, &point.BalanceKobo, &history); err != nil {
-			return CashPosition{}, fmt.Errorf("cash position scan: %w", err)
+			return nil, fmt.Errorf("cash position scan: %w", err)
 		}
 		hasHistory = history
 		points = append(points, point)
 	}
 	if err := rows.Err(); err != nil {
-		return CashPosition{}, fmt.Errorf("cash position rows: %w", err)
+		return nil, fmt.Errorf("cash position rows: %w", err)
 	}
-	if hasHistory {
-		out.State, out.Points = StateOK, points
+	if !hasHistory {
+		return []BalancePoint{}, nil
 	}
-	return out, nil
+	return points, nil
 }
