@@ -115,7 +115,7 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
 			Logger: logger, DB: pool, Verifier: verifier,
-			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastSvc, Auditor: pool, TrustProxy: cfg.TrustProxy,
+			Businesses: business.NewService(pool), Ledger: ledgerSvc, Forecasts: forecastSvc, Alerts: alerts.NewService(pool), Auditor: pool, TrustProxy: cfg.TrustProxy,
 			Connections: connections.NewService(pool, queue, registry),
 			Webhooks:    &webhook.Deps{Registry: registry, Queue: queue, Pool: pool, Logger: logger},
 		}),

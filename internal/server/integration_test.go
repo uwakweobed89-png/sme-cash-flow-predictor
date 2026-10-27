@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/alerts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
@@ -64,6 +65,7 @@ func setup(t *testing.T) *harness {
 		Businesses: business.NewService(pool),
 		Ledger:     ledger.NewService(pool),
 		Forecasts:  forecastrun.NewService(pool),
+		Alerts:     alerts.NewService(pool),
 		Connections: connections.NewService(pool, jobs.NewQueue(pool),
 			provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
 		Auditor: pool,

@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/time/rate"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/alerts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/audit"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
@@ -33,6 +34,8 @@ type Deps struct {
 	Ledger     *ledger.Service
 	// Forecasts, when set, mounts the forecast routes under each business.
 	Forecasts *forecastrun.Service
+	// Alerts, when set, mounts the alert routes under each business.
+	Alerts *alerts.Service
 	// Connections, when set, mounts the provider connection routes under each business.
 	Connections *connections.Service
 	// Webhooks, when set, mounts POST /webhooks/{provider}. The route is unauthenticated: the provider's
@@ -108,6 +111,9 @@ func New(deps Deps) http.Handler {
 				// Runs do real work, so each user gets a tighter limit than the general write bucket.
 				runs := ratelimit.New(rate.Every(forecastRunInterval), forecastRunBurst)
 				mounts = append(mounts, forecastrun.Routes(deps.Forecasts, deps.Businesses, deps.Auditor, deps.Logger, ratelimit.Middleware(runs, userKey)))
+			}
+			if deps.Alerts != nil {
+				mounts = append(mounts, alerts.Routes(deps.Alerts, deps.Businesses, deps.Auditor, deps.Logger))
 			}
 			if deps.Connections != nil {
 				mounts = append(mounts, connections.Routes(deps.Connections, deps.Businesses, deps.Auditor, deps.Logger))
