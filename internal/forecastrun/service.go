@@ -97,6 +97,7 @@ type Service struct {
 	now        func() time.Time
 	maxRuns    int
 	dailyRuns  int
+	onCreate   OnCreate
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
@@ -241,6 +242,11 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 			}
 			if err := insertPoints(ctx, tx, id, businessID, balance, result.Points); err != nil {
 				return err
+			}
+			if s.onCreate != nil {
+				if err := s.onCreate(ctx, tx, businessID, id, horizon); err != nil {
+					return err
+				}
 			}
 			if err := audit.Write(ctx, tx, audit.Event{
 				BusinessID: &businessID, UserID: &c.UserID, EntityType: "forecast_run", EntityID: id.String(),
