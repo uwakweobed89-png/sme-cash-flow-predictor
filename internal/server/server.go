@@ -16,6 +16,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/charts"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/demo"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/httpx"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/ledger"
@@ -39,6 +40,8 @@ type Deps struct {
 	Alerts *alerts.Service
 	// Charts, when set, mounts the chart series routes under each business.
 	Charts *charts.Service
+	// Demo, when set, mounts POST /api/v1/demo/business.
+	Demo *demo.Service
 	// Connections, when set, mounts the provider connection routes under each business.
 	Connections *connections.Service
 	// Webhooks, when set, mounts POST /webhooks/{provider}. The route is unauthenticated: the provider's
@@ -66,6 +69,10 @@ const (
 	// queries scan the ledger, so reads get their own bucket. My default, not an owner decision.
 	chartsBurst    = 20
 	chartsInterval = time.Second
+
+	// demoBurst and demoInterval allow 3 demo requests, then one every 20 seconds (3 a minute) per user.
+	demoBurst    = 3
+	demoInterval = 20 * time.Second
 )
 
 func New(deps Deps) http.Handler {
@@ -131,6 +138,11 @@ func New(deps Deps) http.Handler {
 			}
 			if deps.Connections != nil {
 				mounts = append(mounts, connections.Routes(deps.Connections, deps.Businesses, deps.Auditor, deps.Logger))
+			}
+			if deps.Demo != nil {
+				// Building a demo writes hundreds of rows, so each user gets a tight limit of their own.
+				demoCreates := ratelimit.New(rate.Every(demoInterval), demoBurst)
+				demo.Routes(deps.Demo, deps.Logger, ratelimit.Middleware(demoCreates, userKey))(api)
 			}
 			api.Route("/businesses", business.Routes(deps.Businesses, deps.Businesses, deps.Auditor, deps.Logger, mounts...))
 		})

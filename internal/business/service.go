@@ -84,37 +84,57 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, requestID, name 
 	}
 	var biz Business
 	err = db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		// Serialise this user's creates so concurrent requests cannot slip past the cap together.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, userID.String()); err != nil {
-			return err
-		}
-		var owned int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM businesses WHERE created_by = $1 AND deleted_at IS NULL`, userID).Scan(&owned); err != nil {
-			return err
-		}
-		if owned >= MaxBusinessesPerUser {
-			return ErrBusinessLimit
-		}
-		if err := tx.QueryRow(ctx, `
-			INSERT INTO businesses (name, created_by) VALUES ($1, $2)
-			RETURNING id, name, currency, created_at, operating_reserve_kobo`, clean, userID).
-			Scan(&biz.ID, &biz.Name, &biz.Currency, &biz.CreatedAt, &biz.OperatingReserveKobo); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, 'owner')`, userID, biz.ID); err != nil {
-			return err
-		}
-		return audit.Write(ctx, tx, audit.Event{
-			BusinessID: &biz.ID, UserID: &userID, EntityType: "business", EntityID: biz.ID.String(),
-			Action: "create_business", Result: audit.ResultAllowed, RequestID: requestID,
-			After: businessState{ID: biz.ID, Name: biz.Name},
-		})
+		var createErr error
+		biz, createErr = s.CreateTx(ctx, tx, userID, requestID, clean)
+		return createErr
 	})
 	if err != nil {
 		return Business{}, expose(err)
 	}
 	return biz, nil
 }
+
+// CreateTx creates a business inside the caller's transaction: the per-user cap check (under the per-user
+// advisory lock), the business row, the owner membership and the audit row. The caller commits or rolls
+// back, so it can add more rows atomically. Errors are returned raw (not exposed); the caller exposes them.
+func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, requestID, name string) (Business, error) {
+	clean, err := cleanName(name)
+	if err != nil {
+		return Business{}, err
+	}
+	// Serialise this user's creates so concurrent requests cannot slip past the cap together.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, userID.String()); err != nil {
+		return Business{}, err
+	}
+	var owned int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM businesses WHERE created_by = $1 AND deleted_at IS NULL`, userID).Scan(&owned); err != nil {
+		return Business{}, err
+	}
+	if owned >= MaxBusinessesPerUser {
+		return Business{}, ErrBusinessLimit
+	}
+	var biz Business
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO businesses (name, created_by) VALUES ($1, $2)
+		RETURNING id, name, currency, created_at, operating_reserve_kobo`, clean, userID).
+		Scan(&biz.ID, &biz.Name, &biz.Currency, &biz.CreatedAt, &biz.OperatingReserveKobo); err != nil {
+		return Business{}, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, 'owner')`, userID, biz.ID); err != nil {
+		return Business{}, err
+	}
+	if err := audit.Write(ctx, tx, audit.Event{
+		BusinessID: &biz.ID, UserID: &userID, EntityType: "business", EntityID: biz.ID.String(),
+		Action: "create_business", Result: audit.ResultAllowed, RequestID: requestID,
+		After: businessState{ID: biz.ID, Name: biz.Name},
+	}); err != nil {
+		return Business{}, err
+	}
+	return biz, nil
+}
+
+// Expose is the public form of expose, for callers that run CreateTx inside their own transaction.
+func Expose(err error) error { return expose(err) }
 
 func (s *Service) ListForUser(ctx context.Context, userID uuid.UUID) ([]Business, error) {
 	rows, err := s.pool.Query(ctx, `

@@ -19,6 +19,7 @@ import (
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/business"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/connections"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/demo"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/charts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/jobs"
@@ -59,14 +60,16 @@ func setup(t *testing.T) *harness {
 	t.Cleanup(pool.Close)
 
 	issuer := testutil.NewIssuer(t)
+	businessSvc, ledgerSvc, forecastSvc, alertsSvc := business.NewService(pool), ledger.NewService(pool), forecastrun.NewService(pool), alerts.NewService(pool)
 	handler := server.New(server.Deps{
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:         pool,
 		Verifier:   issuer.Verifier(),
-		Businesses: business.NewService(pool),
-		Ledger:     ledger.NewService(pool),
-		Forecasts:  forecastrun.NewService(pool),
-		Alerts:     alerts.NewService(pool),
+		Businesses: businessSvc,
+		Ledger:     ledgerSvc,
+		Forecasts:  forecastSvc,
+		Alerts:     alertsSvc,
+		Demo:       demo.NewService(pool, businessSvc, ledgerSvc, forecastSvc, alertsSvc),
 		Charts:     charts.NewService(pool, forecastrun.NewService(pool)),
 		Connections: connections.NewService(pool, jobs.NewQueue(pool),
 			provider.NewRegistry(fake.New([]byte("test-secret-not-real"), nil))),
