@@ -2,14 +2,22 @@
 package charts_test
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authn"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/authz"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/charts"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecast"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/forecastrun"
@@ -177,4 +185,85 @@ func TestAccuracyCostOfOneYear(t *testing.T) {
 		t.Fatalf("accuracy: %+v, %v", got, err)
 	}
 	t.Logf("one 365-day accuracy call (%d origins, 4 models): %s", got.Origins, elapsed)
+}
+
+// denyRole is a lookup for a caller with no membership in the business.
+type denyRole struct{}
+
+func (denyRole) RoleFor(context.Context, uuid.UUID, uuid.UUID) (authz.Role, error) {
+	return "", authz.ErrNoMembership
+}
+
+// serveAccuracy sends GET /charts/forecast-accuracy<query> through the real route chain.
+func (e *env) serveAccuracy(t *testing.T, svc *charts.Service, lookup authz.RoleLookup, query string) *httptest.ResponseRecorder {
+	t.Helper()
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(authn.WithUserID(r.Context(), e.user)))
+		})
+	})
+	router.Route("/businesses/{business_id}/charts", charts.Routes(svc, lookup, nopAudit{},
+		slog.New(slog.NewTextHandler(io.Discard, nil)), nil))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest("GET", "/businesses/"+e.biz.String()+"/charts/forecast-accuracy"+query, nil))
+	return rec
+}
+
+func TestAccuracyRouteRejectsUnknownAndRepeatedParameters(t *testing.T) {
+	e := newEnv(t)
+	for _, query := range []string{"?x=1", "?x=1&x=2"} {
+		rec := e.serveAccuracy(t, e.svc, fixedRole{authz.RoleViewer}, query)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_request") {
+			t.Errorf("GET forecast-accuracy%s = %d %s, want 400 invalid_request", query, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestAccuracyRouteEmptyBusinessIsEmptyWithNonNullModels(t *testing.T) {
+	e := newEnv(t)
+	rec := e.serveAccuracy(t, e.svc, fixedRole{authz.RoleViewer}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s, want 200", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Data struct {
+			State        string            `json:"state"`
+			Experimental bool              `json:"experimental"`
+			Models       []json.RawMessage `json:"models"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Data.State != "empty" || !body.Data.Experimental || body.Data.Models == nil || len(body.Data.Models) != 0 {
+		t.Fatalf("body %s, %v; want state empty, experimental true, models []", rec.Body.String(), err)
+	}
+}
+
+func TestAccuracyRouteStrangerGets404AndViewerGets200(t *testing.T) {
+	e := newEnv(t)
+	if rec := e.serveAccuracy(t, e.svc, denyRole{}, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("stranger = %d %s, want 404", rec.Code, rec.Body.String())
+	}
+	if rec := e.serveAccuracy(t, e.svc, fixedRole{authz.RoleViewer}, ""); rec.Code != http.StatusOK {
+		t.Errorf("viewer = %d %s, want 200", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAccuracyRouteSeededHistoryReturnsBaselineFirst(t *testing.T) {
+	e := newEnv(t)
+	svc := e.seedProfile(t, e.biz, forecast.SteadyRetail.Generate())
+	rec := e.serveAccuracy(t, svc, fixedRole{authz.RoleViewer}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s, want 200", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Data struct {
+			State  string `json:"state"`
+			Models []struct {
+				Model string `json:"model"`
+			} `json:"models"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Data.State != "ok" || len(body.Data.Models) == 0 || body.Data.Models[0].Model != (forecast.Baseline{}).Name() {
+		t.Fatalf("body %s, %v; want state ok with the baseline first", rec.Body.String(), err)
+	}
 }
