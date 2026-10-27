@@ -52,6 +52,7 @@ func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger 
 		guarded.Get("/cash-flow", h.cashFlow)
 		guarded.Get("/categories", h.categories)
 		guarded.Get("/forecast", h.forecast)
+		guarded.Get("/forecast-accuracy", h.accuracy)
 	}
 }
 
@@ -180,6 +181,19 @@ func (h *handlers) forecast(w http.ResponseWriter, r *http.Request) {
 	userID, _ := authn.UserIDFrom(r.Context())
 	caller := forecastrun.Caller{UserID: userID, RequestID: httpx.RequestIDFrom(r.Context())}
 	out, err := h.svc.Forecast(r.Context(), caller, h.businessID(r), horizon)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, out)
+}
+
+func (h *handlers) accuracy(w http.ResponseWriter, r *http.Request) {
+	if _, ok := queryValues(r.URL.Query()); !ok {
+		invalid(w, r, "This chart takes no query parameters.")
+		return
+	}
+	out, err := h.svc.Accuracy(r.Context(), h.businessID(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
