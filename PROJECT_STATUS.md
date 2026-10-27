@@ -153,7 +153,16 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Re-review ran (Sonnet, 2026-10-26); its fixes and the horizon list are committed. Owner approved: fixed horizons 7, 14, 30, 90, and my defaults (20 active days, 14 idle days, 500 runs). Next: the forecast route plan for owner review.
 - NOT done (older note, partly superseded): reviewer re-check of these fixes, `-race`, Neon check of migration 00005, any forecast route, rate limit. Owner choices recorded: purge option A (2026-10-26). My defaults awaiting owner: 20 active days, 14 idle days, 500 runs per business.
 
+## M4 run retention (2026-10-26, branch m4-forecast, NOT pushed or merged)
+- Owner approved "prune, merge after". Built the prune rule and a daily run limit (see CHANGELOG). Tests in internal/forecastrun/retention_test.go; mutation-checked (age rule, newer-run rule, prune call, daily limit). Docs: docs/API_FORECASTS.md.
+- NOT done: Neon check of migration 00005, `-race`, the daily limit tested over HTTP, a real bank CSV (owner chose to leave it). Merge to master only after the reviewer pass on this change and a green full suite.
+
 ## M4 review (2026-10-22, end of session)
 - Sonnet reviewer ran on m4-forecast; 10 findings and several weak tests are logged in docs/SECURITY_LOG.md, NONE fixed. Worst: stored net_kobo and the balance band contradict each other (reproduced by the reviewer), the backtest has no trivial benchmarks, runs accept extra points after sealing, Latest ignores horizon, sparse data passes the 56-day gate.
 - Do not merge m4-forecast and do not build the forecast route until findings 1 to 5 are fixed. The roadmap exit criterion ("baseline beats naive, or say honestly it does not") is NOT yet honestly met.
 - Docker Desktop is running; quit it when done.
+
+## M4 retention review fixes (2026-10-27, branch m4-forecast, NOT pushed or merged)
+- A Sonnet reviewer ran on the retention change; the guard held, findings and fixes are in docs/SECURITY_LOG.md. Fixed: retention moved to migration 00006 (00005 restored to its commit), indexes and a set-based prune, `Retry-After` on the daily-limit 429, advisory lock taken before the insert.
+- Verified 2026-10-27 with Docker running: `go test -count=1 ./internal/forecastrun/` passed after the fixes. Mutation-checked: removing the lock fails the concurrent-limit test, newest-first ordering fails the Retry-After test. The full suite result is recorded below once it finishes.
+- NOT verified: migrations 00005 and 00006 on Neon, the upgrade path from a database that already ran 00005, prune cost on a large table, `-race`. Nothing is committed yet.

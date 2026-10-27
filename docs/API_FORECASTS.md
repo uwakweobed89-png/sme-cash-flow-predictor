@@ -15,9 +15,11 @@ Computes a forecast from the business's ledger as of yesterday (UTC) and stores 
 | 400 | `invalid_request`: bad body or horizon. |
 | 403 | The caller is a viewer. The denial is audited. |
 | 404 | Unknown business or not a member (the same response for both). |
-| 409 | The business holds its maximum of 500 stored runs. |
+| 409 | The business holds its maximum of 500 stored runs. Runs older than 30 days that a newer run supersedes are pruned first, so this is a backstop. |
 | 422 | Not enough recent activity: at least 8 weeks of data, with transactions on at least 20 days of the last 56 and the latest within 14 days. |
-| 429 | More than 10 runs a minute by one user. `Retry-After` is set. |
+| 429 | More than 10 runs a minute by one user (`Retry-After` is set), or 16 new runs stored for the business in 24 hours (`Retry-After` is the seconds until the oldest of those runs leaves the 24 hour window). |
+
+A 200 can return an older run than `GET /forecasts/latest`. Runs are keyed on the ledger content, model and settings, not on `as_of`, so if the ledger returns to a state that was forecast before (for example a deleted transaction is restored), the earlier run is returned. `as_of` on the response says which day it was computed for.
 
 ## `GET /forecasts/latest?horizon_days=30`
 

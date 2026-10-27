@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-26 (M4 run retention, branch m4-forecast, not merged)
+- Migration 00006 (never run on Neon; 00005 is unchanged from its commit): `forecast_run_prunable` and `prune_forecasts(business)`; the delete guard allows deleting a run (and its points) only when it is older than 30 days and a newer run exists for the same business and horizon. Adds indexes on forecast_points (business_id, run_id) and forecast_runs (business_id, horizon_days, as_of, created_at, id); prune picks run ids once from this business's runs older than 30 days.
+- Reviewer fixes (2026-10-27): the 429 for the daily limit carries `Retry-After` (seconds until the oldest counted run leaves the window); Run takes the per-business advisory lock before reading or inserting, so a concurrent prune cannot remove the run it returns.
+- forecastrun: Run prunes first, then enforces the cap of 500 and a new limit of 16 new runs per business in 24 hours (`ErrRunLimitToday`, answered 429). 30 days and 16 a day are my choices.
+
 ## 2026-10-26 (M4 forecast routes, branch m4-forecast, not merged)
 - POST /api/v1/businesses/{id}/forecasts (horizon 7, 14, 30 or 90; 201 new, 200 unchanged) and GET .../forecasts/latest?horizon_days=N, behind authz.Require (run_forecast: owner, admin, accountant; view_forecast: everyone), the uniform 404 for strangers and unknown businesses (review finding 9), strict input validation, and a per-user limit of 10 runs a minute (my default). Every response says experimental: true. See docs/API_FORECASTS.md.
 - Verified with Docker running: full build, vet and test suite pass. Mutation-checked: the rate limit and the GET horizon check. NOT provable from outside: the middleware permission on POST, because the service re-checks the role itself.

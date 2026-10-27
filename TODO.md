@@ -139,5 +139,13 @@ Test weaknesses to fix:
 - [x] (built 2026-10-26) HTTP layer must map both ErrNotFound and authz.ErrNoMembership from forecastrun to the same 404 (review finding 9)
 - [ ] Review finding 10 leftovers: unchecked int64 sums in Go, percentile 50 takes the lower middle, "as of yesterday UTC" is a day behind in Lagos 00:00 to 01:00, overlapping backtest origins
 - [ ] Decide the model: baseline does not beat predict-zero on seeded data (docs/forecast-backtest.md)
-- [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
-- [ ] DECISION NEEDED before merge (routes review HIGH): a writer can exhaust the 500-run cap in about an hour and nothing can be pruned while the business is live. Options: prune runs older than N days that are not the latest per horizon (relaxes immutability for them), or archive them. See docs/SECURITY_LOG.md, M4 forecast routes review
+- [ ] Better tests: Hash over dates, length and opening balance; concurrent Run; 365-day cap vs balance; Latest across businesses
+- [x] (2026-10-26, owner approved "prune, merge after") Run retention, built: runs older than 30 days that a newer run supersedes (same business and horizon) are prunable, enforced in the delete trigger; Run calls prune_forecasts before the cap check; new per-business limit of 16 new runs in 24 hours (409 cap stays as a backstop, the daily limit answers 429). 30 days and 16 are my numbers (owner's default of 90 days could not bound storage under the cap: 16 * 90 > 500). Reviewer pass pending
+- [ ] Not tested at the route: the daily limit over HTTP (429), 409 over HTTP, oversized body (413), role changing mid-request
+- [x] (2026-10-27) Retention review fixes: migration 00006 (indexes, set-based prune, retention moved out of 00005), Retry-After on the daily-limit 429, advisory lock before the insert
+- [ ] Before merging m4-forecast: confirm 00005 and 00006 on Neon (upgrade path from an already-migrated 00005 is untested), then merge with the owner's go-ahead
+- [ ] Prune writes no audit event; consider logging the removed count
+- [ ] Daily run limit is per business, so one writer can use all 16 runs a day; decide whether it should also be per user
+- [ ] Pin the isolation level the run limits rely on (READ COMMITTED) with a test
+- [ ] Measure prune cost on a large forecast_points table (the new indexes are not benchmarked)
+- [ ] Run returns an older run when the ledger returns to a past state (documented, not changed)
