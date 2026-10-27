@@ -132,6 +132,12 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error, state
 	case errors.Is(err, ErrInsufficientHistory):
 		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "unprocessable",
 			"There is not enough recent activity to forecast. Import at least 8 weeks of transactions, including some in the last 2 weeks, and try again.")
+	case errors.Is(err, ErrRunLimitToday):
+		var limited *RunLimitError
+		if errors.As(err, &limited) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(limited.RetryAfter.Seconds())))
+		}
+		httpx.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "Too many new forecasts were stored for this business in the last 24 hours. Try again after the wait in the Retry-After header.")
 	case errors.Is(err, ErrTooManyRuns):
 		httpx.WriteError(w, r, http.StatusConflict, "conflict", "This business has reached its limit of stored forecasts.")
 	default:

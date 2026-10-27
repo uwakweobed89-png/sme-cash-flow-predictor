@@ -6,6 +6,7 @@ package forecastrun
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -23,6 +24,12 @@ import (
 // unchanged data stores nothing, so only changed data, models or horizons count toward it.
 const maxRunsPerBusiness = 500
 
+// dailyRunsPerBusiness bounds new runs per business in any 24 hours. Runs older than 30 days that a newer
+// run has superseded are pruned (see forecast_run_prunable), so at most 16 * 30 plus one latest run per
+// horizon stay stored, which is under maxRunsPerBusiness: a writer can slow a business down for a day
+// but can no longer fill it up for good.
+const dailyRunsPerBusiness = 16
+
 // AllowedHorizons is every horizon a run may use. Runs are immutable and a new one is stored for each
 // day, each ledger change and each horizon, so a fixed short list keeps storage growth bounded.
 var AllowedHorizons = []int{7, 14, 30, 90}
@@ -36,8 +43,15 @@ var (
 	ErrInsufficientHistory = forecast.ErrInsufficientHistory
 	ErrBadHorizon          = forecast.ErrBadHorizon
 	ErrTooManyRuns         = errors.New("too many stored forecasts for this business")
+	ErrRunLimitToday       = errors.New("too many new forecasts for this business in 24 hours")
 	ErrInternal            = errors.New("internal error")
 )
+
+// RunLimitError is ErrRunLimitToday plus how long until a new run would be accepted.
+type RunLimitError struct{ RetryAfter time.Duration }
+
+func (e *RunLimitError) Error() string        { return ErrRunLimitToday.Error() }
+func (e *RunLimitError) Is(target error) bool { return target == ErrRunLimitToday }
 
 type internalError struct{ cause error }
 
@@ -82,10 +96,18 @@ type Service struct {
 	forecaster forecast.Forecaster
 	now        func() time.Time
 	maxRuns    int
+	dailyRuns  int
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, forecaster: forecast.Baseline{}, now: func() time.Time { return time.Now().UTC() }, maxRuns: maxRunsPerBusiness}
+	return &Service{pool: pool, forecaster: forecast.Baseline{}, now: func() time.Time { return time.Now().UTC() }, maxRuns: maxRunsPerBusiness, dailyRuns: dailyRunsPerBusiness}
+}
+
+// WithDailyRuns lowers the per-business limit on new runs in 24 hours; tests use it.
+func (s *Service) WithDailyRuns(n int) *Service {
+	copied := *s
+	copied.dailyRuns = n
+	return &copied
 }
 
 // WithMaxRuns lowers the per-business run cap; tests use it.
@@ -112,7 +134,11 @@ func expose(err error) error {
 	if err == nil {
 		return nil
 	}
-	for _, known := range []error{ErrNotFound, ErrForbidden, ErrInsufficientHistory, ErrBadHorizon, ErrTooManyRuns, authz.ErrNoMembership} {
+	var limited *RunLimitError
+	if errors.As(err, &limited) {
+		return limited
+	}
+	for _, known := range []error{ErrNotFound, ErrForbidden, ErrInsufficientHistory, ErrBadHorizon, ErrTooManyRuns, ErrRunLimitToday, authz.ErrNoMembership} {
 		if errors.Is(err, known) {
 			return known
 		}
@@ -171,6 +197,11 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 		}
 		hash := forecast.Hash(history)
 
+		// Serialize runs per business before reading or writing any run, so the cap and the daily limit
+		// hold under concurrent runs and a concurrent prune cannot remove the run this call returns.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, businessID.String()); err != nil {
+			return err
+		}
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `
 			INSERT INTO forecast_runs (business_id, requested_by, model, model_params, as_of, horizon_days, history_days, input_hash, opening_balance_kobo)
@@ -189,13 +220,21 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 			return err
 		}
 		if created {
-			// Serialize writers per business so the cap holds under concurrent runs.
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, businessID.String()); err != nil {
+			// Old superseded runs go first, so a long-lived business never fills up (the new run is the
+			// newest and is never prunable).
+			if _, err := tx.Exec(ctx, `SELECT prune_forecasts($1)`, businessID); err != nil {
 				return err
 			}
-			var stored int
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM forecast_runs WHERE business_id = $1`, businessID).Scan(&stored); err != nil {
+			var stored, today int
+			if err := tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE created_at > now() - interval '24 hours') FROM forecast_runs WHERE business_id = $1`, businessID).Scan(&stored, &today); err != nil {
 				return err
+			}
+			if today > s.dailyRuns {
+				wait, err := s.waitForSlot(ctx, tx, businessID, today)
+				if err != nil {
+					return err
+				}
+				return &RunLimitError{RetryAfter: wait}
 			}
 			if stored > s.maxRuns {
 				return ErrTooManyRuns
@@ -219,6 +258,24 @@ func (s *Service) Run(ctx context.Context, c Caller, businessID uuid.UUID, horiz
 		return Run{}, expose(err)
 	}
 	return out, nil
+}
+
+// waitForSlot returns how long until enough runs in the 24 hour window age out for one more to fit. The run
+// this call just inserted is the newest and is rolled back, so the runs to age out are the oldest
+// today-dailyRuns of those counted.
+func (s *Service) waitForSlot(ctx context.Context, tx pgx.Tx, businessID uuid.UUID, today int) (time.Duration, error) {
+	var seconds float64
+	err := tx.QueryRow(ctx, `
+		SELECT EXTRACT(EPOCH FROM created_at + interval '24 hours' - now())::float8
+		FROM forecast_runs WHERE business_id = $1 AND created_at > now() - interval '24 hours'
+		ORDER BY created_at, id OFFSET $2 LIMIT 1`, businessID, today-s.dailyRuns-1).Scan(&seconds)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Second, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return max(time.Second, time.Duration(math.Ceil(seconds))*time.Second), nil
 }
 
 // Latest returns the newest stored run for the business at the given horizon (newest as_of first), with
