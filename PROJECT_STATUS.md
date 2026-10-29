@@ -190,3 +190,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Verified: gofmt, vet and `go test ./internal/alerts/` pass with the new tests. The full suite was started but stopped when Docker Desktop was quit at the owner's request, so it did NOT finish after these last changes (the last complete green run was on 5fff4ae). Run `go test -count=1 -p 2 ./...` with Docker up before merging.
 - Owner decisions open (in TODO.md): ack with expected severity, hysteresis. Still NOT done: Neon check of migrations 00005 to 00007 (the merge gate), merge, push, CI.
 - Next action: owner runs the Neon check (M5 plan Task 9 step 6, `read -rs` for the DSN), then says go for merge and push.
+
+## M5 merged and pushed (2026-10-29)
+- m5-alerts-charts-demo fast-forwarded into master and pushed to origin (head b1b32d4) at the owner's request, with the Neon check (migrations 00005 to 00007) and a complete full-suite run still NOT done. This push also carries M4. CI on GitHub is the first full-suite run on M4 and M5; result not yet checked.
+- Next action: check the `ci` run for b1b32d4 (`gh run list`), then the owner's Neon check.
