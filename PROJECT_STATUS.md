@@ -194,3 +194,4 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## M5 merged and pushed (2026-10-29)
 - m5-alerts-charts-demo fast-forwarded into master and pushed to origin (head b1b32d4) at the owner's request, with the Neon check (migrations 00005 to 00007) and a complete full-suite run still NOT done. This push also carries M4. CI on GitHub is the first full-suite run on M4 and M5; result not yet checked.
 - Next action: check the `ci` run for b1b32d4 (`gh run list`), then the owner's Neon check.
+- CI confirmed 2026-10-29: the `ci` workflow succeeded on GitHub for b1b32d4 (gh run 40945831891) and for the docs commit after it (gh run 40945859372). This is the first CI run covering M4 and M5. Still NOT done: the Neon check of migrations 00005 to 00007.
