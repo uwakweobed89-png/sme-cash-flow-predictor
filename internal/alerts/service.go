@@ -30,6 +30,7 @@ const (
 	actionRefresh   = "refresh_alert"
 	actionResolve   = "resolve_alert"
 	actionReopen    = "reopen_alert"
+	actionEscalate  = "escalate_alert"
 
 	summaryDateLayout = "2 Jan 2006"
 )
@@ -100,8 +101,9 @@ func (s *Service) EvaluateLatest(ctx context.Context, businessID uuid.UUID, requ
 }
 
 // evaluateLatestRun is the one place the rule is applied. The business row is locked so evaluations of one
-// business take turns and the latest-run check stays true until commit. When onlyRun is set, the evaluation
-// goes ahead only if that run is still the latest 30 day run.
+// business, role changes and acks take turns. A newer run may commit while this transaction is open (the lock
+// does not block the foreign key check), but its own evaluation queues behind this one and runs last. When
+// onlyRun is set, the evaluation goes ahead only if that run is still the latest 30 day run.
 func evaluateLatestRun(ctx context.Context, tx pgx.Tx, businessID, onlyRun uuid.UUID, requestID string) error {
 	var reserve int64
 	if err := tx.QueryRow(ctx, `SELECT operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`, businessID).Scan(&reserve); err != nil {
@@ -120,8 +122,8 @@ func evaluateLatestRun(ctx context.Context, tx pgx.Tx, businessID, onlyRun uuid.
 	if err != nil {
 		return err
 	}
-	// A run whose points are gone (pruned or partial) says nothing about the balance, so it must not read as
-	// "no breach" and resolve a live alert.
+	// A run whose points are gone (pruned) says nothing about the balance, so it must not read as "no breach"
+	// and resolve a live alert. A partial set cannot occur: sealing a run requires exactly one point per day.
 	if len(points) == 0 {
 		return nil
 	}
@@ -198,8 +200,11 @@ func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, r
 	switch {
 	case inserted:
 		action = actionOpenAlert
-	case escalated:
+	case escalated && beforeStatus == StatusAcknowledged:
 		action = actionReopen
+		before = map[string]any{"severity": beforeSeverity, "status": beforeStatus}
+	case escalated:
+		action = actionEscalate
 		before = map[string]any{"severity": beforeSeverity, "status": beforeStatus}
 	}
 	return audit.Write(ctx, tx, audit.Event{

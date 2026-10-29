@@ -94,3 +94,35 @@ func TestDeescalationKeepsAnAcknowledgedAlertAcknowledged(t *testing.T) {
 		t.Fatalf("reopen audit rows = %d (%v), want 0", n, err)
 	}
 }
+
+func TestSeverityHoldingCriticalKeepsAnAcknowledgedAlertAcknowledged(t *testing.T) {
+	e := newEnv(t)
+	e.evaluate(t, e.seedRun(t, "2026-10-30", 30, critical()))
+	user := e.ack(t)
+	e.evaluate(t, e.seedRun(t, "2026-10-31", 30, critical()))
+
+	got := e.only(t)
+	if got.status != "acknowledged" || got.acknowledgedBy == nil || *got.acknowledgedBy != user {
+		t.Fatalf("alert %+v, want still acknowledged when severity did not rise", got)
+	}
+	var n int
+	if err := e.pool.QueryRow(e.ctx, `SELECT count(*) FROM audit_events WHERE action IN ('reopen_alert', 'escalate_alert')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("escalation audit rows = %d (%v), want 0", n, err)
+	}
+}
+
+func TestEscalationOfAnOpenAlertIsAuditedAsEscalationNotReopen(t *testing.T) {
+	e := newEnv(t)
+	e.evaluate(t, e.seedRun(t, "2026-10-30", 30, dipping(30)))
+	e.evaluate(t, e.seedRun(t, "2026-10-31", 30, critical()))
+
+	var reopened, escalated int
+	if err := e.pool.QueryRow(e.ctx, `
+		SELECT count(*) FILTER (WHERE action = 'reopen_alert'), count(*) FILTER (WHERE action = 'escalate_alert')
+		FROM audit_events WHERE entity_type = 'alert'`).Scan(&reopened, &escalated); err != nil {
+		t.Fatal(err)
+	}
+	if reopened != 0 || escalated != 1 {
+		t.Fatalf("reopen rows %d, escalate rows %d, want 0 and 1", reopened, escalated)
+	}
+}

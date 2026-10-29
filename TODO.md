@@ -172,3 +172,8 @@ Test weaknesses to fix:
 ## From M5 (alerts, charts, demo)
 - [ ] Before merging m5-alerts-charts-demo: run migrations 00005 to 00007 on Neon, final reviewer pass and owner check (steps in the M5 plan, Task 9 step 6)
 - [ ] Push master to origin and confirm CI once M5 is merged
+
+## From the M5 alerts re-review (2026-10-29)
+- [ ] Owner decision: Acknowledge should carry an expected severity or updated_at and return 409 if the alert escalated since the user loaded it (API change)
+- [ ] Owner decision: hysteresis for warning/critical flapping (each critical flip reopens an acknowledged alert and clears acknowledged_by)
+- [ ] Concurrency tests: evaluator versus ack, evaluator versus evaluator, and the FOR NO KEY UPDATE lock

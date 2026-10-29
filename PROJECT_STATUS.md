@@ -184,3 +184,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Verified 2026-10-29 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed, every package ok.
 - NOT verified: mutation checks of the two new alert tests; the scoped re-review of the fix wave (Sonnet, not run); migrations 00005 to 00007 on Neon; the owner check against Neon; `-race` on the new code; real bank data.
 - Next action: scoped Sonnet re-review, then owner Neon check, then merge and push only on the owner's go-ahead. Quit Docker Desktop when done.
+
+## M5 re-review done (2026-10-29, end of session)
+- Sonnet scoped re-review ran on a1102ee and 5fff4ae: nothing blocking. Fixed test-first: a critical-to-critical acknowledged test (mutation-checked: dropping the severity guard now fails it) and the `escalate_alert` audit action for non-acknowledged alerts. The "partial points" worry is closed: the database refuses to seal a run without exactly one point per day. Details in docs/SECURITY_LOG.md.
+- Verified: gofmt, vet and `go test ./internal/alerts/` pass with the new tests. The full suite was started but stopped when Docker Desktop was quit at the owner's request, so it did NOT finish after these last changes (the last complete green run was on 5fff4ae). Run `go test -count=1 -p 2 ./...` with Docker up before merging.
+- Owner decisions open (in TODO.md): ack with expected severity, hysteresis. Still NOT done: Neon check of migrations 00005 to 00007 (the merge gate), merge, push, CI.
+- Next action: owner runs the Neon check (M5 plan Task 9 step 6, `read -rs` for the DSN), then says go for merge and push.
