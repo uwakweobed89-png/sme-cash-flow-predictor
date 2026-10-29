@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-10-27
+Last updated: 2026-10-29
 
 ## State
 M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. The owner ran the real-token check and a Neon boot on 2026-10-09 (see Real-token and Neon check result). Next: confirm CI on GitHub, then M2.
@@ -178,3 +178,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT verified: Neon has never run migrations 00005, 00006 or 00007 (the 00005 to 00006 upgrade path is also untested); the final reviewer pass over the whole branch and its scoped re-review are pending (controller runs them); the owner check against Neon (Task 9 step 6) has not been done; `-race` on the other packages; no real bank data, so every chart and alert is built on generated or invented data.
 - Deferred review minors are listed in TODO.md under "From the M5 task reviews".
 - Next action: reviewer pass, fix findings test-first and log them in docs/SECURITY_LOG.md, owner check on Neon, then merge only on the owner's go-ahead.
+
+## M5 fix wave (2026-10-29, branch m5-alerts-charts-demo, NOT pushed or merged)
+- Committed 5fff4ae (after a1102ee): escalation reopens an acknowledged alert, an empty-points run no longer resolves an alert, lock relaxed. Logged in docs/SECURITY_LOG.md (reconstructed from the diff; the original reviewer report was not available).
+- Verified 2026-10-29 with Docker running: `go build ./...`, `go vet ./...`, `go test -count=1 -p 2 ./...` all passed, every package ok.
+- NOT verified: mutation checks of the two new alert tests; the scoped re-review of the fix wave (Sonnet, not run); migrations 00005 to 00007 on Neon; the owner check against Neon; `-race` on the new code; real bank data.
+- Next action: scoped Sonnet re-review, then owner Neon check, then merge and push only on the owner's go-ahead. Quit Docker Desktop when done.

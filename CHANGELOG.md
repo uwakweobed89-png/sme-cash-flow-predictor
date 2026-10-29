@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-10-29 (M5 alerts fix wave, branch m5-alerts-charts-demo, not merged)
+- Alerts: a warning that escalates to critical reopens an acknowledged alert and clears the acknowledgement (audit action `reopen_alert`); a run with no forecast points no longer resolves a live alert; the business row lock is FOR NO KEY UPDATE. Commits a1102ee and 5fff4ae.
+
 ## 2026-10-27 (M5 alerts, charts and demo, branch m5-alerts-charts-demo, not merged)
 - Migration 00007 (never run on Neon): `businesses.operating_reserve_kobo` and the `alerts` table with a unique index of one unresolved alert per business. `PATCH /businesses/{id}` accepts `operating_reserve_kobo` (0 to 10,000,000,000,000 kobo, owners and admins).
 - Alerts: `low_balance` rule (first day the band's lower balance is below the reserve; critical when the median is below it on any day), `run_forecast` and `evaluate_danger_zone` jobs chained after sync, `GET /alerts` and `POST /alerts/{alert_id}/ack` (idempotent, audited, viewer 403, resolved 409).

@@ -122,3 +122,9 @@ Reconstructed from the diff in a later session; the reviewer's original report w
 - Would a standing rule have prevented the migration finding? Yes, draft: never edit a migration that is committed on a branch others may have run; add a new one.
 
 - Re-review of the retention fixes (2026-10-27, Sonnet, commit 539872c): no blocking or high defects. Low items (lock wait without lock_timeout, constants-only invariant test, one waitForSlot test gap, forged-setting points-only delete) are in TODO.md. Mutation experiments were not run by the reviewer.
+
+### M5 alerts fix wave (2026-10-29), commits a1102ee and 5fff4ae on m5-alerts-charts-demo. Reconstructed from the diff and tests: the original reviewer report was not available, so severities are my reading.
+- FIXED (MEDIUM): an acknowledged warning stayed acknowledged after the forecast turned critical, so an earlier "seen" hid a worse situation. Root cause: the refresh path kept status and acknowledgement fields whatever the severity change. Fix: warning to critical reopens the alert, clears acknowledged_by and acknowledged_at, and writes a `reopen_alert` audit row with before and after state. De-escalation stays acknowledged. Tested in refresh_test.go; not mutation-checked.
+- FIXED (MEDIUM): a run whose points were gone (pruned or partial) read as "no breach" and resolved a live alert. Root cause: absence of data treated as a healthy result. Fix: a run with no points leaves the alert alone. Tested; not mutation-checked.
+- CHANGED: the business row lock is FOR NO KEY UPDATE instead of FOR UPDATE, so it does not block foreign-key checks from other inserts. Not separately tested.
+- Would a standing rule have prevented it? Yes, draft: a rule that clears or resolves state must require positive evidence (rows present and healthy), never the absence of rows; and any state change that raises severity must reset a human "seen" flag.
