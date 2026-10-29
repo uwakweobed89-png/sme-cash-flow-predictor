@@ -29,6 +29,7 @@ const (
 	actionOpenAlert = "open_alert"
 	actionRefresh   = "refresh_alert"
 	actionResolve   = "resolve_alert"
+	actionReopen    = "reopen_alert"
 
 	summaryDateLayout = "2 Jan 2006"
 )
@@ -103,7 +104,7 @@ func (s *Service) EvaluateLatest(ctx context.Context, businessID uuid.UUID, requ
 // goes ahead only if that run is still the latest 30 day run.
 func evaluateLatestRun(ctx context.Context, tx pgx.Tx, businessID, onlyRun uuid.UUID, requestID string) error {
 	var reserve int64
-	if err := tx.QueryRow(ctx, `SELECT operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, businessID).Scan(&reserve); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT operating_reserve_kobo FROM businesses WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`, businessID).Scan(&reserve); err != nil {
 		return ignoreNoRows(err)
 	}
 	var latest uuid.UUID
@@ -118,6 +119,11 @@ func evaluateLatestRun(ctx context.Context, tx pgx.Tx, businessID, onlyRun uuid.
 	points, err := loadPoints(ctx, tx, businessID, latest)
 	if err != nil {
 		return err
+	}
+	// A run whose points are gone (pruned or partial) says nothing about the balance, so it must not read as
+	// "no breach" and resolve a live alert.
+	if len(points) == 0 {
+		return nil
 	}
 	breach, found := FindBreach(points, reserve)
 	if !found {
@@ -153,8 +159,22 @@ func loadPoints(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID) ([]
 }
 
 // upsertActive opens the business's alert, or refreshes the live one in place. A refresh keeps the status
-// and the acknowledgement fields, so an acknowledged alert stays acknowledged while the breach persists.
+// and the acknowledgement fields, so an acknowledged alert stays acknowledged while the breach persists,
+// unless the severity went up (warning to critical): an escalation reopens the alert and clears the
+// acknowledgement, so an earlier "seen" cannot hide a worse situation.
 func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, requestID string, reserve int64, breach Breach, alreadyBelow bool) error {
+	// The business row is locked by the caller, so the live alert cannot change between this read and the upsert.
+	var beforeSeverity, beforeStatus string
+	hadLive := true
+	err := tx.QueryRow(ctx, `SELECT severity, status FROM alerts WHERE business_id = $1 AND kind = $2 AND status <> $3`,
+		businessID, KindLowBalance, StatusResolved).Scan(&beforeSeverity, &beforeStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		hadLive = false
+	} else if err != nil {
+		return err
+	}
+	escalated := hadLive && beforeSeverity == SeverityWarning && breach.Severity == SeverityCritical
+
 	var id uuid.UUID
 	var status string
 	var inserted bool
@@ -164,19 +184,27 @@ func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, r
 		ON CONFLICT (business_id, kind) WHERE status <> 'resolved' DO UPDATE SET
 			forecast_run_id = EXCLUDED.forecast_run_id, severity = EXCLUDED.severity,
 			first_breach_day = EXCLUDED.first_breach_day, reserve_kobo = EXCLUDED.reserve_kobo,
-			lower_kobo = EXCLUDED.lower_kobo, median_kobo = EXCLUDED.median_kobo, updated_at = now()
+			lower_kobo = EXCLUDED.lower_kobo, median_kobo = EXCLUDED.median_kobo, updated_at = now(),
+			status = CASE WHEN $10::boolean THEN $5 ELSE alerts.status END,
+			acknowledged_by = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_by END,
+			acknowledged_at = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_at END
 		RETURNING id, status, (xmax = 0)`,
-		businessID, runID, KindLowBalance, breach.Severity, StatusOpen, breach.Day, reserve, breach.LowerKobo, breach.MedianKobo).
+		businessID, runID, KindLowBalance, breach.Severity, StatusOpen, breach.Day, reserve, breach.LowerKobo, breach.MedianKobo, escalated).
 		Scan(&id, &status, &inserted); err != nil {
 		return err
 	}
 	action := actionRefresh
-	if inserted {
+	var before map[string]any
+	switch {
+	case inserted:
 		action = actionOpenAlert
+	case escalated:
+		action = actionReopen
+		before = map[string]any{"severity": beforeSeverity, "status": beforeStatus}
 	}
 	return audit.Write(ctx, tx, audit.Event{
 		BusinessID: &businessID, EntityType: entityAlert, EntityID: id.String(),
-		Action: action, Result: audit.ResultAllowed, RequestID: requestID,
+		Action: action, Result: audit.ResultAllowed, RequestID: requestID, Before: before,
 		After: map[string]any{
 			"forecast_run_id": runID, "kind": KindLowBalance, "severity": breach.Severity, "status": status,
 			"first_breach_day": breach.Day.Format(time.DateOnly), "reserve_kobo": reserve,
