@@ -47,9 +47,13 @@ func Load(getenv func(string) string) (Config, error) {
 		FakeProviderSecret: clean(getenv("FAKE_PROVIDER_WEBHOOK_SECRET")),
 	}
 
-	cfg.MigrateDatabaseURL = valueOr(clean(getenv("MIGRATE_DATABASE_URL")), cfg.DatabaseURL)
+	rawMigrate := clean(getenv("MIGRATE_DATABASE_URL"))
+	cfg.MigrateDatabaseURL = valueOr(rawMigrate, cfg.DatabaseURL)
 
 	var problems []error
+	if rawMigrate != "" && pooledHost(rawMigrate) {
+		problems = append(problems, errors.New("MIGRATE_DATABASE_URL must be the direct endpoint, not a pooled one (host contains -pooler)"))
+	}
 	if raw := clean(getenv("TRUST_PROXY")); raw != "" {
 		trust, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -106,6 +110,16 @@ func valueOr(v, fallback string) string {
 		return fallback
 	}
 	return v
+}
+
+// pooledHost reports whether the connection string points at a Neon pooled endpoint. A string that
+// does not parse is left to db.ValidateURL, which reports it without echoing the input.
+func pooledHost(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(u.Hostname(), "-pooler")
 }
 
 // secureURL requires https, with plain http allowed only for local development hosts.

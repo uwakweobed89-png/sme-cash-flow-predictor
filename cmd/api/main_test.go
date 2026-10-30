@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/config"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/db"
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testdb"
 	"github.com/uwakweobed89-png/sme-cash-flow-predictor/internal/testutil"
 )
 
@@ -47,6 +49,34 @@ func TestRunNeverLeaksDatabasePassword(t *testing.T) {
 				t.Fatalf("password leaked: err=%v logs=%s", err, logs.String())
 			}
 		})
+	}
+}
+
+// Migrations must run on MIGRATE_DATABASE_URL, not DATABASE_URL: the pooled endpoint breaks them.
+// DATABASE_URL points at a closed port, so run fails at the connect step only if the migration
+// step already succeeded on the other URL.
+func TestRunMigratesOnMigrateDatabaseURL(t *testing.T) {
+	migrateDSN := testdb.Start(t)
+	env := map[string]string{
+		"DATABASE_URL":         "postgres://user:pw@127.0.0.1:1/db?sslmode=disable",
+		"MIGRATE_DATABASE_URL": migrateDSN,
+		"SUPABASE_URL":         jwksURL(t),
+		"PORT":                 "0",
+	}
+	logger := slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))
+	err := run(context.Background(), logger, func(k string) string { return env[k] })
+	if err == nil || !strings.Contains(err.Error(), "connect to database") {
+		t.Fatalf("want a connect failure after migrations ran on the migrate url, got %v", err)
+	}
+
+	pool, poolErr := db.Connect(context.Background(), migrateDSN)
+	if poolErr != nil {
+		t.Fatal(poolErr)
+	}
+	defer pool.Close()
+	var count int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM goose_db_version").Scan(&count); err != nil || count == 0 {
+		t.Fatalf("migrations did not run on the migrate url: count=%d err=%v", count, err)
 	}
 }
 

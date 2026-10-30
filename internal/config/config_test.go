@@ -145,6 +145,31 @@ func TestMigrateDatabaseURLNeverPrinted(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsPooledMigrateDatabaseURL(t *testing.T) {
+	_, err := Load(envFrom(map[string]string{
+		"DATABASE_URL":         "postgres://u:p@ep-abc-pooler.eu.aws.neon.tech/db",
+		"MIGRATE_DATABASE_URL": "postgres://u:supersecret@ep-abc-pooler.eu.aws.neon.tech/db",
+		"SUPABASE_URL":         "https://abc.supabase.co",
+	}))
+	if err == nil || !strings.Contains(err.Error(), "MIGRATE_DATABASE_URL") {
+		t.Fatalf("expected a MIGRATE_DATABASE_URL error, got %v", err)
+	}
+	if strings.Contains(err.Error(), "supersecret") || strings.Contains(err.Error(), "postgres://") {
+		t.Fatalf("error leaks the url: %v", err)
+	}
+}
+
+func TestLoadAllowsPooledDatabaseURLWithDirectMigrateURL(t *testing.T) {
+	_, err := Load(envFrom(map[string]string{
+		"DATABASE_URL":         "postgres://u:p@ep-abc-pooler.eu.aws.neon.tech/db",
+		"MIGRATE_DATABASE_URL": "postgres://u:p@ep-abc.eu.aws.neon.tech/db",
+		"SUPABASE_URL":         "https://abc.supabase.co",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestLoadRejectsUnknownEnv(t *testing.T) {
 	_, err := Load(envFrom(map[string]string{
 		"APP_ENV":      "prod",

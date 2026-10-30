@@ -182,6 +182,6 @@ Test weaknesses to fix:
 - [ ] Push b70cd45 and 9a9565d to origin and confirm CI
 - [ ] Set DATABASE_URL (pooled) and MIGRATE_DATABASE_URL (direct) on Render
 - [ ] Test the 00005 to 00006 upgrade path (the Neon database was migrated fresh)
-- [ ] Add a test that `run` migrates on MIGRATE_DATABASE_URL, not DATABASE_URL (only config is tested today)
-- [ ] Check pooled queries beyond the walk (rate limits, viewer and stranger tokens); reject a `-pooler` host in MIGRATE_DATABASE_URL with a clear boot message
+- [x] (2026-10-30) `run` migrates on MIGRATE_DATABASE_URL: test in cmd/api/main_test.go, mutation-checked
+- [ ] Check pooled queries beyond the walk (rate limits, viewer and stranger tokens); (done) a `-pooler` host in MIGRATE_DATABASE_URL is refused at boot
 - [ ] Clean up Neon test data: demo, "Empty Check", "Pooled Check", two "CSV Check" businesses
