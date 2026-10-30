@@ -17,7 +17,11 @@ type Config struct {
 	EnvSet      bool
 	Port        string
 	DatabaseURL string
-	SupabaseURL string
+	// MigrateDatabaseURL is used only to run migrations. A pooled endpoint (PgBouncer) breaks
+	// migrations with "prepared statement name is already in use", so point this at the direct
+	// endpoint when DatabaseURL is pooled. It falls back to DatabaseURL when unset.
+	MigrateDatabaseURL string
+	SupabaseURL        string
 	// TrustProxy makes the rate limiter read the client address from the last
 	// X-Forwarded-For entry. Enable only when every request arrives through our own proxy.
 	TrustProxy bool
@@ -42,6 +46,8 @@ func Load(getenv func(string) string) (Config, error) {
 
 		FakeProviderSecret: clean(getenv("FAKE_PROVIDER_WEBHOOK_SECRET")),
 	}
+
+	cfg.MigrateDatabaseURL = valueOr(clean(getenv("MIGRATE_DATABASE_URL")), cfg.DatabaseURL)
 
 	var problems []error
 	if raw := clean(getenv("TRUST_PROXY")); raw != "" {

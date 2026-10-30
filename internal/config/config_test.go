@@ -103,6 +103,48 @@ func TestLoadTrimsWhitespaceQuotesAndTrailingSlash(t *testing.T) {
 	}
 }
 
+func TestMigrateDatabaseURLFallsBackToDatabaseURL(t *testing.T) {
+	cfg, err := Load(envFrom(map[string]string{
+		"DATABASE_URL": "postgres://u:p@pooled-host/db",
+		"SUPABASE_URL": "https://abc.supabase.co",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.MigrateDatabaseURL != cfg.DatabaseURL {
+		t.Errorf("MigrateDatabaseURL = %q, want the DatabaseURL fallback", cfg.MigrateDatabaseURL)
+	}
+}
+
+func TestMigrateDatabaseURLIsSeparateAndCleaned(t *testing.T) {
+	cfg, err := Load(envFrom(map[string]string{
+		"DATABASE_URL":         "postgres://u:p@pooled-host/db",
+		"MIGRATE_DATABASE_URL": ` "postgres://u:p@direct-host/db" `,
+		"SUPABASE_URL":         "https://abc.supabase.co",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.MigrateDatabaseURL != "postgres://u:p@direct-host/db" {
+		t.Errorf("MigrateDatabaseURL = %q, want the cleaned direct url", cfg.MigrateDatabaseURL)
+	}
+	if cfg.DatabaseURL != "postgres://u:p@pooled-host/db" {
+		t.Errorf("DatabaseURL changed: %q", cfg.DatabaseURL)
+	}
+}
+
+func TestMigrateDatabaseURLNeverPrinted(t *testing.T) {
+	cfg := Config{Env: "development", Port: "8080", MigrateDatabaseURL: "postgres://u:supersecret@host/db", SupabaseURL: "https://abc.supabase.co"}
+	for _, got := range []string{
+		fmt.Sprintf("%v", cfg), fmt.Sprintf("%+v", cfg), fmt.Sprintf("%#v", cfg),
+		slog.GroupValue(cfg.LogValue().Group()...).String(),
+	} {
+		if strings.Contains(got, "supersecret") || strings.Contains(got, "postgres://") {
+			t.Fatalf("output leaks the migrate database url: %s", got)
+		}
+	}
+}
+
 func TestLoadRejectsUnknownEnv(t *testing.T) {
 	_, err := Load(envFrom(map[string]string{
 		"APP_ENV":      "prod",

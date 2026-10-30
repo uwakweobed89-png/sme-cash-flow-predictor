@@ -67,12 +67,15 @@ func run(ctx context.Context, logger *slog.Logger, getenv func(string) string) e
 	if err := db.ValidateURL(cfg.DatabaseURL); err != nil {
 		return err
 	}
+	if err := db.ValidateURL(cfg.MigrateDatabaseURL); err != nil {
+		return err
+	}
 
 	verifier, err := authn.NewJWKSVerifier(ctx, cfg.SupabaseURL)
 	if err != nil {
 		return fmt.Errorf("create token verifier: %w", err)
 	}
-	if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+	if err := db.Migrate(ctx, cfg.MigrateDatabaseURL); err != nil {
 		return fmt.Errorf("run migrations: %w", err)
 	}
 
