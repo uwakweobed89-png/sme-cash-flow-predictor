@@ -170,10 +170,18 @@ Test weaknesses to fix:
 - [ ] Task 8: demo test pins only "exactly one open low_balance alert", not severity or first-breach day; the demo alert opens critical on forecast day 1 (reserve 11.5M vs 1.2M opening), a product choice for the owner; business inserted with is_demo=false then updated (could be one statement); finishIfMissing runs a synchronous forecast on a repeat call when no run exists (bounded by the 3 a minute limiter); import order
 
 ## From M5 (alerts, charts, demo)
-- [ ] Before merging m5-alerts-charts-demo: run migrations 00005 to 00007 on Neon, final reviewer pass and owner check (steps in the M5 plan, Task 9 step 6)
-- [ ] Push master to origin and confirm CI once M5 is merged
+- [x] (2026-10-30) Migrations 00001 to 00007 and the M5 owner walk ran on Neon, 15 of 15 passed (direct migrations URL, pooled queries)
+- [x] Master pushed and CI green for M5 (2026-10-29)
 
 ## From the M5 alerts re-review (2026-10-29)
 - [ ] Owner decision: Acknowledge should carry an expected severity or updated_at and return 409 if the alert escalated since the user loaded it (API change)
 - [ ] Owner decision: hysteresis for warning/critical flapping (each critical flip reopens an acknowledged alert and clears acknowledged_by)
 - [ ] Concurrency tests: evaluator versus ack, evaluator versus evaluator, and the FOR NO KEY UPDATE lock
+
+## From the Neon check (2026-10-30)
+- [ ] Push b70cd45 and 9a9565d to origin and confirm CI
+- [ ] Set DATABASE_URL (pooled) and MIGRATE_DATABASE_URL (direct) on Render
+- [ ] Test the 00005 to 00006 upgrade path (the Neon database was migrated fresh)
+- [ ] Add a test that `run` migrates on MIGRATE_DATABASE_URL, not DATABASE_URL (only config is tested today)
+- [ ] Check pooled queries beyond the walk (rate limits, viewer and stranger tokens); reject a `-pooler` host in MIGRATE_DATABASE_URL with a clear boot message
+- [ ] Clean up Neon test data: demo, "Empty Check", "Pooled Check", two "CSV Check" businesses

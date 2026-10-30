@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-30 (Neon check of M5, MIGRATE_DATABASE_URL)
+- Added optional `MIGRATE_DATABASE_URL`: migrations use it, falling back to `DATABASE_URL`. Why: through the Neon pooler, migrations 00005 to 00007 failed with "prepared statement name is already in use" (SQLSTATE 08P01). Commit b70cd45. Added `scripts/neon-check.sh` (9a9565d).
+- Owner ran the check against Neon: migrations 00001 to 00007 applied on a direct migrations URL with pooled queries (migrations 3.3s, 2.8s, 1.3s, 2.9s, 5s, 2.5s, 2.2s), and the M5 walk passed 15 of 15.
+
 ## 2026-10-29 (M5 alerts fix wave, branch m5-alerts-charts-demo, not merged)
 - Alerts: a warning that escalates to critical reopens an acknowledged alert and clears the acknowledgement (audit action `reopen_alert`); a run with no forecast points no longer resolves a live alert; the business row lock is FOR NO KEY UPDATE. Commits a1102ee and 5fff4ae.
 - Re-review fixes: an escalation of an alert that was only open is audited as `escalate_alert` (`reopen_alert` is for acknowledged alerts); added tests for critical-to-critical staying acknowledged and for the audit action; lock comment corrected.
