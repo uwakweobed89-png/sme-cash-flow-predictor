@@ -142,3 +142,9 @@ Reconstructed from the diff in a later session; the reviewer's original report w
 - Impact: availability, not data exposure. A deploy with a pooled `DATABASE_URL` and pending migrations cannot boot. Nothing leaked; the error text carries no DSN.
 - FIXED (b70cd45): optional `MIGRATE_DATABASE_URL` for migrations, falling back to `DATABASE_URL`; config tests for fallback, cleaning and no printing. Verified on Neon 2026-10-30 (migrations through version 7, 15 of 15 walk checks). Not covered by a test of `run` itself.
 - Would a standing rule have prevented it? Yes, draft: any code that runs DDL or migrations takes its own connection setting, and a change to the database path is not done until it has run once against the real pooled endpoint with a migration actually pending (an empty "no migrations to run" boot proves nothing).
+
+### Trailing-dot SUPABASE_URL on Render (2026-10-30), found by scripts/live-check.sh
+- Root cause: the deployed variable ended in a dot. The key fetch worked (a rooted DNS name is valid) so boot succeeded, but the verifier requires the token issuer to equal SUPABASE_URL + /auth/v1 exactly, so every real token was rejected with a generic `invalid_token`. The log never said why.
+- Impact: availability only (fail closed). No bypass: wrong issuer rejects, it does not accept.
+- FIXED: config refuses a host ending in a dot (test seen failing first). Not fixed: boot does not cross-check issuer against the key source (TODO).
+- Would a standing rule have prevented it? Partly. Draft: a setting that is compared byte for byte against an external value (issuer, audience, callback URL) is validated for shape at boot, and a deploy is not done until one real authenticated call has succeeded on it. The earlier runs only proved health and 401s.

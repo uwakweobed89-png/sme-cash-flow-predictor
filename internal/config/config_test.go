@@ -170,6 +170,20 @@ func TestLoadAllowsPooledDatabaseURLWithDirectMigrateURL(t *testing.T) {
 	}
 }
 
+// A trailing dot is a valid DNS name, so the key fetch works, but the token issuer never matches it
+// and every real token is rejected. Seen on the first Render deploy; refuse it at boot instead.
+func TestLoadRejectsSupabaseHostWithTrailingDot(t *testing.T) {
+	for _, raw := range []string{"https://abc.supabase.co.", "https://abc.supabase.co./", "https://abc.supabase.co.:443"} {
+		_, err := Load(envFrom(map[string]string{
+			"DATABASE_URL": "postgres://u:p@host/db",
+			"SUPABASE_URL": raw,
+		}))
+		if err == nil || !strings.Contains(err.Error(), "SUPABASE_URL") {
+			t.Errorf("%q: expected a SUPABASE_URL error, got %v", raw, err)
+		}
+	}
+}
+
 func TestLoadRejectsUnknownEnv(t *testing.T) {
 	_, err := Load(envFrom(map[string]string{
 		"APP_ENV":      "prod",

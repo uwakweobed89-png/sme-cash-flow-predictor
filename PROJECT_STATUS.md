@@ -210,3 +210,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## First Render deploy (owner, 2026-10-30)
 - Owner created the service from the Blueprint (https://sme-cash-flow-api.onrender.com) and it showed Live. Observed by me from this machine with curl: `/healthz` 200 (1.2s), `/readyz` 200 (0.8s, so Neon works from Render), `/api/v1/me` with no token 401 `unauthorized`. Service was already awake, so cold start is NOT measured.
 - NOT verified: a real signed-in call against the live URL; Render's X-Forwarded-For behaviour (TRUST_PROXY stays false); whether the first deploy waited for CI; the worker and syncs while the service sleeps; build logs were not seen by me.
+
+## Render live check (owner, 2026-10-30, observed from pasted output of scripts/live-check.sh)
+- First run: healthz and readyz 200, but a real token got 401 and so did the demo call. Cause (from the startup log line): Render's SUPABASE_URL was `https://lvuqvtcxnwneuzhcwqjy.supabase.co.` with a trailing dot; the JWKS fetch still worked, but the issuer comparison failed. Owner corrected the variable.
+- Second run against https://sme-cash-flow-api.onrender.com: 11 of 11 passed (healthz 0.8s, readyz, /me 200 with a real token, tampered signature 401, no token 401, demo business, alerts list (1), forecast chart ok and experimental, category shares 10000, unknown business 404).
+- Hardening: config now refuses a trailing-dot Supabase host (test written first and seen failing). Tests pass; not yet deployed.
+- NOT verified: cold start (the service was awake in every run), X-Forwarded-For behaviour (TRUST_PROXY stays false), the worker while the service sleeps, viewer and stranger tokens on the live service.

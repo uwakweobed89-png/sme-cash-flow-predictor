@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-10-30 (Neon check of M5, MIGRATE_DATABASE_URL)
+- Config refuses a SUPABASE_URL whose host ends in a dot. Why: the first Render deploy had `...supabase.co.`; keys still fetched and the app booted, but the token issuer never matched, so every real token got 401. Added `scripts/live-check.sh`, which passed 11 of 11 on Render after the variable was fixed.
 - Added optional `MIGRATE_DATABASE_URL`: migrations use it, falling back to `DATABASE_URL`. Why: through the Neon pooler, migrations 00005 to 00007 failed with "prepared statement name is already in use" (SQLSTATE 08P01). Commit b70cd45. Added `scripts/neon-check.sh` (9a9565d).
 - A pooled `MIGRATE_DATABASE_URL` is now refused at boot; `run` is tested to migrate on it (mutation-checked). cc18750.
 - Added `Dockerfile` (golang:1.27-alpine to distroless nonroot, 24 MB), `.dockerignore` and `render.yaml` (free plan, Docker, `/healthz`, `checksPass` deploys, secrets `sync: false`). Why Docker: Render's native Go cannot pin a version and go.mod needs 1.27. Built and smoke-run locally only; never deployed.

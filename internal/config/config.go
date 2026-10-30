@@ -73,7 +73,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.SupabaseURL == "" {
 		problems = append(problems, errors.New("SUPABASE_URL is required"))
 	} else if !secureURL(cfg.SupabaseURL) {
-		problems = append(problems, errors.New("SUPABASE_URL must be an https URL (http is allowed only for localhost and 127.0.0.1)"))
+		problems = append(problems, errors.New("SUPABASE_URL must be an https URL (http is allowed only for localhost and 127.0.0.1) and the host must not end in a dot"))
 	}
 	return cfg, errors.Join(problems...)
 }
@@ -126,6 +126,10 @@ func pooledHost(raw string) bool {
 func secureURL(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	// A trailing dot is a valid DNS name but never matches the token issuer.
+	if strings.HasSuffix(u.Hostname(), ".") {
 		return false
 	}
 	switch u.Scheme {

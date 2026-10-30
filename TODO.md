@@ -186,3 +186,6 @@ Test weaknesses to fix:
 - [x] (2026-10-30) `run` migrates on MIGRATE_DATABASE_URL: test in cmd/api/main_test.go, mutation-checked
 - [ ] Check pooled queries beyond the walk (rate limits, viewer and stranger tokens); (done) a `-pooler` host in MIGRATE_DATABASE_URL is refused at boot
 - [ ] Clean up Neon test data: demo, "Empty Check", "Pooled Check", two "CSV Check" businesses
+- [ ] Measure Render cold start (no traffic for 15+ minutes, then run scripts/live-check.sh)
+- [ ] Verify Render's X-Forwarded-For behaviour before setting TRUST_PROXY=true
+- [ ] Boot-time cross-check that the verifier's issuer matches a token-free source (for example the JWKS or discovery document), so a wrong SUPABASE_URL fails at boot instead of rejecting every user
