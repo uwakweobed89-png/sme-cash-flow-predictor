@@ -216,3 +216,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Second run against https://sme-cash-flow-api.onrender.com: 11 of 11 passed (healthz 0.8s, readyz, /me 200 with a real token, tampered signature 401, no token 401, demo business, alerts list (1), forecast chart ok and experimental, category shares 10000, unknown business 404).
 - Hardening: config now refuses a trailing-dot Supabase host (test written first and seen failing). Tests pass; not yet deployed.
 - NOT verified: cold start (the service was awake in every run), X-Forwarded-For behaviour (TRUST_PROXY stays false), the worker while the service sleeps, viewer and stranger tokens on the live service.
+
+## Session end (2026-10-30)
+- CI confirmed: the `ci` workflow succeeded for f9e20f7 (gh run 41076821987) and for c4c62c0 (41072201529). Live /healthz returned 200 afterwards. NOT confirmed: that Render redeployed f9e20f7 (check the Events tab).
+- Next action: measure cold start (idle 15+ minutes, then scripts/live-check.sh); decide the sleeping worker, then the two alert questions; plan M6 (Flutter, Android first). Docker Desktop was started for tests and quit at the end of the session.
