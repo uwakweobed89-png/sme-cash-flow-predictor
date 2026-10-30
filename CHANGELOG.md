@@ -2,6 +2,8 @@
 
 ## 2026-10-30 (Neon check of M5, MIGRATE_DATABASE_URL)
 - Added optional `MIGRATE_DATABASE_URL`: migrations use it, falling back to `DATABASE_URL`. Why: through the Neon pooler, migrations 00005 to 00007 failed with "prepared statement name is already in use" (SQLSTATE 08P01). Commit b70cd45. Added `scripts/neon-check.sh` (9a9565d).
+- A pooled `MIGRATE_DATABASE_URL` is now refused at boot; `run` is tested to migrate on it (mutation-checked). cc18750.
+- Added `Dockerfile` (golang:1.27-alpine to distroless nonroot, 24 MB), `.dockerignore` and `render.yaml` (free plan, Docker, `/healthz`, `checksPass` deploys, secrets `sync: false`). Why Docker: Render's native Go cannot pin a version and go.mod needs 1.27. Built and smoke-run locally only; never deployed.
 - Owner ran the check against Neon: migrations 00001 to 00007 applied on a direct migrations URL with pooled queries (migrations 3.3s, 2.8s, 1.3s, 2.9s, 5s, 2.5s, 2.2s), and the M5 walk passed 15 of 15.
 
 ## 2026-10-29 (M5 alerts fix wave, branch m5-alerts-charts-demo, not merged)

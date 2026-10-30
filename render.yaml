@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: sme-cash-flow-api
+    runtime: docker
+    plan: free
+    branch: master
+    healthCheckPath: /healthz
+    # Deploy only once the ci workflow passes for the commit.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      # TRUST_PROXY stays unset (false) until Render's X-Forwarded-For behaviour is verified.
+      # Secrets: Render asks for these once when the Blueprint is created.
+      - key: DATABASE_URL # Neon pooled endpoint (host contains -pooler)
+        sync: false
+      - key: MIGRATE_DATABASE_URL # Neon direct endpoint, used only for migrations
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
