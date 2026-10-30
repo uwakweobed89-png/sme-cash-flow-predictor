@@ -206,3 +206,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Dockerfile, .dockerignore and render.yaml added. Verified locally: image builds (24 MB) and exits 1 naming the missing variables when run without config. NOT verified: any Render build, Go 1.27 image on Render's builder, cold start time, X-Forwarded-For behaviour (TRUST_PROXY stays false), `APP_ENV=production` behaviour on a live deploy.
 - Free tier facts (render.com docs, fetched 2026-10-30): 750 hours a month, spin-down after 15 idle minutes, about 1 minute cold start. The in-process worker sleeps with the service, so syncs and alerts only run while it is awake.
 - Next action: owner creates the service from the Blueprint and enters DATABASE_URL (pooled), MIGRATE_DATABASE_URL (direct) and SUPABASE_URL in the dashboard; then check /healthz and a real sign-in.
+
+## First Render deploy (owner, 2026-10-30)
+- Owner created the service from the Blueprint (https://sme-cash-flow-api.onrender.com) and it showed Live. Observed by me from this machine with curl: `/healthz` 200 (1.2s), `/readyz` 200 (0.8s, so Neon works from Render), `/api/v1/me` with no token 401 `unauthorized`. Service was already awake, so cold start is NOT measured.
+- NOT verified: a real signed-in call against the live URL; Render's X-Forwarded-For behaviour (TRUST_PROXY stays false); whether the first deploy waited for CI; the worker and syncs while the service sleeps; build logs were not seen by me.

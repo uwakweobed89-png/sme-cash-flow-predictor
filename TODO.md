@@ -180,7 +180,7 @@ Test weaknesses to fix:
 
 ## From the Neon check (2026-10-30)
 - [ ] Push b70cd45 and 9a9565d to origin and confirm CI
-- [ ] Create the Render service from render.yaml and set DATABASE_URL (pooled), MIGRATE_DATABASE_URL (direct), SUPABASE_URL in the dashboard (files built 2026-10-30, not deployed)
+- [x] (2026-10-30, Live, healthz/readyz 200) Create the Render service from render.yaml and set DATABASE_URL (pooled), MIGRATE_DATABASE_URL (direct), SUPABASE_URL in the dashboard (files built 2026-10-30, not deployed)
 - [ ] Decide how to keep the in-process worker awake on the free tier (external pinger or paid plan)
 - [ ] Test the 00005 to 00006 upgrade path (the Neon database was migrated fresh)
 - [x] (2026-10-30) `run` migrates on MIGRATE_DATABASE_URL: test in cmd/api/main_test.go, mutation-checked
