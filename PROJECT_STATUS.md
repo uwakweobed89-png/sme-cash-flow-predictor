@@ -227,3 +227,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Branch `m5b-alert-ack` (NOT pushed or merged): acknowledge with `expected_severity`, sticky acknowledgement, migration 00008. Verified 2026-10-31 with Docker running: `go test -count=1 -p 2 ./internal/alerts/ ./internal/server/` and the migration backfill test passed; three mutations each failed a test. The full `go vet`, `go build` and `go test -count=1 -p 2 ./...` run also passed (every package ok).
 - Reviewer pass ran (Sonnet, read-only, it ran nothing): no blocking findings; leftovers are in TODO.md. Added a raw-body test (null, empty, trailing data, array, 413), which passes. NOT verified: migration 00008 on Neon, a concurrency test of ack against the evaluator, `-race`.
 - Next action: owner runs `scripts/neon-check.sh` (it will probably take the idempotent ack path, see TODO.md), then merge on the owner's go-ahead. Other open items: Flutter plan review and the toolchain install. Docker Desktop was quit at session end.
+
+## m5b-alert-ack merged and pushed (2026-10-31)
+- Fast-forwarded into master and pushed (head 19f1d75) at the owner's request, before the owner's Neon check. The `ci` workflow succeeded for 19f1d75 (gh run 41217854016).
+- Live check afterwards (curl from this machine): `/healthz` 200 in 14.2s (likely a cold start) and `/readyz` 200. NOT confirmed: that Render redeployed 19f1d75 or that migration 00008 ran on Neon (check the Render Events tab and logs). Not run: `scripts/neon-check.sh`, a real-token ack on the live service.
