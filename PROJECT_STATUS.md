@@ -237,3 +237,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Expected caveat from TODO.md: the demo alert is already acknowledged, so the script probably took the idempotent ack path and did not exercise open to acknowledged or the 409 `severity_changed`.
 - Still NOT verified: that Render redeployed 19f1d75 (Events tab), a real-token ack on the live service, concurrency of ack against the evaluator, `-race`.
 - Next action: confirm the Render deploy and 00008 in its logs, then M6 prerequisites (owner installs Flutter, approves packages, app id, empty-state action).
+
+## m5b Neon check output seen (owner pasted, 2026-10-31)
+- Pasted output of scripts/neon-check.sh: queries POOLED, migrations DIRECT, boot 8s, goose "no migrations to run. current version: 8", 15 passed, 0 failed. Alert was already acknowledged, so the ack step took the idempotent path (open to acknowledged and the 409 are NOT exercised on Neon).
+- Inference, not observed: my local run applied nothing, so migration 00008 had already been applied to Neon before it. The only other process that migrates this database is the Render service, so Render most likely ran a build containing 00008 (19f1d75). Confirm in the Render Events tab.
