@@ -231,3 +231,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## m5b-alert-ack merged and pushed (2026-10-31)
 - Fast-forwarded into master and pushed (head 19f1d75) at the owner's request, before the owner's Neon check. The `ci` workflow succeeded for 19f1d75 (gh run 41217854016).
 - Live check afterwards (curl from this machine): `/healthz` 200 in 14.2s (likely a cold start) and `/readyz` 200. NOT confirmed: that Render redeployed 19f1d75 or that migration 00008 ran on Neon (check the Render Events tab and logs). Not run: `scripts/neon-check.sh`, a real-token ack on the live service.
+
+## m5b Neon check result (owner, 2026-10-31, reported as "15 of 15 passed")
+- Owner ran `scripts/neon-check.sh` against Neon after the m5b merge and reported 15 of 15 checks passed. I did not see the pasted output, so whether migration 00008 applied (boot log line) and which ack branch ran are NOT confirmed.
+- Expected caveat from TODO.md: the demo alert is already acknowledged, so the script probably took the idempotent ack path and did not exercise open to acknowledged or the 409 `severity_changed`.
+- Still NOT verified: that Render redeployed 19f1d75 (Events tab), a real-token ack on the live service, concurrency of ack against the evaluator, `-race`.
+- Next action: confirm the Render deploy and 00008 in its logs, then M6 prerequisites (owner installs Flutter, approves packages, app id, empty-state action).
