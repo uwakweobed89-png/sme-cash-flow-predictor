@@ -40,7 +40,7 @@ func TestEvaluateRunWithNoPointsLeavesTheAlertAlone(t *testing.T) {
 func (e *env) ack(t *testing.T) uuid.UUID {
 	t.Helper()
 	user := uuid.New()
-	if _, err := e.pool.Exec(e.ctx, `UPDATE alerts SET status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now() WHERE business_id = $1`, e.biz, user); err != nil {
+	if _, err := e.pool.Exec(e.ctx, `UPDATE alerts SET status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now(), acknowledged_severity = severity WHERE business_id = $1`, e.biz, user); err != nil {
 		t.Fatal(err)
 	}
 	return user

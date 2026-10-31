@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-31 (alert acknowledge with severity, branch m5b-alert-ack, not merged)
+- `POST /alerts/{id}/ack` now requires `{"expected_severity": "warning"|"critical"}`. If an open alert's severity differs, the call is a 409 `severity_changed` with the current alert in `error.details.alert`, and nothing is changed or audited. Why: a user who saw a warning could otherwise acknowledge a critical they never saw. Already acknowledged alerts stay idempotent.
+- Migration 00008 adds `alerts.acknowledged_severity`, backfills existing acknowledgements, and constrains acknowledged rows to have one.
+- An acknowledged alert now reopens only when the new severity is above the acknowledged one, so warning/critical flapping after an acknowledgement at critical no longer re-alerts. Why: each flip used to clear the acknowledgement.
+- `scripts/neon-check.sh` sends the alert's severity on ack. Mutation-checked: the severity comparison, the rank comparison and the backfill each make a test fail. Not yet run on Neon.
+
 ## 2026-10-30 (Neon check of M5, MIGRATE_DATABASE_URL)
 - Config refuses a SUPABASE_URL whose host ends in a dot. Why: the first Render deploy had `...supabase.co.`; keys still fetched and the app booted, but the token issuer never matched, so every real token got 401. Added `scripts/live-check.sh`, which passed 11 of 11 on Render after the variable was fixed.
 - Added optional `MIGRATE_DATABASE_URL`: migrations use it, falling back to `DATABASE_URL`. Why: through the Neon pooler, migrations 00005 to 00007 failed with "prepared statement name is already in use" (SQLSTATE 08P01). Commit b70cd45. Added `scripts/neon-check.sh` (9a9565d).

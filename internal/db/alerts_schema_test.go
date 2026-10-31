@@ -1,7 +1,12 @@
 // internal/db/alerts_schema_test.go
 package db
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/uwakweobed89-png/sme-cash-flow-predictor/migrations"
+)
 
 const insertAlert = `
 	INSERT INTO alerts (business_id, forecast_run_id, kind, severity, status, first_breach_day, reserve_kobo, lower_kobo, median_kobo)
@@ -94,5 +99,62 @@ func TestPruneSucceedsWhenAResolvedAlertNamesThePrunedRun(t *testing.T) {
 	var removed int
 	if err := pool.QueryRow(ctx, `SELECT prune_forecasts($1)`, biz).Scan(&removed); err != nil || removed != 1 {
 		t.Fatalf("prune removed %d, err %v, want the older run removed", removed, err)
+	}
+}
+
+// gooseSection returns the SQL under one goose marker ("Up" or "Down") of a migration file.
+func gooseSection(t *testing.T, name, marker string) string {
+	t.Helper()
+	raw, err := migrations.FS.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	up, down := "-- +goose Up", "-- +goose Down"
+	start, end := strings.Index(text, up)+len(up), strings.Index(text, down)
+	if marker == "Down" {
+		return text[end+len(down):]
+	}
+	return text[start:end]
+}
+
+func TestAckSeverityMigrationBackfillsExistingAcknowledgements(t *testing.T) {
+	pool, ctx := migratedPool(t)
+	const file = "00008_alert_ack_severity.sql"
+	if _, err := pool.Exec(ctx, gooseSection(t, file, "Down")); err != nil {
+		t.Fatal(err)
+	}
+	// Rows as 00007 left them: one acknowledged and open, one acknowledged and since resolved, one never acknowledged.
+	acked, resolvedAfterAck, untouched := seedBusiness(t, pool, ctx), seedBusiness(t, pool, ctx), seedBusiness(t, pool, ctx)
+	for _, biz := range []string{acked, resolvedAfterAck, untouched} {
+		if _, err := pool.Exec(ctx, insertAlert, biz, "open"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alerts SET severity = 'critical', status = 'acknowledged', acknowledged_by = gen_random_uuid(), acknowledged_at = now() WHERE business_id = $1`, acked); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alerts SET status = 'resolved', resolved_at = now(), acknowledged_by = gen_random_uuid(), acknowledged_at = now() WHERE business_id = $1`, resolvedAfterAck); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := pool.Exec(ctx, gooseSection(t, file, "Up")); err != nil {
+		t.Fatalf("00008 up over existing acknowledged rows: %v", err)
+	}
+	want := map[string]string{acked: "critical", resolvedAfterAck: "warning", untouched: ""}
+	for biz, severity := range want {
+		var got *string
+		if err := pool.QueryRow(ctx, `SELECT acknowledged_severity FROM alerts WHERE business_id = $1`, biz).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if (severity == "" && got != nil) || (severity != "" && (got == nil || *got != severity)) {
+			t.Errorf("business %s acknowledged_severity %v, want %q", biz, got, severity)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alerts SET status = 'acknowledged', acknowledged_severity = NULL WHERE business_id = $1`, untouched); err == nil {
+		t.Error("an acknowledged alert without an acknowledged severity must be rejected")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alerts SET acknowledged_severity = 'urgent' WHERE business_id = $1`, untouched); err == nil {
+		t.Error("an unknown acknowledged severity must be rejected")
 	}
 }

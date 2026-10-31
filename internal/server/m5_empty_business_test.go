@@ -109,7 +109,7 @@ func TestEveryM5RouteOnAnEmptyBusiness(t *testing.T) {
 	if !strings.Contains(list.Body.String(), `"alerts":[]`) {
 		t.Errorf("empty alert list %s, want an empty array, not null", list.Body.String())
 	}
-	if rec := owner.do("POST", ackPath(biz, uuid.NewString()), map[string]any{}); rec.Code != http.StatusNotFound {
+	if rec := owner.do("POST", ackPath(biz, uuid.NewString()), map[string]any{"expected_severity": "warning"}); rec.Code != http.StatusNotFound {
 		t.Errorf("owner ack of an unknown alert = %d %s, want 404", rec.Code, rec.Body.String())
 	}
 }

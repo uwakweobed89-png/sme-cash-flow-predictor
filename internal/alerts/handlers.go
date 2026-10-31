@@ -27,6 +27,16 @@ type listResponse struct {
 	Alerts []Alert `json:"alerts"`
 }
 
+// ackRequest is the acknowledge body: the severity the user saw when they decided to acknowledge.
+type ackRequest struct {
+	ExpectedSeverity string `json:"expected_severity"`
+}
+
+// severityChangedDetails is the 409 details object: the alert as it is now.
+type severityChangedDetails struct {
+	Alert Alert `json:"alert"`
+}
+
 // Routes returns the alert routes to mount under /businesses/{business_id}. Every route is wrapped in
 // authz.Require.
 func Routes(svc *Service, lookup authz.RoleLookup, auditor audit.Execer, logger *slog.Logger) func(chi.Router) {
@@ -83,8 +93,17 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, ErrNotFound)
 		return
 	}
+	var body ackRequest
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	if body.ExpectedSeverity != SeverityWarning && body.ExpectedSeverity != SeverityCritical {
+		httpx.WriteError(w, r, http.StatusBadRequest, "invalid_request", "expected_severity must be warning or critical.")
+		return
+	}
 	userID, _ := authn.UserIDFrom(r.Context())
-	alert, err := h.svc.Acknowledge(r.Context(), Caller{UserID: userID, RequestID: httpx.RequestIDFrom(r.Context())}, h.businessID(r), alertID)
+	alert, err := h.svc.Acknowledge(r.Context(), Caller{UserID: userID, RequestID: httpx.RequestIDFrom(r.Context())}, h.businessID(r), alertID, body.ExpectedSeverity)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -96,7 +115,11 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 // an alert of another business are all the same 404. Anything unexpected is a generic 500 with the cause
 // logged here only.
 func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var changed *SeverityChangedError
 	switch {
+	case errors.As(err, &changed):
+		httpx.WriteErrorDetails(w, r, http.StatusConflict, "severity_changed",
+			"This alert changed since you opened it. Review it and acknowledge again.", severityChangedDetails{Alert: changed.Current})
 	case errors.Is(err, ErrNotFound), errors.Is(err, authz.ErrNoMembership):
 		httpx.WriteError(w, r, http.StatusNotFound, "not_found", "Not found.")
 	case errors.Is(err, ErrForbidden):

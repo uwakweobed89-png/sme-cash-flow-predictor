@@ -101,6 +101,7 @@ KIND="$(printf '%s' "$ALERTS" | jq -r '.[0].kind // empty')"
 [ "$STATUS" = 200 ] && [ "$COUNT" -ge 1 ] && [ "$KIND" = low_balance ]
 record "one low_balance alert listed (open or acknowledged)" $? "status $STATUS, count $COUNT, kind $KIND"
 ALERT="$(printf '%s' "$ALERTS" | jq -r '.[0].id // empty')"
+SEVERITY="$(printf '%s' "$ALERTS" | jq -r '.[0].severity // empty')"
 echo "alert severity: $(printf '%s' "$ALERTS" | jq -r '.[0].severity // "none"'), status: $(printf '%s' "$ALERTS" | jq -r '.[0].status // "none"')"
 
 echo "--- forecast chart"
@@ -113,7 +114,7 @@ record "every forecast point has lower, median, upper" $? "missing band fields"
 
 echo "--- acknowledge"
 if [ -n "$ALERT" ]; then
-  api POST "/businesses/$BIZ/alerts/$ALERT/ack" '{}'
+  api POST "/businesses/$BIZ/alerts/$ALERT/ack" "{\"expected_severity\":\"$SEVERITY\"}"
   ST="$(printf '%s' "$BODY" | jq -r '(.data.status // .status) // empty')"
   [ "$STATUS" = 200 ] && [ "$ST" = acknowledged ]
   record "ack returns 200 and acknowledged" $? "status $STATUS, alert status $ST"

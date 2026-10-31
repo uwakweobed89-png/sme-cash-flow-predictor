@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-10-29
+Last updated: 2026-10-31
 
 ## State
 M0 and M1 (identity, businesses, authz, audit, rate limiting) are MERGED into master (fast-forward) and PUSHED to origin on 2026-10-09 (head 6c89d0e), at the owner's explicit request. The real-token check below was NOT run before merging, so it is still outstanding and the auth path against a real Supabase token remains unverified. CI has not yet been confirmed on GitHub. The owner ran the real-token check and a Neon boot on 2026-10-09 (see Real-token and Neon check result). Next: confirm CI on GitHub, then M2.
@@ -220,3 +220,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## Session end (2026-10-30)
 - CI confirmed: the `ci` workflow succeeded for f9e20f7 (gh run 41076821987) and for c4c62c0 (41072201529). Live /healthz returned 200 afterwards. NOT confirmed: that Render redeployed f9e20f7 (check the Events tab).
 - Next action: measure cold start (idle 15+ minutes, then scripts/live-check.sh); decide the sleeping worker, then the two alert questions; plan M6 (Flutter, Android first). Docker Desktop was started for tests and quit at the end of the session.
+
+## Cold start and alert change (2026-10-31)
+- Cold start measured by me with curl from this machine: first `/healthz` after the service had been idle since the day before took 11.9s (200), a repeat 0.64s, `/readyz` 0.75s. The first authenticated call (Neon wake) was not measured.
+- Plans written, awaiting review: `docs/superpowers/plans/2026-10-31-m6-flutter-app.md` (Flutter, nothing installed). The worker-on-free-tier question: recommendation is to do nothing yet, because no real provider exists.
+- Branch `m5b-alert-ack` (NOT pushed or merged): acknowledge with `expected_severity`, sticky acknowledgement, migration 00008. Verified 2026-10-31 with Docker running: `go test -count=1 -p 2 ./internal/alerts/ ./internal/server/` and the migration backfill test passed; three mutations each failed a test. The full `go vet`, `go build` and `go test -count=1 -p 2 ./...` run also passed (every package ok).
+- NOT verified: migration 00008 on Neon, a reviewer pass over this branch, `-race`.
+- Next action: reviewer pass (Sonnet), owner runs `scripts/neon-check.sh`, then merge on the owner's go-ahead. Quit Docker Desktop when done.

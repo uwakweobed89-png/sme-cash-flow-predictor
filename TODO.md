@@ -174,8 +174,9 @@ Test weaknesses to fix:
 - [x] Master pushed and CI green for M5 (2026-10-29)
 
 ## From the M5 alerts re-review (2026-10-29)
-- [ ] Owner decision: Acknowledge should carry an expected severity or updated_at and return 409 if the alert escalated since the user loaded it (API change)
-- [ ] Owner decision: hysteresis for warning/critical flapping (each critical flip reopens an acknowledged alert and clears acknowledged_by)
+- [x] (2026-10-31, branch m5b-alert-ack, not merged) Acknowledge carries `expected_severity` and returns 409 `severity_changed`; reopen only above the acknowledged severity (plan: docs/superpowers/plans/2026-10-31-alert-ack-severity-and-sticky-ack.md)
+- [ ] m5b-alert-ack: reviewer pass, owner Neon check of migration 00008 (backfill of the acknowledged demo alert), then merge and push on the owner's go-ahead
+- [ ] Resolve-boundary flapping (balance bouncing across the reserve opens a fresh alert each time) left out on purpose; revisit with real data
 - [ ] Concurrency tests: evaluator versus ack, evaluator versus evaluator, and the FOR NO KEY UPDATE lock
 
 ## From the Neon check (2026-10-30)

@@ -49,6 +49,8 @@ type Alert struct {
 	MedianKobo     int64      `json:"median_kobo"`
 	AcknowledgedBy *uuid.UUID `json:"acknowledged_by"`
 	AcknowledgedAt *time.Time `json:"acknowledged_at"`
+	// AcknowledgedSeverity is the severity the acknowledger saw; nil unless the alert was acknowledged.
+	AcknowledgedSeverity *string `json:"acknowledged_severity"`
 	ResolvedAt     *time.Time `json:"resolved_at"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
@@ -160,22 +162,37 @@ func loadPoints(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID) ([]
 	return points, rows.Err()
 }
 
+// severityRank orders severities so a refresh can tell a worse situation from a repeat of one already seen.
+func severityRank(severity string) int {
+	switch severity {
+	case SeverityCritical:
+		return 2
+	case SeverityWarning:
+		return 1
+	default:
+		return 0
+	}
+}
+
 // upsertActive opens the business's alert, or refreshes the live one in place. A refresh keeps the status
 // and the acknowledgement fields, so an acknowledged alert stays acknowledged while the breach persists,
-// unless the severity went up (warning to critical): an escalation reopens the alert and clears the
-// acknowledgement, so an earlier "seen" cannot hide a worse situation.
+// unless the new severity is above the one the acknowledger saw: that reopens the alert and clears the
+// acknowledgement, so an earlier "seen" cannot hide a worse situation. Falling back and rising again to a
+// severity already acknowledged does not reopen it.
 func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, requestID string, reserve int64, breach Breach, alreadyBelow bool) error {
 	// The business row is locked by the caller, so the live alert cannot change between this read and the upsert.
 	var beforeSeverity, beforeStatus string
+	var ackSeverity *string
 	hadLive := true
-	err := tx.QueryRow(ctx, `SELECT severity, status FROM alerts WHERE business_id = $1 AND kind = $2 AND status <> $3`,
-		businessID, KindLowBalance, StatusResolved).Scan(&beforeSeverity, &beforeStatus)
+	err := tx.QueryRow(ctx, `SELECT severity, status, acknowledged_severity FROM alerts WHERE business_id = $1 AND kind = $2 AND status <> $3`,
+		businessID, KindLowBalance, StatusResolved).Scan(&beforeSeverity, &beforeStatus, &ackSeverity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		hadLive = false
 	} else if err != nil {
 		return err
 	}
 	escalated := hadLive && beforeSeverity == SeverityWarning && breach.Severity == SeverityCritical
+	reopen := hadLive && beforeStatus == StatusAcknowledged && ackSeverity != nil && severityRank(breach.Severity) > severityRank(*ackSeverity)
 
 	var id uuid.UUID
 	var status string
@@ -189,9 +206,10 @@ func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, r
 			lower_kobo = EXCLUDED.lower_kobo, median_kobo = EXCLUDED.median_kobo, updated_at = now(),
 			status = CASE WHEN $10::boolean THEN $5 ELSE alerts.status END,
 			acknowledged_by = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_by END,
-			acknowledged_at = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_at END
+			acknowledged_at = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_at END,
+			acknowledged_severity = CASE WHEN $10::boolean THEN NULL ELSE alerts.acknowledged_severity END
 		RETURNING id, status, (xmax = 0)`,
-		businessID, runID, KindLowBalance, breach.Severity, StatusOpen, breach.Day, reserve, breach.LowerKobo, breach.MedianKobo, escalated).
+		businessID, runID, KindLowBalance, breach.Severity, StatusOpen, breach.Day, reserve, breach.LowerKobo, breach.MedianKobo, reopen).
 		Scan(&id, &status, &inserted); err != nil {
 		return err
 	}
@@ -200,10 +218,10 @@ func upsertActive(ctx context.Context, tx pgx.Tx, businessID, runID uuid.UUID, r
 	switch {
 	case inserted:
 		action = actionOpenAlert
-	case escalated && beforeStatus == StatusAcknowledged:
+	case reopen:
 		action = actionReopen
 		before = map[string]any{"severity": beforeSeverity, "status": beforeStatus}
-	case escalated:
+	case escalated && beforeStatus == StatusOpen:
 		action = actionEscalate
 		before = map[string]any{"severity": beforeSeverity, "status": beforeStatus}
 	}

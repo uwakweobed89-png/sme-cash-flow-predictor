@@ -22,20 +22,24 @@ An unknown business, a business the caller does not belong to, and a malformed b
 
 Optional `status`: exactly one of `open`, `acknowledged` or `resolved`. Without it the list holds `open` and `acknowledged` alerts. An unknown, empty, repeated or wrongly cased value is a 400 `invalid_request`.
 
-Response: `{"alerts": [...]}`, an empty array when there are none. Each alert has `id`, `business_id`, `forecast_run_id`, `kind` (only `low_balance` today), `severity` (`warning` or `critical`), `status`, `first_breach_day`, `reserve_kobo`, `lower_kobo`, `median_kobo`, `acknowledged_by`, `acknowledged_at`, `resolved_at`, `created_at`, `updated_at` and `summary`.
+Response: `{"alerts": [...]}`, an empty array when there are none. Each alert has `id`, `business_id`, `forecast_run_id`, `kind` (only `low_balance` today), `severity` (`warning` or `critical`), `status`, `first_breach_day`, `reserve_kobo`, `lower_kobo`, `median_kobo`, `acknowledged_by`, `acknowledged_at`, `acknowledged_severity` (the severity the acknowledger saw, null until acknowledged), `resolved_at`, `created_at`, `updated_at` and `summary`.
 
 A `low_balance` alert opens when the forecast band's lower balance falls below the operating reserve (equal is not a breach) on a day of the 30 day run. `first_breach_day` is the first such day; `lower_kobo` and `median_kobo` are the band values on that day. `severity` is `critical` when the median balance is below the reserve on any day of the run, otherwise `warning`. A business has at most one unresolved alert. It resolves on its own when a later forecast no longer breaches.
 
+An acknowledged alert stays acknowledged while the breach persists. It reopens (back to `open`, acknowledgement cleared) only when a later forecast raises the severity above `acknowledged_severity`. Flapping between warning and critical after an acknowledgement at critical does not reopen it.
+
 ### `POST /alerts/{alert_id}/ack`
 
-No body fields are needed (send `{}` or nothing).
+Body: `{"expected_severity": "warning" | "critical"}`, required: the severity the user saw when they decided to acknowledge. Unknown fields, a missing or other value (wrong case included) are a 400 `invalid_request`.
 
 | Status | Meaning |
 |---|---|
-| 200 | The alert is `acknowledged`. Repeating the call returns the same alert and keeps the first acknowledger and timestamp; it writes no second audit row. |
+| 200 | The alert is `acknowledged` at the severity it had. Repeating the call returns the same alert and keeps the first acknowledger, timestamp and severity, whatever `expected_severity` says; it writes no second audit row. |
+| 400 | `invalid_request`: the body is missing, malformed or has an invalid `expected_severity`. |
 | 403 | The caller is a viewer. The denial is audited. |
 | 404 | Unknown business, not a member, an unknown alert id, a malformed alert id, or an alert that belongs to another business (all the same body). |
 | 409 | `conflict`: the alert is already `resolved`. |
+| 409 | `severity_changed`: the alert is open and its severity is no longer `expected_severity`. Nothing was changed or audited. `error.details.alert` holds the alert as it is now; show it and ask again. |
 
 ## Charts
 

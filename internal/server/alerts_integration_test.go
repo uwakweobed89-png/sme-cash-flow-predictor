@@ -17,7 +17,10 @@ type alertBody struct {
 	Status         string  `json:"status"`
 	AcknowledgedBy *string `json:"acknowledged_by"`
 	AcknowledgedAt *string `json:"acknowledged_at"`
-	Summary        string  `json:"summary"`
+	Severity       string  `json:"severity"`
+	// AcknowledgedSeverity is the severity the acknowledger saw.
+	AcknowledgedSeverity *string `json:"acknowledged_severity"`
+	Summary              string  `json:"summary"`
 }
 
 func alertsPath(biz string) string { return apiBase + "/" + biz + "/alerts" }
@@ -109,13 +112,16 @@ func TestAckWritesAuditRow(t *testing.T) {
 	biz := createBusiness(t, owner)
 	alert := hn.seedAlert(biz, "open")
 
-	rec := owner.do("POST", ackPath(biz, alert), map[string]any{})
+	rec := owner.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "warning"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("ack = %d %s", rec.Code, rec.Body.String())
 	}
 	got := decodeAlert(t, rec)
 	if got.ID != alert || got.Status != "acknowledged" || got.AcknowledgedBy == nil || *got.AcknowledgedBy != owner.userID.String() || got.AcknowledgedAt == nil {
 		t.Fatalf("acked alert %+v", got)
+	}
+	if got.AcknowledgedSeverity == nil || *got.AcknowledgedSeverity != "warning" {
+		t.Fatalf("acknowledged_severity %v, want warning", got.AcknowledgedSeverity)
 	}
 	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND user_id = $2 AND entity_type = 'alert' AND entity_id = $3 AND action = 'acknowledge_alert' AND result = 'allowed'`, biz, owner.userID, alert); n != 1 {
 		t.Fatalf("allowed audit rows %d, want 1", n)
@@ -129,11 +135,11 @@ func TestAckIsIdempotentAndKeepsFirstAcknowledger(t *testing.T) {
 	addMember(t, owner, biz, accountant, "accountant")
 	alert := hn.seedAlert(biz, "open")
 
-	first := owner.do("POST", ackPath(biz, alert), map[string]any{})
+	first := owner.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "warning"})
 	if first.Code != http.StatusOK {
 		t.Fatalf("first ack = %d %s", first.Code, first.Body.String())
 	}
-	second := accountant.do("POST", ackPath(biz, alert), map[string]any{})
+	second := accountant.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "warning"})
 	if second.Code != http.StatusOK {
 		t.Fatalf("second ack = %d %s, want 200", second.Code, second.Body.String())
 	}
@@ -153,7 +159,7 @@ func TestAckByViewerIs403WithDeniedAudit(t *testing.T) {
 	addMember(t, owner, biz, viewer, "viewer")
 	alert := hn.seedAlert(biz, "open")
 
-	rec := viewer.do("POST", ackPath(biz, alert), map[string]any{})
+	rec := viewer.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "warning"})
 	if rec.Code != http.StatusForbidden || decodeEnvelope(t, rec).Error.Code != "forbidden" {
 		t.Fatalf("viewer ack = %d %s, want 403", rec.Code, rec.Body.String())
 	}
@@ -171,7 +177,7 @@ func TestAckResolvedAlertIs409(t *testing.T) {
 	biz := createBusiness(t, owner)
 	alert := hn.seedAlert(biz, "resolved")
 
-	rec := owner.do("POST", ackPath(biz, alert), map[string]any{})
+	rec := owner.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "warning"})
 	if rec.Code != http.StatusConflict || decodeEnvelope(t, rec).Error.Code != "conflict" {
 		t.Fatalf("ack resolved = %d %s, want 409 conflict", rec.Code, rec.Body.String())
 	}
@@ -184,9 +190,9 @@ func TestAckMalformedAlertIdIs404(t *testing.T) {
 	hn := setup(t)
 	owner := hn.newClient()
 	biz := createBusiness(t, owner)
-	unknown := owner.do("POST", ackPath(biz, uuid.NewString()), map[string]any{})
+	unknown := owner.do("POST", ackPath(biz, uuid.NewString()), map[string]any{"expected_severity": "warning"})
 	for _, id := range []string{"not-a-uuid", "123", "%00"} {
-		rec := owner.do("POST", ackPath(biz, id), map[string]any{})
+		rec := owner.do("POST", ackPath(biz, id), map[string]any{"expected_severity": "warning"})
 		if rec.Code != http.StatusNotFound || withoutRequestID(rec.Body.String()) != withoutRequestID(unknown.Body.String()) {
 			t.Errorf("ack %q = %d %s, want the unknown-id 404 %s", id, rec.Code, rec.Body.String(), unknown.Body.String())
 		}
@@ -200,11 +206,11 @@ func TestAckAnotherBusinessAlertIs404AndChangesNothing(t *testing.T) {
 	bobAlert := hn.seedAlert(bobBiz, "open")
 	auditBefore := hn.count(`SELECT count(*) FROM audit_events`)
 
-	unknown := alice.do("POST", ackPath(aliceBiz, uuid.NewString()), map[string]any{})
+	unknown := alice.do("POST", ackPath(aliceBiz, uuid.NewString()), map[string]any{"expected_severity": "warning"})
 	if unknown.Code != http.StatusNotFound {
 		t.Fatalf("unknown id = %d, want 404", unknown.Code)
 	}
-	rec := alice.do("POST", ackPath(aliceBiz, bobAlert), map[string]any{})
+	rec := alice.do("POST", ackPath(aliceBiz, bobAlert), map[string]any{"expected_severity": "warning"})
 	if rec.Code != http.StatusNotFound || withoutRequestID(rec.Body.String()) != withoutRequestID(unknown.Body.String()) {
 		t.Fatalf("other business alert = %d %s, want exactly the unknown-id body %s", rec.Code, rec.Body.String(), unknown.Body.String())
 	}
@@ -213,5 +219,60 @@ func TestAckAnotherBusinessAlertIs404AndChangesNothing(t *testing.T) {
 	}
 	if hn.count(`SELECT count(*) FROM audit_events`) != auditBefore {
 		t.Error("a cross-business ack wrote audit rows")
+	}
+}
+
+func TestAckRequiresAValidExpectedSeverity(t *testing.T) {
+	hn := setup(t)
+	owner := hn.newClient()
+	biz := createBusiness(t, owner)
+	alert := hn.seedAlert(biz, "open")
+
+	bodies := map[string]any{
+		"no body":         nil,
+		"empty object":    map[string]any{},
+		"empty severity":  map[string]any{"expected_severity": ""},
+		"unknown value":   map[string]any{"expected_severity": "info"},
+		"wrong case":      map[string]any{"expected_severity": "WARNING"},
+		"wrong type":      map[string]any{"expected_severity": 1},
+		"unknown field":   map[string]any{"expected_severity": "warning", "status": "resolved"},
+		"misspelled name": map[string]any{"severity": "warning"},
+	}
+	for name, body := range bodies {
+		rec := owner.do("POST", ackPath(biz, alert), body)
+		if rec.Code != http.StatusBadRequest || decodeEnvelope(t, rec).Error.Code != "invalid_request" {
+			t.Errorf("%s: ack = %d %s, want 400 invalid_request", name, rec.Code, rec.Body.String())
+		}
+	}
+	if n := hn.count(`SELECT count(*) FROM alerts WHERE id = $1 AND status = 'open' AND acknowledged_by IS NULL`, alert); n != 1 {
+		t.Error("a rejected body changed the alert")
+	}
+	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'acknowledge_alert'`, biz); n != 0 {
+		t.Errorf("%d audit rows after rejected bodies, want 0", n)
+	}
+}
+
+func TestAckWithOutdatedSeverityIs409WithTheCurrentAlert(t *testing.T) {
+	hn := setup(t)
+	owner := hn.newClient()
+	biz := createBusiness(t, owner)
+	alert := hn.seedAlert(biz, "open") // severity warning
+
+	rec := owner.do("POST", ackPath(biz, alert), map[string]any{"expected_severity": "critical"})
+	env := decodeEnvelope(t, rec)
+	if rec.Code != http.StatusConflict || env.Error.Code != "severity_changed" {
+		t.Fatalf("ack = %d %s, want 409 severity_changed", rec.Code, rec.Body.String())
+	}
+	var details struct {
+		Alert alertBody `json:"alert"`
+	}
+	if err := json.Unmarshal(env.Error.Details, &details); err != nil || details.Alert.ID != alert || details.Alert.Severity != "warning" || details.Alert.Status != "open" {
+		t.Fatalf("details %s (%v), want the current open warning alert", env.Error.Details, err)
+	}
+	if n := hn.count(`SELECT count(*) FROM alerts WHERE id = $1 AND status = 'open' AND acknowledged_by IS NULL AND acknowledged_severity IS NULL`, alert); n != 1 {
+		t.Error("a refused ack changed the alert")
+	}
+	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'acknowledge_alert'`, biz); n != 0 {
+		t.Errorf("%d audit rows after a refused ack, want 0", n)
 	}
 }
