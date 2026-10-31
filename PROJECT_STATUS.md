@@ -241,3 +241,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## m5b Neon check output seen (owner pasted, 2026-10-31)
 - Pasted output of scripts/neon-check.sh: queries POOLED, migrations DIRECT, boot 8s, goose "no migrations to run. current version: 8", 15 passed, 0 failed. Alert was already acknowledged, so the ack step took the idempotent path (open to acknowledged and the 409 are NOT exercised on Neon).
 - Inference, not observed: my local run applied nothing, so migration 00008 had already been applied to Neon before it. The only other process that migrates this database is the Render service, so Render most likely ran a build containing 00008 (19f1d75). Confirm in the Render Events tab.
+
+## Session end (2026-10-31, later)
+- Flutter 3.47.9 (stable, Dart 3.13.7) cloned to C:\src\flutter and added to the user PATH at the owner's request (observed: `flutter --version`, `flutter doctor`). Nothing is in the repo yet; no `mobile/` folder.
+- `flutter doctor`: Flutter OK. Android toolchain NOT ready: Android SDK 36 present, cmdline-tools missing, licenses not accepted. Chrome not found (optional, use web-server). Visual Studio incomplete (not needed). C: had 19.5 GB free afterwards.
+- Owner has an Android phone; USB debugging not yet enabled (unverified).
+- Neon check output seen: 15 of 15 passed, goose at version 8 (see the section above). Render redeploy of 19f1d75 inferred, not confirmed in the Events tab.
+- Next action: owner installs cmdline-tools in Android Studio SDK Manager, runs `flutter doctor --android-licenses`, enables USB debugging, pastes `flutter doctor`. Then answer the M6 owner decisions (package table, app id) and start Task 1. Local commits a673519 and 685a09c are NOT pushed.

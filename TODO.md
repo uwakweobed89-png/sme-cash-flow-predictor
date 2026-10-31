@@ -191,3 +191,10 @@ Test weaknesses to fix:
 - [ ] Measure Render cold start (no traffic for 15+ minutes, then run scripts/live-check.sh)
 - [ ] Verify Render's X-Forwarded-For behaviour before setting TRUST_PROXY=true
 - [ ] Boot-time cross-check that the verifier's issuer matches a token-free source (for example the JWKS or discovery document), so a wrong SUPABASE_URL fails at boot instead of rejecting every user
+
+## M6 setup (2026-10-31)
+- [x] Flutter SDK installed at C:\src\flutter (3.47.9)
+- [ ] Owner: Android cmdline-tools, `flutter doctor --android-licenses`, USB debugging on the phone, paste `flutter doctor`
+- [ ] Owner decisions: package table, Android app id and name, empty-state action, Task 2 token proposal
+- [ ] Confirm in the Render Events tab that 19f1d75 deployed
+- [ ] Push local docs commits (a673519, 685a09c) with the owner's go-ahead
