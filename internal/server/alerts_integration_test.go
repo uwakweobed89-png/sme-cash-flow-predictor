@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -274,5 +275,33 @@ func TestAckWithOutdatedSeverityIs409WithTheCurrentAlert(t *testing.T) {
 	}
 	if n := hn.count(`SELECT count(*) FROM audit_events WHERE business_id = $1 AND action = 'acknowledge_alert'`, biz); n != 0 {
 		t.Errorf("%d audit rows after a refused ack, want 0", n)
+	}
+}
+
+func TestAckRejectsMalformedRawBodies(t *testing.T) {
+	hn := setup(t)
+	owner := hn.newClient()
+	biz := createBusiness(t, owner)
+	alert := hn.seedAlert(biz, "open")
+
+	raws := map[string]string{
+		"null":          `null`,
+		"empty":         ``,
+		"trailing data": `{"expected_severity":"warning"}{}`,
+		"not json":      `warning`,
+		"array":         `["warning"]`,
+	}
+	for name, raw := range raws {
+		rec := owner.raw("POST", ackPath(biz, alert), strings.NewReader(raw))
+		if rec.Code != http.StatusBadRequest || decodeEnvelope(t, rec).Error.Code != "invalid_request" {
+			t.Errorf("%s: ack = %d %s, want 400 invalid_request", name, rec.Code, rec.Body.String())
+		}
+	}
+	big := `{"expected_severity":"` + strings.Repeat("a", 1<<21) + `"}`
+	if rec := owner.raw("POST", ackPath(biz, alert), strings.NewReader(big)); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized body = %d, want 413", rec.Code)
+	}
+	if n := hn.count(`SELECT count(*) FROM alerts WHERE id = $1 AND status = 'open' AND acknowledged_by IS NULL`, alert); n != 1 {
+		t.Error("a rejected body changed the alert")
 	}
 }

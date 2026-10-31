@@ -37,6 +37,7 @@ Body: `{"expected_severity": "warning" | "critical"}`, required: the severity th
 | 200 | The alert is `acknowledged` at the severity it had. Repeating the call returns the same alert and keeps the first acknowledger, timestamp and severity, whatever `expected_severity` says; it writes no second audit row. |
 | 400 | `invalid_request`: the body is missing, malformed or has an invalid `expected_severity`. |
 | 403 | The caller is a viewer. The denial is audited. |
+| 413 | `payload_too_large`: the body is over 1 MiB. |
 | 404 | Unknown business, not a member, an unknown alert id, a malformed alert id, or an alert that belongs to another business (all the same body). |
 | 409 | `conflict`: the alert is already `resolved`. |
 | 409 | `severity_changed`: the alert is open and its severity is no longer `expected_severity`. Nothing was changed or audited. `error.details.alert` holds the alert as it is now; show it and ask again. |

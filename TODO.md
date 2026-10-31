@@ -176,6 +176,7 @@ Test weaknesses to fix:
 ## From the M5 alerts re-review (2026-10-29)
 - [x] (2026-10-31, branch m5b-alert-ack, not merged) Acknowledge carries `expected_severity` and returns 409 `severity_changed`; reopen only above the acknowledged severity (plan: docs/superpowers/plans/2026-10-31-alert-ack-severity-and-sticky-ack.md)
 - [ ] m5b-alert-ack: reviewer pass, owner Neon check of migration 00008 (backfill of the acknowledged demo alert), then merge and push on the owner's go-ahead
+- [ ] m5b reviewer (Sonnet, 2026-10-31, read-only, ran nothing): no blocking findings. Open: concurrency test for ack against EvaluateRun (hold the business lock in one tx, ack in another); `scripts/neon-check.sh` will likely hit the idempotent branch on Neon because the demo alert is already acknowledged (the backfill makes it so), so it does not exercise open to acknowledged or the 409; the script also depends on list order for `.[0]`; ack with an empty body or `{}` is now a 400 (breaking, no other known caller)
 - [ ] Resolve-boundary flapping (balance bouncing across the reserve opens a fresh alert each time) left out on purpose; revisit with real data
 - [ ] Concurrency tests: evaluator versus ack, evaluator versus evaluator, and the FOR NO KEY UPDATE lock
 
