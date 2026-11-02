@@ -492,7 +492,7 @@ void main() {
     });
   }
 
-  testWidgets('each slide has a tinted stage, a marked title and chips', (
+  testWidgets('each slide has a tinted stage and a marked title', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
@@ -503,7 +503,7 @@ void main() {
       find.byKey(const Key('onboarding-stage-0')),
     );
     expect(
-      (stage.decoration as BoxDecoration).color,
+      (stage.decoration as ShapeDecoration).color,
       onboardingSlides.first.stageColor,
     );
 
@@ -515,15 +515,19 @@ void main() {
     );
     expect(marked.single.text, 'cash position');
 
-    // Chips under the text.
-    for (final label in ['Balance', 'Money in', 'Money out']) {
-      expect(find.text(label), findsOneWidget);
+    // The pill labels that used to sit under the text are gone.
+    for (final label in [
+      'Balance',
+      'Money in',
+      'Money out',
+      'By category',
+      'Next 30 days',
+    ]) {
+      expect(find.text(label), findsNothing);
     }
   });
 
-  testWidgets('every slide has its own tint, marker phrase and chips', (
-    tester,
-  ) async {
+  testWidgets('every slide has its own tint and marker phrase', (tester) async {
     final tints = onboardingSlides.map((slide) => slide.stageColor).toSet();
     expect(tints.length, onboardingSlides.length);
     for (final slide in onboardingSlides) {
@@ -532,7 +536,6 @@ void main() {
         isTrue,
         reason: slide.title,
       );
-      expect(slide.chips, isNotEmpty);
       expect(slide.accents.length, 2);
     }
   });
@@ -569,6 +572,52 @@ void main() {
       tester.getTopLeft(find.byKey(const Key('onboarding-accent-0-0'))),
       first,
     );
+  });
+
+  testWidgets('the stage runs edge to edge under the status bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+
+    final stage = tester.getRect(find.byKey(const Key('onboarding-stage-0')));
+    // It reaches past both screen edges and the top, so it fills the width
+    // and sits under the status bar.
+    expect(stage.left, lessThanOrEqualTo(0));
+    expect(stage.right, greaterThanOrEqualTo(390));
+    expect(stage.top, lessThanOrEqualTo(0));
+
+    // The badge and the picture start below the status bar.
+    final badge = tester.getRect(find.text('Cash position'));
+    expect(badge.top, greaterThanOrEqualTo(47));
+    final picture = tester.getRect(find.byKey(const Key('onboarding-image-0')));
+    expect(picture.top, greaterThanOrEqualTo(47));
+
+    // The buttons sit in the bottom bar, above the home indicator.
+    final skip = tester.getRect(find.byKey(const Key('onboarding-skip')));
+    expect(skip.bottom, lessThanOrEqualTo(844 - 34));
+    final next = tester.getRect(find.byKey(const Key('onboarding-next')));
+    expect(next.top, greaterThan(844 / 2));
+  });
+
+  testWidgets('the picture gets most of the room on a tall phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+    final stage = tester.getRect(find.byKey(const Key('onboarding-stage-0')));
+    expect(stage.height, greaterThan(300));
+    expect(stage.height, lessThan(844 * 0.6));
   });
 
   testWidgets('the dots move to a slide when tapped', (tester) async {

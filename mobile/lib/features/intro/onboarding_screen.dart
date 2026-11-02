@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/intro/onboarding_slides.dart';
 import 'package:solvix/features/intro/splash_shapes.dart';
@@ -11,12 +12,17 @@ const AppTokens _tokens = AppTokens.light;
 const Duration _slideDuration = Duration(milliseconds: 500);
 const Curve _slideCurve = Cubic(0.22, 1, 0.36, 1);
 const Duration _floatPeriod = Duration(milliseconds: 3200);
-const double _stageRadius = 28;
+const double _stageCorner = 36;
 const double _buttonRadius = 16;
+
+/// The picture stage takes this share of the slide area, within limits.
+const double _stageShare = 0.56;
+const double _stageMinHeight = 260;
+const double _stageMaxHeight = 460;
 
 /// How far a slide that is not in view sits back, as a share of its size and
 /// of its opacity. A slide grows to full size as it slides into view.
-const double _sitBackScale = 0.1;
+const double _sitBackScale = 0.05;
 const double _sitBackOpacity = 0.6;
 
 /// The picture on a slide that is not in view rests at this share of its
@@ -24,8 +30,9 @@ const double _sitBackOpacity = 0.6;
 const double _restingImageScale = 0.7;
 const Duration _imagePopDuration = Duration(milliseconds: 700);
 
-/// Three swipeable slides on the paper background, ending at sign-in.
-/// [onFinish] runs for the Skip button and for the last button.
+/// Three swipeable slides, ending at sign-in. The picture stage runs edge to
+/// edge under the status bar; the buttons sit in a bar at the bottom, in
+/// reach of a thumb. [onFinish] runs for Skip and for the last button.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({required this.onFinish, super.key});
 
@@ -74,118 +81,125 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _divider() => Divider(
-    color: _tokens.ink.withValues(alpha: 0.1),
-    thickness: 2,
-    height: 2,
-  );
-
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    return Scaffold(
-      body: DotGrid(
-        child: SafeArea(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        body: DotGrid(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Padding(
-                padding: EdgeInsets.all(spacing.s2),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: PageView.builder(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _controller,
+                      itemCount: onboardingSlides.length,
+                      onPageChanged: (value) => setState(() => _index = value),
+                      itemBuilder: (context, position) => _SlideView(
+                        slide: onboardingSlides[position],
+                        position: position,
+                        active: position == _index,
                         controller: _controller,
-                        itemCount: onboardingSlides.length,
-                        onPageChanged: (value) =>
-                            setState(() => _index = value),
-                        itemBuilder: (context, position) => _SlideView(
-                          slide: onboardingSlides[position],
-                          position: position,
-                          active: position == _index,
-                          controller: _controller,
-                          float: _float,
-                        ),
+                        float: _float,
                       ),
                     ),
-                    _divider(),
-                    SizedBox(height: spacing.s2),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _Dots(
-                          count: onboardingSlides.length,
-                          index: _index,
-                          onSelect: _go,
-                        ),
-                        Text(
-                          '${_index + 1} / ${onboardingSlides.length}',
-                          style: TextStyle(
-                            fontFamily: _tokens.type.figureFamily,
-                            fontWeight: FontWeight.w800,
-                            color: _tokens.slate,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: spacing.s2),
-                    Row(
-                      children: [
-                        if (_index > 0) ...[
-                          HardButton(
-                            label: 'Back',
-                            variant: HardButtonVariant.secondary,
-                            leadingIcon: Icons.arrow_back,
-                            radius: _buttonRadius,
-                            shadowOffset: _tokens.shadows.card,
-                            onPressed: () => _go(_index - 1),
-                          ),
-                          SizedBox(width: spacing.s1),
-                        ],
-                        Expanded(
-                          child: HardButton(
-                            key: const Key('onboarding-next'),
-                            label: _isLast
-                                ? 'Get started and sign in'
-                                : 'Next step',
-                            variant: _isLast
-                                ? HardButtonVariant.leaf
-                                : HardButtonVariant.sky,
-                            trailingIcon: Icons.arrow_forward,
-                            radius: _buttonRadius,
-                            shadowOffset: _tokens.shadows.card,
-                            onPressed: _isLast
-                                ? widget.onFinish
-                                : () => _go(_index + 1),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: spacing.s1),
-                    // Skip is a button under Next. On the last slide the
-                    // green button already finishes, so Skip makes way and
-                    // keeps its space.
-                    SizedBox(
-                      height: spacing.s6 + spacing.hairline,
-                      child: _isLast
-                          ? null
-                          : Row(
-                              children: [
-                                Expanded(
-                                  child: HardButton(
-                                    key: const Key('onboarding-skip'),
-                                    label: 'Skip',
-                                    variant: HardButtonVariant.secondary,
-                                    radius: _buttonRadius,
-                                    shadowOffset: _tokens.shadows.card,
-                                    onPressed: widget.onFinish,
-                                  ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        spacing.s2 + spacing.hairline,
+                        spacing.s1,
+                        spacing.s2 + spacing.hairline,
+                        spacing.s1,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _Dots(
+                                count: onboardingSlides.length,
+                                index: _index,
+                                onSelect: _go,
+                              ),
+                              Text(
+                                '${_index + 1} / ${onboardingSlides.length}',
+                                style: TextStyle(
+                                  fontFamily: _tokens.type.figureFamily,
+                                  fontWeight: FontWeight.w800,
+                                  color: _tokens.slate,
                                 ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: spacing.s1 + spacing.hairline),
+                          Row(
+                            children: [
+                              if (_index > 0) ...[
+                                HardButton(
+                                  label: 'Back',
+                                  variant: HardButtonVariant.secondary,
+                                  leadingIcon: Icons.arrow_back,
+                                  radius: _buttonRadius,
+                                  shadowOffset: _tokens.shadows.card,
+                                  onPressed: () => _go(_index - 1),
+                                ),
+                                SizedBox(width: spacing.s1),
                               ],
-                            ),
+                              Expanded(
+                                child: HardButton(
+                                  key: const Key('onboarding-next'),
+                                  label: _isLast
+                                      ? 'Get started and sign in'
+                                      : 'Next step',
+                                  variant: _isLast
+                                      ? HardButtonVariant.leaf
+                                      : HardButtonVariant.sky,
+                                  trailingIcon: Icons.arrow_forward,
+                                  radius: _buttonRadius,
+                                  shadowOffset: _tokens.shadows.card,
+                                  onPressed: _isLast
+                                      ? widget.onFinish
+                                      : () => _go(_index + 1),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: spacing.s1),
+                          // Skip is a button under Next. On the last slide
+                          // the green button already finishes, so Skip makes
+                          // way and keeps its space.
+                          SizedBox(
+                            height: spacing.s6 + spacing.hairline,
+                            child: _isLast
+                                ? null
+                                : Row(
+                                    children: [
+                                      Expanded(
+                                        child: HardButton(
+                                          key: const Key('onboarding-skip'),
+                                          label: 'Skip',
+                                          variant: HardButtonVariant.secondary,
+                                          radius: _buttonRadius,
+                                          shadowOffset: _tokens.shadows.card,
+                                          onPressed: widget.onFinish,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -222,149 +236,190 @@ class _SlideView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    // The scale and the fade follow the swipe itself.
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, child) {
-        final distance = _distance();
-        return Opacity(
-          opacity: 1 - _sitBackOpacity * distance,
-          child: Transform.scale(
-            key: Key('onboarding-slide-$position'),
-            scale: 1 - _sitBackScale * distance,
-            child: child,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stageHeight = (constraints.maxHeight * _stageShare).clamp(
+          _stageMinHeight,
+          _stageMaxHeight,
+        );
+        // The scale and the fade follow the swipe itself.
+        return AnimatedBuilder(
+          animation: controller,
+          builder: (context, child) {
+            final distance = _distance();
+            return Opacity(
+              opacity: 1 - _sitBackOpacity * distance,
+              child: Transform.scale(
+                key: Key('onboarding-slide-$position'),
+                scale: 1 - _sitBackScale * distance,
+                child: child,
+              ),
+            );
+          },
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Stage(
+                  slide: slide,
+                  position: position,
+                  active: active,
+                  float: float,
+                  height: stageHeight,
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    spacing.s3,
+                    spacing.s3 + spacing.hairline,
+                    spacing.s3,
+                    spacing.s2,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Title(title: slide.title, highlight: slide.highlight),
+                      SizedBox(height: spacing.s1 + spacing.hairline),
+                      Text(
+                        slide.subtitle,
+                        style: TextStyle(
+                          color: _tokens.slate,
+                          fontSize: 16,
+                          height: 1.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
-      child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(vertical: spacing.s1),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Stage(
-              slide: slide,
-              position: position,
-              active: active,
-              float: float,
-            ),
-            SizedBox(height: spacing.s3),
-            _Title(title: slide.title, highlight: slide.highlight),
-            SizedBox(height: spacing.s1),
-            Text(
-              slide.subtitle,
-              style: TextStyle(
-                color: _tokens.slate,
-                fontSize: 15,
-                height: 1.5,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            SizedBox(height: spacing.s2),
-            Wrap(
-              spacing: spacing.s1,
-              runSpacing: spacing.s1,
-              children: [
-                for (final chip in slide.chips) _FeatureChip(chip: chip),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
 
-/// The picture on a tinted stage, with a badge and two shapes that float.
+/// The picture on a tinted stage that runs edge to edge under the status
+/// bar, with rounded bottom corners and a hard shadow below. The badge and
+/// two floating shapes sit on it.
 class _Stage extends StatelessWidget {
   const _Stage({
     required this.slide,
     required this.position,
     required this.active,
     required this.float,
+    required this.height,
   });
 
   final OnboardingSlide slide;
   final int position;
   final bool active;
   final Animation<double> float;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    return DecoratedBox(
-      key: Key('onboarding-stage-$position'),
-      decoration: BoxDecoration(
-        color: slide.stageColor,
-        borderRadius: BorderRadius.circular(_stageRadius),
-        border: Border.all(color: _tokens.ink, width: _tokens.outline),
-        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.card + 1),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_stageRadius - _tokens.outline),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: _StageDots()),
-            Padding(
-              padding: EdgeInsets.all(spacing.s2),
-              child: AspectRatio(
-                aspectRatio: 4 / 3.3,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: _restingImageScale,
-                    end: active ? 1.0 : _restingImageScale,
+    final top = MediaQuery.paddingOf(context).top;
+    const corner = Radius.circular(_stageCorner);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // The outline and the sides sit just past the screen edge, so only
+          // the bottom edge shows.
+          Positioned(
+            left: -6,
+            right: -6,
+            top: -6,
+            bottom: 0,
+            child: DecoratedBox(
+              key: Key('onboarding-stage-$position'),
+              decoration: ShapeDecoration(
+                color: slide.stageColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: const BorderRadius.vertical(bottom: corner),
+                  side: BorderSide(color: _tokens.ink, width: _tokens.outline),
+                ),
+                shadows: [
+                  BoxShadow(
+                    color: _tokens.ink,
+                    offset: Offset(0, spacing.hairline + 2),
                   ),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : _imagePopDuration,
-                  curve: Curves.easeOutBack,
-                  builder: (context, scale, child) => Transform.scale(
-                    key: Key('onboarding-image-$position'),
-                    scale: scale,
-                    child: child,
-                  ),
-                  child: Image.asset(
-                    slide.image,
-                    fit: BoxFit.contain,
-                    semanticLabel: slide.imageDescription,
-                    errorBuilder: (context, error, stack) => Center(
-                      child: Text(
-                        slide.title,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
+                ],
+              ),
+              child: const ClipRRect(
+                borderRadius: BorderRadius.vertical(bottom: corner),
+                child: SizedBox.expand(child: _StageDots()),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                spacing.s3,
+                top + spacing.s6,
+                spacing.s3,
+                spacing.s3,
+              ),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                  begin: _restingImageScale,
+                  end: active ? 1.0 : _restingImageScale,
+                ),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : _imagePopDuration,
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) => Transform.scale(
+                  key: Key('onboarding-image-$position'),
+                  scale: scale,
+                  child: child,
+                ),
+                child: Image.asset(
+                  slide.image,
+                  fit: BoxFit.contain,
+                  semanticLabel: slide.imageDescription,
+                  errorBuilder: (context, error, stack) => Center(
+                    child: Text(
+                      slide.title,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              top: spacing.s2,
-              left: spacing.s2,
-              child: _Badge(label: slide.badge, color: slide.badgeColor),
+          ),
+          Positioned(
+            top: top + spacing.s2,
+            left: spacing.s3,
+            child: _Badge(label: slide.badge, color: slide.badgeColor),
+          ),
+          Positioned(
+            top: top + spacing.s6 + spacing.s1,
+            right: spacing.s3,
+            child: _Floating(
+              shapeKey: Key('onboarding-accent-$position-0'),
+              kind: slide.accents[0],
+              float: float,
+              phase: 0,
+              scale: 1.5,
             ),
-            Positioned(
-              top: spacing.s3 + spacing.s1,
-              right: spacing.s2,
-              child: _Floating(
-                shapeKey: Key('onboarding-accent-$position-0'),
-                kind: slide.accents[0],
-                float: float,
-                phase: 0,
-                scale: 1.5,
-              ),
+          ),
+          Positioned(
+            bottom: spacing.s4,
+            left: spacing.s3,
+            child: _Floating(
+              shapeKey: Key('onboarding-accent-$position-1'),
+              kind: slide.accents[1],
+              float: float,
+              phase: 0.5,
+              scale: 1.4,
             ),
-            Positioned(
-              bottom: spacing.s3,
-              left: spacing.s2,
-              child: _Floating(
-                shapeKey: Key('onboarding-accent-$position-1'),
-                kind: slide.accents[1],
-                float: float,
-                phase: 0.5,
-                scale: 1.4,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -443,7 +498,7 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context).textTheme.headlineMedium
-        ?.copyWith(fontWeight: FontWeight.w900, height: 1.25);
+        ?.copyWith(fontSize: 30, fontWeight: FontWeight.w900, height: 1.25);
     final at = title.indexOf(highlight);
     if (highlight.isEmpty || at < 0) return Text(title, style: base);
     return Text.rich(
@@ -457,48 +512,6 @@ class _Title extends StatelessWidget {
           ),
           TextSpan(text: title.substring(at + highlight.length)),
         ],
-      ),
-    );
-  }
-}
-
-class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.chip});
-
-  final OnboardingChip chip;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: _tokens.card,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _tokens.ink, width: _tokens.outline),
-        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: _tokens.spacing.s1 + _tokens.spacing.hairline,
-          vertical: _tokens.spacing.hairline + 2,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(chip.icon, size: 16, color: _tokens.ink),
-            SizedBox(width: _tokens.spacing.hairline + 2),
-            Flexible(
-              child: Text(
-                chip.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
