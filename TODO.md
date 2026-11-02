@@ -208,3 +208,16 @@ Test weaknesses to fix:
 - [ ] Check how the bundled fonts and the wght axis render on the phone
 - [ ] Change application id from com.example.solvix before any Play release
 - [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
+
+## M6 progress (2026-11-02, later)
+- [x] Task 4 (sign-in and shell), splash, onboarding, sign-in look on m6-flutter-app
+- [ ] Owner: faster network or hotspot so Gradle finishes, then run the app on the Redmi and check fonts, secure session storage and a real sign-in
+- [ ] Owner: confirm sign-in works from the app (or send the error text); watch the splash and onboarding on the phone
+- [ ] Flatten the login's phone-shaped panel to match onboarding (owner has not decided)
+- [ ] Task 5 (business selection and demo business), then Tasks 6 to 8 per docs/superpowers/plans/2026-10-31-m6-flutter-app.md
+- [ ] Add splash, onboarding and login tasks to the M6 plan document
+- [ ] Owner sign-off on the onboarding copy and the splash card text
+- [ ] Mutation-check the splash coin no-squeeze test and the animation timing tests
+- [ ] Pin the mobile CI flutter-action to a SHA, add a mobile/** path filter, push the branch to see CI run
+- [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
+
