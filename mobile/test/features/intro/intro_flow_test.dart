@@ -502,10 +502,13 @@ void main() {
     final stage = tester.widget<DecoratedBox>(
       find.byKey(const Key('onboarding-stage-0')),
     );
-    expect(
-      (stage.decoration as ShapeDecoration).color,
-      onboardingSlides.first.stageColor,
-    );
+    // The middle of the stage is the slide's own tint; its edges blend toward
+    // the neighbouring slide.
+    final gradient =
+        (stage.decoration as ShapeDecoration).gradient! as LinearGradient;
+    final own = onboardingSlides.first.stageColor;
+    final edges = stageEdges(0);
+    expect(gradient.colors, [edges.$1, own, own, edges.$2]);
 
     // The key phrase sits on a yellow marker.
     final title = tester.widget<Text>(find.text('See your cash position'));
@@ -666,6 +669,57 @@ void main() {
     // The stage fills the room the text and buttons leave.
     final stage = tester.getRect(find.byKey(const Key('onboarding-stage-0')));
     expect(stage.height, greaterThan(400));
+  });
+
+  test('neighbouring stages meet in the same colour, so tints blend', () {
+    for (var slide = 0; slide < onboardingSlides.length - 1; slide++) {
+      expect(
+        stageEdges(slide).$2,
+        stageEdges(slide + 1).$1,
+        reason: 'slide $slide meets slide ${slide + 1}',
+      );
+    }
+    // The outer edges keep their own tint.
+    expect(stageEdges(0).$1, onboardingSlides.first.stageColor);
+    expect(stageEdges(2).$2, onboardingSlides.last.stageColor);
+  });
+
+  test('a shared edge sits between the two tints', () {
+    for (var slide = 0; slide < onboardingSlides.length - 1; slide++) {
+      final a = onboardingSlides[slide].stageColor;
+      final b = onboardingSlides[slide + 1].stageColor;
+      final edge = stageEdges(slide).$2;
+      for (final channel in [
+        (a.r, b.r, edge.r),
+        (a.g, b.g, edge.g),
+        (a.b, b.b, edge.b),
+      ]) {
+        final low = math.min(channel.$1, channel.$2);
+        final high = math.max(channel.$1, channel.$2);
+        expect(channel.$3, inInclusiveRange(low - 1e-6, high + 1e-6));
+      }
+      expect(edge == a || edge == b, isFalse);
+    }
+  });
+
+  testWidgets('every stage shows its blended edges on screen', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+    for (var slide = 0; slide < 3; slide++) {
+      final stage = tester.widget<DecoratedBox>(
+        find.byKey(Key('onboarding-stage-$slide')),
+      );
+      final gradient =
+          (stage.decoration as ShapeDecoration).gradient! as LinearGradient;
+      final edges = stageEdges(slide);
+      expect(gradient.colors.first, edges.$1);
+      expect(gradient.colors.last, edges.$2);
+      if (slide < 2) {
+        await tester.tap(find.byKey(const Key('onboarding-next')));
+        await settle(tester);
+      }
+    }
   });
 
   testWidgets('the dots move to a slide when tapped', (tester) async {

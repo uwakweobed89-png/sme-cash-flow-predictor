@@ -18,6 +18,11 @@ const double _buttonRadius = 16;
 /// The least height the picture stage keeps before the slide scrolls.
 const double _stageMinHeight = 240;
 
+/// Every slide's text block is at least this tall (two title lines and three
+/// subtitle lines), so the stage ends at the same place on every slide.
+const double _titleMinHeight = 30 * 1.25 * 2;
+const double _subtitleMinHeight = 16 * 1.5 * 3;
+
 /// How far a slide that is not in view sits back, as a share of its size and
 /// of its opacity. A slide grows to full size as it slides into view.
 const double _sitBackScale = 0.05;
@@ -283,18 +288,28 @@ class _SlideView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Title(
-                            title: slide.title,
-                            highlight: slide.highlight,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: _titleMinHeight,
+                            ),
+                            child: _Title(
+                              title: slide.title,
+                              highlight: slide.highlight,
+                            ),
                           ),
                           SizedBox(height: spacing.s1),
-                          Text(
-                            slide.subtitle,
-                            style: TextStyle(
-                              color: _tokens.slate,
-                              fontSize: 16,
-                              height: 1.5,
-                              fontWeight: FontWeight.w500,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: _subtitleMinHeight,
+                            ),
+                            child: Text(
+                              slide.subtitle,
+                              style: TextStyle(
+                                color: _tokens.slate,
+                                fontSize: 16,
+                                height: 1.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -332,6 +347,7 @@ class _Stage extends StatelessWidget {
     final spacing = _tokens.spacing;
     final top = MediaQuery.paddingOf(context).top;
     const corner = Radius.circular(_stageCorner);
+    final edges = stageEdges(position);
     return SizedBox.expand(
       child: Stack(
         clipBehavior: Clip.none,
@@ -346,7 +362,15 @@ class _Stage extends StatelessWidget {
             child: DecoratedBox(
               key: Key('onboarding-stage-$position'),
               decoration: ShapeDecoration(
-                color: slide.stageColor,
+                gradient: LinearGradient(
+                  colors: [
+                    edges.$1,
+                    slide.stageColor,
+                    slide.stageColor,
+                    edges.$2,
+                  ],
+                  stops: const [0, 0.3, 0.7, 1],
+                ),
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(bottom: corner),
                 ),

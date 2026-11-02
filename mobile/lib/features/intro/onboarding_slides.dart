@@ -79,3 +79,19 @@ const List<OnboardingSlide> onboardingSlides = <OnboardingSlide>[
         'beside a dashboard with a chart.',
   ),
 ];
+
+/// The colours at the left and right edges of a slide's stage. Each edge is
+/// the midpoint with the neighbouring slide's tint, so two stages always
+/// meet in the same colour while swiping and the tints blend instead of
+/// showing a seam. The first slide's left edge and the last slide's right
+/// edge keep their own tint.
+(Color left, Color right) stageEdges(int position) {
+  final own = onboardingSlides[position].stageColor;
+  final before = position > 0
+      ? Color.lerp(onboardingSlides[position - 1].stageColor, own, 0.5)!
+      : own;
+  final after = position < onboardingSlides.length - 1
+      ? Color.lerp(own, onboardingSlides[position + 1].stageColor, 0.5)!
+      : own;
+  return (before, after);
+}
