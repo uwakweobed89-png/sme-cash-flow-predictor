@@ -19,6 +19,10 @@ const Duration _orbitPeriod = Duration(seconds: 10);
 const double _stage = 300;
 const double _heroSize = 144;
 const double _heroBobReach = 8;
+
+/// How far below the stage centre the ground line is. The logo's shadow and
+/// every other shadow sit on it.
+const double _groundOffset = _heroSize / 2 + 66;
 const double _logoDoneSeconds = 2.6;
 
 /// Card arrives, swells and pops; the logo shoots out; the stickers wobble in.
@@ -220,6 +224,13 @@ class _Stage extends StatelessWidget {
           _Flash(clock: burstClock),
           for (final spec in splashShards)
             _Shard(spec: spec, clock: burstClock),
+          _ObjectShadows(
+            seconds: seconds,
+            float: float,
+            floating: floating,
+            orbit: orbit,
+            orbiting: orbiting,
+          ),
           _FloatingCubes(seconds: seconds, float: float, floating: floating),
           _OrbitingCoins(
             seconds: seconds,
@@ -230,7 +241,7 @@ class _Stage extends StatelessWidget {
           Opacity(
             opacity: logoOpacity.clamp(0.0, 1.0),
             child: Transform.translate(
-              offset: const Offset(0, _heroSize / 2 + 66),
+              offset: const Offset(0, _groundOffset),
               child: Container(
                 key: const Key('splash-ground-shadow'),
                 width: shadowWidth,
@@ -405,7 +416,7 @@ class _Shard extends StatelessWidget {
 
 /// Three small blue cubes drift around the logo on the corners the stickers
 /// leave free. They appear as the logo lands and move on the same smooth
-/// loop.
+/// loop. Their shadows are drawn by [_ObjectShadows] on the ground.
 class _FloatingCubes extends StatelessWidget {
   const _FloatingCubes({
     required this.seconds,
@@ -417,31 +428,46 @@ class _FloatingCubes extends StatelessWidget {
   final double float;
   final bool floating;
 
-  static const List<_CubeSpec> _cubes = <_CubeSpec>[
+  static const List<_CubeSpec> cubes = <_CubeSpec>[
     _CubeSpec(base: Offset(-34, -122), size: 22, tilt: -14, phase: 0.1),
     _CubeSpec(base: Offset(128, -26), size: 16, tilt: 18, phase: 0.45),
     _CubeSpec(base: Offset(-130, 30), size: 12, tilt: 10, phase: 0.75),
   ];
 
+  /// Where a cube is, from the stage centre.
+  static Offset spot(_CubeSpec spec, double float, bool floating) {
+    final drift = floating ? 1.0 : 0.0;
+    return spec.base +
+        Offset(
+          _bob(float, spec.phase + 0.25, 6) * drift,
+          _bob(float, spec.phase, 9) * drift,
+        );
+  }
+
+  static double appearance(double seconds) =>
+      Curves.easeOut.transform(((seconds - 2.2) / 0.8).clamp(0.0, 1.0));
+
   @override
   Widget build(BuildContext context) {
-    final appear = Curves.easeOut.transform(
-      ((seconds - 2.2) / 0.8).clamp(0.0, 1.0),
-    );
+    final appear = appearance(seconds);
     if (appear <= 0) return const SizedBox.shrink();
-    final drift = floating ? 1.0 : 0.0;
     return Opacity(
       opacity: appear,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          for (var index = 0; index < _cubes.length; index++)
-            _Cube(
-              index: index,
-              spec: _cubes[index],
-              float: float,
-              drift: drift,
+          for (var index = 0; index < cubes.length; index++)
+            Transform.translate(
+              offset: spot(cubes[index], float, floating),
+              child: _Cube(
+                index: index,
+                spec: cubes[index],
+                turn:
+                    cubes[index].tilt +
+                    _bob(float, cubes[index].phase + 0.5, 10) *
+                        (floating ? 1.0 : 0.0),
+              ),
             ),
         ],
       ),
@@ -464,59 +490,34 @@ class _CubeSpec {
 }
 
 class _Cube extends StatelessWidget {
-  const _Cube({
-    required this.index,
-    required this.spec,
-    required this.float,
-    required this.drift,
-  });
+  const _Cube({required this.index, required this.spec, required this.turn});
 
   final int index;
   final _CubeSpec spec;
-  final double float;
-  final double drift;
+  final double turn;
 
   @override
   Widget build(BuildContext context) {
-    final sway = _bob(float, spec.phase + 0.25, 6) * drift;
-    final rise = _bob(float, spec.phase, 9) * drift;
-    final turn = spec.tilt + _bob(float, spec.phase + 0.5, 10) * drift;
-    // The shadow stays on the ground while the cube bobs above it: it
-    // shrinks and fades as the cube rises.
-    final height = 1 + rise / 60;
-    return Transform.translate(
-      offset: spec.base + Offset(sway, rise),
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Transform.translate(
-            offset: Offset(0, spec.size / 2 + 28 - rise),
-            child: _GroundShadow(
-              key: Key('splash-cube-shadow-$index'),
-              width: spec.size * 1.3 * height,
-              alpha: 0.18 * height,
-            ),
-          ),
-          Transform.rotate(
-            angle: turn * math.pi / 180,
-            child: Container(
-              key: Key('splash-cube-$index'),
-              width: spec.size,
-              height: spec.size,
-              decoration: BoxDecoration(
-                color: _tokens.sapphireFill,
-                borderRadius: BorderRadius.circular(spec.size * 0.2),
-                border: Border.all(color: _tokens.ink, width: 2),
-              ),
-            ),
-          ),
-        ],
+    return Transform.rotate(
+      angle: turn * math.pi / 180,
+      child: Container(
+        key: Key('splash-cube-$index'),
+        width: spec.size,
+        height: spec.size,
+        decoration: BoxDecoration(
+          color: _tokens.sapphireFill,
+          borderRadius: BorderRadius.circular(spec.size * 0.2),
+          border: Border.all(color: _tokens.ink, width: 2),
+        ),
       ),
     );
   }
 }
 
+/// Gold coins circle the logo on a tilted ring: behind it on the far side,
+/// in front on the near side, rocking gently. The ring runs along the
+/// diagonal the stickers are not on. Their shadows are drawn by
+/// [_ObjectShadows] on the ground.
 class _OrbitingCoins extends StatelessWidget {
   const _OrbitingCoins({
     required this.seconds,
@@ -532,37 +533,46 @@ class _OrbitingCoins extends StatelessWidget {
   /// True draws the coins on the near side, in front of the logo.
   final bool front;
 
-  static const int _count = 3;
+  static const int count = 3;
   static const double _radiusX = 135;
   static const double _radiusY = 48;
   static const double _ringTilt = 35 * math.pi / 180;
   static const double _coinSize = 30;
 
+  /// Where a coin is on its ring, from the stage centre, and how near it is
+  /// to the viewer (-1 far, 1 near).
+  static (Offset, double) spot(int index, double progress) {
+    final angle = 2 * math.pi * (progress + index / count);
+    final depth = math.sin(angle);
+    final ringX = _radiusX * math.cos(angle);
+    final ringY = _radiusY * depth;
+    final x = ringX * math.cos(_ringTilt) - ringY * math.sin(_ringTilt);
+    final y = ringX * math.sin(_ringTilt) + ringY * math.cos(_ringTilt);
+    return (Offset(x, y), depth);
+  }
+
+  static double appearance(double seconds) =>
+      Curves.easeOutBack.transform(((seconds - 2.3) / 0.8).clamp(0.0, 1.0));
+
   @override
   Widget build(BuildContext context) {
-    final appear = Curves.easeOutBack.transform(
-      ((seconds - 2.3) / 0.8).clamp(0.0, 1.0),
-    );
+    final appear = appearance(seconds);
     if (appear <= 0) return const SizedBox.shrink();
     final progress = orbiting ? orbit : 0.0;
     return Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
-        for (var index = 0; index < _count; index++)
+        for (var index = 0; index < count; index++)
           _coin(index, progress, appear),
       ],
     );
   }
 
   Widget _coin(int index, double progress, double appear) {
-    final angle = 2 * math.pi * (progress + index / _count);
-    final depth = math.sin(angle);
+    final angle = 2 * math.pi * (progress + index / count);
+    final (offset, depth) = spot(index, progress);
     if ((depth >= 0) != front) return const SizedBox.shrink();
-    final ringX = _radiusX * math.cos(angle);
-    final ringY = _radiusY * depth;
-    final x = ringX * math.cos(_ringTilt) - ringY * math.sin(_ringTilt);
-    final y = ringX * math.sin(_ringTilt) + ringY * math.cos(_ringTilt);
     // Nearer coins look bigger. Each coin stays round: it only rocks side to
     // side and bobs a little.
     final size = 1 + 0.2 * depth;
@@ -571,38 +581,108 @@ class _OrbitingCoins extends StatelessWidget {
     return Opacity(
       opacity: appear.clamp(0.0, 1.0),
       child: Transform.translate(
-        offset: Offset(x, y),
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Transform.translate(
-              offset: const Offset(0, _coinSize / 2 + 30),
-              child: _GroundShadow(
-                key: Key('splash-coin-shadow-$index'),
-                width: _coinSize * 0.95 * size * appear,
-                alpha: 0.16,
-              ),
-            ),
-            Transform.translate(
-              offset: Offset(0, bob),
-              child: Transform.rotate(
-                angle: rock,
-                child: Transform.scale(
-                  scale: appear * size,
-                  child: _Coin(key: Key('splash-coin-$index')),
-                ),
-              ),
-            ),
-          ],
+        offset: offset + Offset(0, bob),
+        child: Transform.rotate(
+          angle: rock,
+          child: Transform.scale(
+            scale: appear * size,
+            child: _Coin(key: Key('splash-coin-$index')),
+          ),
         ),
       ),
     );
   }
 }
 
-/// A soft flat ellipse on the ground beneath a floating object, the same
-/// look as the one under the logo.
+/// Soft flat ellipses for the cubes and coins, all on the same ground line
+/// as the logo's shadow and directly below each object. The higher an
+/// object is above the ground, the smaller and fainter its shadow.
+class _ObjectShadows extends StatelessWidget {
+  const _ObjectShadows({
+    required this.seconds,
+    required this.float,
+    required this.floating,
+    required this.orbit,
+    required this.orbiting,
+  });
+
+  final double seconds;
+  final double float;
+  final bool floating;
+  final double orbit;
+  final bool orbiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubeAppear = _FloatingCubes.appearance(seconds).clamp(0.0, 1.0);
+    final coinAppear = _OrbitingCoins.appearance(seconds).clamp(0.0, 1.0);
+    final progress = orbiting ? orbit : 0.0;
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        if (cubeAppear > 0)
+          for (var index = 0; index < _FloatingCubes.cubes.length; index++)
+            _shadow(
+              key: Key('splash-cube-shadow-$index'),
+              x: _FloatingCubes.spot(
+                _FloatingCubes.cubes[index],
+                float,
+                floating,
+              ).dx,
+              y: _groundOffset,
+              above:
+                  _groundOffset -
+                  _FloatingCubes.spot(
+                    _FloatingCubes.cubes[index],
+                    float,
+                    floating,
+                  ).dy,
+              width: _FloatingCubes.cubes[index].size * 1.3,
+              strength: cubeAppear,
+            ),
+        if (coinAppear > 0)
+          for (var index = 0; index < _OrbitingCoins.count; index++)
+            _coinShadow(index, progress, coinAppear),
+      ],
+    );
+  }
+
+  Widget _coinShadow(int index, double progress, double appear) {
+    final (offset, depth) = _OrbitingCoins.spot(index, progress);
+    return _shadow(
+      key: Key('splash-coin-shadow-$index'),
+      x: offset.dx,
+      // Nearer coins sit a touch lower on the ground plane.
+      y: _groundOffset + 8 * depth,
+      above: _groundOffset - offset.dy,
+      width: _OrbitingCoins._coinSize * 0.95 * (1 + 0.2 * depth),
+      strength: appear,
+    );
+  }
+
+  Widget _shadow({
+    required Key key,
+    required double x,
+    required double y,
+    required double above,
+    required double width,
+    required double strength,
+  }) {
+    final fade = (1 - above / 480).clamp(0.45, 1.0);
+    return Transform.translate(
+      offset: Offset(x, y),
+      child: _GroundShadow(
+        key: key,
+        width: width * fade * strength,
+        alpha: 0.17 * fade * strength,
+      ),
+    );
+  }
+}
+
+/// A soft flat ellipse on the ground, the same look as the one under the
+/// logo.
 class _GroundShadow extends StatelessWidget {
   const _GroundShadow({required this.width, required this.alpha, super.key});
 

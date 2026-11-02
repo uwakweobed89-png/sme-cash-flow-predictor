@@ -239,10 +239,28 @@ void main() {
           final shadow = find.byKey(Key('splash-$kind-shadow-$index'));
           if (object.evaluate().isEmpty) continue;
           expect(shadow, findsOneWidget);
+          final shadowRect = tester.getRect(shadow);
+          final objectRect = tester.getRect(object);
           expect(
-            tester.getRect(shadow).center.dy,
-            greaterThan(tester.getRect(object).bottom),
+            shadowRect.center.dy,
+            greaterThan(objectRect.bottom),
             reason: '$kind $index',
+          );
+          // On the same ground line as the logo's shadow, a coin a touch
+          // lower or higher with its depth, and straight below the object.
+          final ground = tester
+              .getRect(find.byKey(const Key('splash-ground-shadow')))
+              .center
+              .dy;
+          expect(
+            (shadowRect.center.dy - ground).abs(),
+            lessThan(kind == 'cube' ? 1.5 : 10),
+            reason: '$kind $index off the ground line',
+          );
+          expect(
+            (shadowRect.center.dx - objectRect.center.dx).abs(),
+            lessThan(9),
+            reason: '$kind $index not below its object',
           );
         }
       }
