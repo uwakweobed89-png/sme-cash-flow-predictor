@@ -1,18 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:solvix/app.dart';
+import 'package:solvix/core/api/http_api_client.dart';
+import 'package:solvix/core/config.dart';
+import 'package:solvix/features/auth/auth_providers.dart';
+import 'package:solvix/features/auth/secure_session_storage.dart';
+import 'package:solvix/features/auth/supabase_auth_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
-  runApp(const SolvixApp());
-}
-
-/// Placeholder shell; the real app shell arrives in a later M6 task.
-class SolvixApp extends StatelessWidget {
-  const SolvixApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'Solvix',
-      home: Scaffold(body: Center(child: Text('Solvix'))),
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final config = AppConfig.fromEnvironment();
+  await Supabase.initialize(
+    url: config.supabaseUrl,
+    publishableKey: config.supabaseAnonKey,
+    authOptions: FlutterAuthClientOptions(localStorage: SecureSessionStorage()),
+  );
+  final auth = SupabaseAuthRepository(Supabase.instance.client.auth);
+  runApp(
+    ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        baseApiClientProvider.overrideWithValue(
+          HttpApiClient(config: config, accessToken: auth.accessToken),
+        ),
+      ],
+      child: const SolvixApp(),
+    ),
+  );
 }
