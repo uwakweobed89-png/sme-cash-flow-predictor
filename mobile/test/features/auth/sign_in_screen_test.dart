@@ -23,7 +23,7 @@ Future<void> pumpApp(
         authRepositoryProvider.overrideWithValue(auth),
         baseApiClientProvider.overrideWithValue(api),
       ],
-      child: const SolvixApp(),
+      child: const SolvixApp(showIntro: false),
     ),
   );
   await tester.pump();

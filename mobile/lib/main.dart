@@ -6,6 +6,7 @@ import 'package:solvix/core/config.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/secure_session_storage.dart';
 import 'package:solvix/features/auth/supabase_auth_repository.dart';
+import 'package:solvix/features/intro/onboarding_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
@@ -21,6 +22,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        onboardingStoreProvider.overrideWithValue(SecureOnboardingStore()),
         baseApiClientProvider.overrideWithValue(
           HttpApiClient(config: config, accessToken: auth.accessToken),
         ),

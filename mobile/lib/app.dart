@@ -4,20 +4,55 @@ import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
+import 'package:solvix/features/intro/onboarding_screen.dart';
+import 'package:solvix/features/intro/onboarding_store.dart';
+import 'package:solvix/features/intro/splash_screen.dart';
 import 'package:solvix/shared/async_view.dart';
 
-class SolvixApp extends ConsumerWidget {
-  const SolvixApp({super.key});
+enum _Stage { splash, onboarding, app }
+
+class SolvixApp extends ConsumerStatefulWidget {
+  /// [showIntro] false skips the splash and onboarding, for tests of the
+  /// screens that come after them.
+  const SolvixApp({this.showIntro = true, super.key});
+
+  final bool showIntro;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SolvixApp> createState() => _SolvixAppState();
+}
+
+class _SolvixAppState extends ConsumerState<SolvixApp> {
+  late _Stage _stage = widget.showIntro ? _Stage.splash : _Stage.app;
+
+  /// After the splash: signed-in users and people who have seen the slides
+  /// go straight on; everyone else sees onboarding once.
+  Future<void> _afterSplash() async {
+    final signedIn = ref.read(sessionProvider) is SignedIn;
+    final seen = signedIn || await ref.read(onboardingStoreProvider).isSeen();
+    if (!mounted) return;
+    setState(() => _stage = seen ? _Stage.app : _Stage.onboarding);
+  }
+
+  Future<void> _finishOnboarding() async {
+    await ref.read(onboardingStoreProvider).markSeen();
+    if (!mounted) return;
+    setState(() => _stage = _Stage.app);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     return MaterialApp(
       title: 'Solvix',
       theme: buildTheme(AppTokens.light),
-      home: switch (session) {
-        SignedOut(:final notice) => SignInScreen(notice: notice),
-        SignedIn() => const AppShell(),
+      home: switch (_stage) {
+        _Stage.splash => SplashScreen(onProceed: _afterSplash),
+        _Stage.onboarding => OnboardingScreen(onFinish: _finishOnboarding),
+        _Stage.app => switch (session) {
+          SignedOut(:final notice) => SignInScreen(notice: notice),
+          SignedIn() => const AppShell(),
+        },
       },
     );
   }

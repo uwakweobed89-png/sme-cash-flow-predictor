@@ -5,6 +5,21 @@ const AppTokens _tokens = AppTokens.light;
 const Color _outlineInk = Color(0xFF090D16);
 const double _viewBox = 64;
 
+/// The bare Solvix "S" mark with no tile, for placing on other surfaces.
+class SolvixMark extends StatelessWidget {
+  const SolvixMark({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: const CustomPaint(painter: _MonogramPainter()),
+    );
+  }
+}
+
 /// The Solvix "S" mark in a hard-shadowed tile, redrawn as a vector from the
 /// prototype's `BrandMonogram` so it never depends on a network image.
 class SolvixMonogram extends StatelessWidget {
