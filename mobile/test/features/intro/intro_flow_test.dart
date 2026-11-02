@@ -59,22 +59,57 @@ void main() {
     expect(find.text('See your cash position'), findsOneWidget);
   });
 
-  testWidgets('splash advances by itself after about four seconds', (
+  testWidgets('splash waits for a tap and never advances by itself', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 30));
     expect(find.byType(SplashScreen), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.text('See your cash position'), findsNothing);
+    expect(find.byKey(const Key('email-field')), findsNothing);
   });
 
-  testWidgets('a tap and the timer together advance only once', (tester) async {
+  testWidgets('the logo floats in stepped movements after the pop', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 2000));
+    final tops = <double>{};
+    for (var tick = 0; tick < 24; tick++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      tops.add(tester.getTopLeft(find.byKey(const Key('splash-hero'))).dy);
+    }
+    expect(tops.length, greaterThan(2));
+  });
+
+  testWidgets('the ground shadow shrinks as the logo rises', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 2000));
+    final widths = <double>{};
+    for (var tick = 0; tick < 24; tick++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      widths.add(
+        tester.getSize(find.byKey(const Key('splash-ground-shadow'))).width,
+      );
+    }
+    expect(widths.length, greaterThan(2));
+  });
+
+  testWidgets('reduced motion keeps the logo still', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester, store: FakeOnboardingStore());
+    final first = tester.getTopLeft(find.text('CASH FLOW'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.getTopLeft(find.text('CASH FLOW')), first);
+  });
+
+  testWidgets('two quick taps still land on onboarding once', (tester) async {
     final store = FakeOnboardingStore();
     await pumpApp(tester, store: store);
     await tester.tap(find.byType(SplashScreen));
-    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byType(SplashScreen), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('See your cash position'), findsOneWidget);
   });
