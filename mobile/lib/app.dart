@@ -4,6 +4,7 @@ import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
+import 'package:solvix/features/business/business_gate.dart';
 import 'package:solvix/features/intro/onboarding_screen.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
 import 'package:solvix/features/intro/splash_screen.dart';
@@ -94,7 +95,20 @@ class _AppShellState extends ConsumerState<AppShell> {
         child: AsyncView<Object?>(
           value: me,
           onRetry: () => ref.invalidate(meProvider),
-          ready: (_) => Center(child: Text(current.label)),
+          ready: (_) => BusinessGate(
+            builder: (context, business) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(current.label),
+                  Text(
+                    business.name,
+                    style: TextStyle(color: AppTokens.light.slate),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: NavigationBar(

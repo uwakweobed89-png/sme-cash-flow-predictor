@@ -87,6 +87,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 });
 
 /// Checks the token against the API right after sign-in.
-final meProvider = FutureProvider<Json>((ref) {
-  return ref.watch(apiClientProvider).getObject('/me');
-});
+final meProvider = FutureProvider<Json>(
+  (ref) => ref.watch(apiClientProvider).getObject('/me'),
+  retry: (retryCount, error) => null,
+);
