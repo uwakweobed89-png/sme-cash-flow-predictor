@@ -7,7 +7,8 @@ import 'package:solvix/core/theme/tokens.dart';
 double contrastRatio(Color a, Color b) {
   final lighter = a.computeLuminance() > b.computeLuminance() ? a : b;
   final darker = identical(lighter, a) ? b : a;
-  return (lighter.computeLuminance() + 0.05) / (darker.computeLuminance() + 0.05);
+  return (lighter.computeLuminance() + 0.05) /
+      (darker.computeLuminance() + 0.05);
 }
 
 void main() {
@@ -32,6 +33,7 @@ void main() {
       'ink on sapphire fill': (tokens.ink, tokens.sapphireFill),
       'ink on pink tint': (tokens.ink, tokens.pinkTint),
       'ink on tan': (tokens.ink, tokens.tan),
+      'slate on tan (disabled label)': (tokens.slate, tokens.tan),
     };
 
     pairs.forEach((name, pair) {
@@ -75,8 +77,9 @@ void main() {
     test('filled button fill changes between enabled and disabled', () {
       final style = theme.filledButtonTheme.style!;
       final enabled = style.backgroundColor!.resolve(<WidgetState>{});
-      final disabled =
-          style.backgroundColor!.resolve(<WidgetState>{WidgetState.disabled});
+      final disabled = style.backgroundColor!.resolve(<WidgetState>{
+        WidgetState.disabled,
+      });
       expect(enabled, isNot(equals(disabled)));
     });
 

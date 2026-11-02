@@ -5,9 +5,11 @@ Flutter app (Android first) for the Solvix cash flow API. Application id `com.ex
 
 ## Design tokens proposal (M6 Task 2, revised 2026-11-02)
 
-STATUS: APPROVED by the owner on 2026-11-02. Tokens and theme are implemented
-(`lib/core/theme`). Not yet done: bundled font files, the hard-shadow card and button widgets,
-splash, onboarding and login screens.
+STATUS: APPROVED by the owner on 2026-11-02. Implemented: tokens and theme
+(`lib/core/theme`), bundled fonts (`assets/fonts`, both SIL Open Font License 1.1, license
+files alongside), `HardCard` and `HardButton` with the press motion (`lib/shared`). Not yet
+done: splash, onboarding and login screens. Not verified: how the fonts and the `wght` axis
+render on a real Android device (tests cannot see glyphs).
 
 Decision (owner, 2026-11-02): match the AI Studio prototype's look. Four prototype pages are
 the design reference: splash (`SplashScreen.tsx`), onboarding (`OnboardingFlow.tsx`), login

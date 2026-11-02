@@ -34,6 +34,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.figureFamily,
       fontSize: tokens.type.balance,
       fontWeight: FontWeight.w700,
+      fontVariations: tokens.type.variations(FontWeight.w700),
       height: 1.2,
       color: tokens.ink,
     ),
@@ -41,6 +42,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.displayFamily,
       fontSize: tokens.type.heading,
       fontWeight: FontWeight.w800,
+      fontVariations: tokens.type.variations(FontWeight.w800),
       height: 1.2,
       color: tokens.ink,
     ),
@@ -48,6 +50,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.displayFamily,
       fontSize: tokens.type.title,
       fontWeight: FontWeight.w700,
+      fontVariations: tokens.type.variations(FontWeight.w700),
       height: 1.2,
       color: tokens.ink,
     ),
@@ -55,6 +58,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.displayFamily,
       fontSize: tokens.type.body,
       fontWeight: FontWeight.w500,
+      fontVariations: tokens.type.variations(FontWeight.w500),
       height: 1.4,
       color: tokens.ink,
     ),
@@ -62,6 +66,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.displayFamily,
       fontSize: tokens.type.bodySmall,
       fontWeight: FontWeight.w500,
+      fontVariations: tokens.type.variations(FontWeight.w500),
       height: 1.4,
       color: tokens.slate,
     ),
@@ -69,6 +74,7 @@ ThemeData buildTheme(AppTokens tokens) {
       fontFamily: tokens.type.figureFamily,
       fontSize: tokens.type.caption,
       fontWeight: FontWeight.w500,
+      fontVariations: tokens.type.variations(FontWeight.w500),
       height: 1.4,
       color: tokens.slate,
     ),
@@ -119,6 +125,7 @@ ThemeData buildTheme(AppTokens tokens) {
             fontFamily: tokens.type.displayFamily,
             fontSize: tokens.type.body,
             fontWeight: FontWeight.w800,
+            fontVariations: tokens.type.variations(FontWeight.w800),
           ),
         ),
       ),
@@ -154,14 +161,19 @@ ThemeData buildTheme(AppTokens tokens) {
       border: inputBorder,
       enabledBorder: inputBorder,
       focusedBorder: inputBorder.copyWith(
-        borderSide: BorderSide(color: tokens.sapphire, width: tokens.outline + 1),
+        borderSide: BorderSide(
+          color: tokens.sapphire,
+          width: tokens.outline + 1,
+        ),
       ),
       errorBorder: inputBorder.copyWith(
         borderSide: BorderSide(color: tokens.alertText, width: tokens.outline),
       ),
       focusedErrorBorder: inputBorder.copyWith(
-        borderSide:
-            BorderSide(color: tokens.alertText, width: tokens.outline + 1),
+        borderSide: BorderSide(
+          color: tokens.alertText,
+          width: tokens.outline + 1,
+        ),
       ),
       disabledBorder: inputBorder.copyWith(
         borderSide: BorderSide(

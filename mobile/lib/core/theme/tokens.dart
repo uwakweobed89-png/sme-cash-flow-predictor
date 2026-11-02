@@ -32,8 +32,20 @@ class AppType {
   final double heading = 24;
   final double balance = 32;
 
-  List<double> get sizes =>
-      <double>[caption, bodySmall, body, title, heading, balance];
+  List<double> get sizes => <double>[
+    caption,
+    bodySmall,
+    body,
+    title,
+    heading,
+    balance,
+  ];
+
+  /// The bundled fonts are variable fonts, so the weight is set on the
+  /// `wght` axis as well as on the style.
+  List<FontVariation> variations(FontWeight weight) => <FontVariation>[
+    FontVariation('wght', weight.value.toDouble()),
+  ];
 }
 
 /// Hard offset shadows with no blur, as in the prototype.
@@ -45,8 +57,8 @@ class AppShadows {
   final double panel = 6;
 
   List<BoxShadow> hard(Color ink, double offset) => <BoxShadow>[
-        BoxShadow(color: ink, offset: Offset(offset, offset)),
-      ];
+    BoxShadow(color: ink, offset: Offset(offset, offset)),
+  ];
 }
 
 /// Named design tokens. Values come from the approved proposal in
