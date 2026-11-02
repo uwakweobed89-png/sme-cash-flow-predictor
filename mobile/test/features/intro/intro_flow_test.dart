@@ -606,7 +606,53 @@ void main() {
     expect(next.top, greaterThan(844 / 2));
   });
 
-  testWidgets('the picture gets most of the room on a tall phone', (
+  // Only on phones tall enough for the test font's long text to fit; on
+  // shorter screens the slide scrolls, which the no-overflow tests cover.
+  for (final size in const [Size(390, 844), Size(412, 915)]) {
+    testWidgets('text sits right above the buttons on ${size.width.toInt()}x'
+        '${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpApp(tester, store: FakeOnboardingStore());
+      await tester.tap(find.byType(SplashScreen));
+      await settle(tester);
+
+      final subtitle = tester.getRect(
+        find.textContaining('Your balance, money in and money out'),
+      );
+      final dots = tester.getRect(find.byKey(const Key('onboarding-dot-0')));
+      // No empty band between the text and the bottom bar.
+      expect(dots.top - subtitle.bottom, lessThan(40));
+      expect(dots.top, greaterThan(subtitle.bottom));
+
+      // The stage ends right where the text starts.
+      final stage = tester.getRect(find.byKey(const Key('onboarding-stage-0')));
+      final title = tester.getRect(find.text('See your cash position'));
+      expect(title.top - stage.bottom, lessThan(40));
+    });
+  }
+
+  testWidgets('the stage has no outline or shadow under it', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+    for (var slide = 0; slide < 3; slide++) {
+      final stage = tester.widget<DecoratedBox>(
+        find.byKey(Key('onboarding-stage-$slide')),
+      );
+      final decoration = stage.decoration as ShapeDecoration;
+      final shape = decoration.shape as RoundedRectangleBorder;
+      expect(shape.side, BorderSide.none);
+      expect(decoration.shadows, anyOf(isNull, isEmpty));
+      if (slide < 2) {
+        await tester.tap(find.byKey(const Key('onboarding-next')));
+        await settle(tester);
+      }
+    }
+  });
+
+  testWidgets('the picture uses nearly the full width of the stage', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -615,9 +661,11 @@ void main() {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
     await settle(tester);
+    final picture = tester.getRect(find.byKey(const Key('onboarding-image-0')));
+    expect(picture.width, greaterThan(390 - 40));
+    // The stage fills the room the text and buttons leave.
     final stage = tester.getRect(find.byKey(const Key('onboarding-stage-0')));
-    expect(stage.height, greaterThan(300));
-    expect(stage.height, lessThan(844 * 0.6));
+    expect(stage.height, greaterThan(400));
   });
 
   testWidgets('the dots move to a slide when tapped', (tester) async {

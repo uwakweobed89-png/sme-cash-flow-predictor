@@ -15,10 +15,8 @@ const Duration _floatPeriod = Duration(milliseconds: 3200);
 const double _stageCorner = 36;
 const double _buttonRadius = 16;
 
-/// The picture stage takes this share of the slide area, within limits.
-const double _stageShare = 0.56;
-const double _stageMinHeight = 260;
-const double _stageMaxHeight = 460;
+/// The least height the picture stage keeps before the slide scrolls.
+const double _stageMinHeight = 240;
 
 /// How far a slide that is not in view sits back, as a share of its size and
 /// of its opacity. A slide grows to full size as it slides into view.
@@ -238,10 +236,6 @@ class _SlideView extends StatelessWidget {
     final spacing = _tokens.spacing;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stageHeight = (constraints.maxHeight * _stageShare).clamp(
-          _stageMinHeight,
-          _stageMaxHeight,
-        );
         // The scale and the fade follow the swipe itself.
         return AnimatedBuilder(
           animation: controller,
@@ -256,42 +250,59 @@ class _SlideView extends StatelessWidget {
               ),
             );
           },
+          // The stage takes whatever room the text and buttons leave, so the
+          // text always sits right above the buttons. On a very short screen
+          // the slide scrolls instead.
           child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Stage(
-                  slide: slide,
-                  position: position,
-                  active: active,
-                  float: float,
-                  height: stageHeight,
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    spacing.s3,
-                    spacing.s3 + spacing.hairline,
-                    spacing.s3,
-                    spacing.s2,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _Title(title: slide.title, highlight: slide.highlight),
-                      SizedBox(height: spacing.s1 + spacing.hairline),
-                      Text(
-                        slide.subtitle,
-                        style: TextStyle(
-                          color: _tokens.slate,
-                          fontSize: 16,
-                          height: 1.5,
-                          fontWeight: FontWeight.w500,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: _stageMinHeight,
+                        ),
+                        child: _Stage(
+                          slide: slide,
+                          position: position,
+                          active: active,
+                          float: float,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        spacing.s3,
+                        spacing.s3,
+                        spacing.s3,
+                        spacing.s1,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Title(
+                            title: slide.title,
+                            highlight: slide.highlight,
+                          ),
+                          SizedBox(height: spacing.s1),
+                          Text(
+                            slide.subtitle,
+                            style: TextStyle(
+                              color: _tokens.slate,
+                              fontSize: 16,
+                              height: 1.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -301,35 +312,32 @@ class _SlideView extends StatelessWidget {
 }
 
 /// The picture on a tinted stage that runs edge to edge under the status
-/// bar, with rounded bottom corners and a hard shadow below. The badge and
-/// two floating shapes sit on it.
+/// bar, with soft rounded bottom corners and no outline. The badge and two
+/// floating shapes sit on it. It fills the height it is given.
 class _Stage extends StatelessWidget {
   const _Stage({
     required this.slide,
     required this.position,
     required this.active,
     required this.float,
-    required this.height,
   });
 
   final OnboardingSlide slide;
   final int position;
   final bool active;
   final Animation<double> float;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
     final top = MediaQuery.paddingOf(context).top;
     const corner = Radius.circular(_stageCorner);
-    return SizedBox(
-      height: height,
+    return SizedBox.expand(
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // The outline and the sides sit just past the screen edge, so only
-          // the bottom edge shows.
+          // Wider than the screen by a little, so the tint always reaches the
+          // edges.
           Positioned(
             left: -6,
             right: -6,
@@ -339,16 +347,9 @@ class _Stage extends StatelessWidget {
               key: Key('onboarding-stage-$position'),
               decoration: ShapeDecoration(
                 color: slide.stageColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: const BorderRadius.vertical(bottom: corner),
-                  side: BorderSide(color: _tokens.ink, width: _tokens.outline),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(bottom: corner),
                 ),
-                shadows: [
-                  BoxShadow(
-                    color: _tokens.ink,
-                    offset: Offset(0, spacing.hairline + 2),
-                  ),
-                ],
               ),
               child: const ClipRRect(
                 borderRadius: BorderRadius.vertical(bottom: corner),
@@ -359,9 +360,9 @@ class _Stage extends StatelessWidget {
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                spacing.s3,
+                spacing.s2,
                 top + spacing.s6,
-                spacing.s3,
+                spacing.s2,
                 spacing.s3,
               ),
               child: TweenAnimationBuilder<double>(
