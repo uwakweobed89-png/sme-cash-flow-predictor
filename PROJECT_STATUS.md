@@ -248,3 +248,11 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Owner has an Android phone; USB debugging not yet enabled (unverified).
 - Neon check output seen: 15 of 15 passed, goose at version 8 (see the section above). Render redeploy of 19f1d75 inferred, not confirmed in the Events tab.
 - Next action: owner installs cmdline-tools in Android Studio SDK Manager, runs `flutter doctor --android-licenses`, enables USB debugging, pastes `flutter doctor`. Then answer the M6 owner decisions (package table, app id) and start Task 1. Local commits a673519 and 685a09c are NOT pushed.
+
+## M6 Flutter app, Tasks 1 to 3 (2026-11-02, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed: 5c3dd2e scaffold, 2b44906 tokens and theme, e6e34af fonts and Hard widgets, d864ae2 money, dates, API client. Verified 2026-11-02 on this machine: `flutter analyze` no issues, `flutter test` 75 passed. Mutation-checked: 4 of 5 (the fifth, dropping toUtc in parseApiDay, is an equivalent change).
+- Owner decisions: packages approved (supabase_flutter, flutter_secure_storage, fl_chart, http, flutter_riverpod), name Solvix, id com.example.solvix, CSV import deferred, design matches the prototype (splash, onboarding, login, dashboard are the reference pages; brand suggestion chip not ported; prototype folder untouched).
+- Android toolchain green; the owner's Redmi Note 14 Pro+ is detected by adb and flutter devices (observed). Nothing has been run on it yet.
+- NOT verified: fonts and the wght axis on a device; the `mobile` CI job (never run; flutter-action unpinned, no mobile/** path filter); anything against the live API from the app. Plan deviation: ApiClient returns Object? (see CHANGELOG).
+- Added scope not yet in the plan: splash, onboarding (copy must be reworded to avoid predict language; three onboard_* images to copy) and login ported from the prototype.
+- Next action: owner approves adding supabase_flutter, flutter_secure_storage, flutter_riverpod; verify supabase_flutter default session storage; Task 4 (sign-in and shell). Local docs commits a673519, 685a09c, d51aa03 are also unpushed.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-02 (M6 Flutter app, branch m6-flutter-app, not pushed or merged)
+- Added `mobile/` (Solvix, application id `com.example.solvix`): strict Dart analysis, `AppConfig` that reads build defines without echoing values, a `mobile` CI job (not yet run on GitHub, action not SHA-pinned, no path filter). 5c3dd2e.
+- Added design tokens and theme following the prototype look (black outlines, hard shadows, paper background); tests check WCAG contrast of every text pair and the 8dp grid. Departures from the prototype are contrast fixes only. 2b44906.
+- Bundled Plus Jakarta Sans and JetBrains Mono (SIL OFL 1.1, licenses included); added `HardCard` and `HardButton` with press motion, focus ring, reduced motion and a focus action for assistive tech. e6e34af.
+- Added `formatNaira`, `parseApiDay`, `formatDay` and an `ApiClient` over `http` 1.6.0 that unwraps the envelope. `data` can be an object, an array or null (the business list is an array; some routes are 204). Non-JSON 5xx bodies and tokens never appear in exceptions. d864ae2.
+
 ## 2026-10-31 (alert acknowledge with severity, branch m5b-alert-ack, not merged)
 - `POST /alerts/{id}/ack` now requires `{"expected_severity": "warning"|"critical"}`. If an open alert's severity differs, the call is a 409 `severity_changed` with the current alert in `error.details.alert`, and nothing is changed or audited. Why: a user who saw a warning could otherwise acknowledge a critical they never saw. Already acknowledged alerts stay idempotent.
 - Migration 00008 adds `alerts.acknowledged_severity`, backfills existing acknowledgements, and constrains acknowledged rows to have one.

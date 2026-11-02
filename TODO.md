@@ -198,3 +198,13 @@ Test weaknesses to fix:
 - [ ] Owner decisions: package table, Android app id and name, empty-state action, Task 2 token proposal
 - [ ] Confirm in the Render Events tab that 19f1d75 deployed
 - [ ] Push local docs commits (a673519, 685a09c) with the owner's go-ahead
+
+## M6 progress (2026-11-02)
+- [x] Tasks 1 to 3 (scaffold, tokens and theme, fonts and Hard widgets, money, dates, API client) on m6-flutter-app
+- [x] Owner decisions: packages, name Solvix, id com.example.solvix, CSV import deferred, prototype look
+- [ ] Add splash, onboarding and login tasks to the M6 plan; reword onboarding copy; copy the three onboard_* images
+- [ ] Task 4 onward (needs supabase_flutter, flutter_secure_storage, flutter_riverpod approval and a check of where supabase_flutter stores sessions)
+- [ ] mobile CI job: pin flutter-action to a SHA, add a mobile/** path filter, push the branch to see it run
+- [ ] Check how the bundled fonts and the wght axis render on the phone
+- [ ] Change application id from com.example.solvix before any Play release
+- [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
