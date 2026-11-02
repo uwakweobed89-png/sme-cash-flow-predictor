@@ -481,37 +481,42 @@ class _Cube extends StatelessWidget {
     final sway = _bob(float, spec.phase + 0.25, 6) * drift;
     final rise = _bob(float, spec.phase, 9) * drift;
     final turn = spec.tilt + _bob(float, spec.phase + 0.5, 10) * drift;
+    // The shadow stays on the ground while the cube bobs above it: it
+    // shrinks and fades as the cube rises.
+    final height = 1 + rise / 60;
     return Transform.translate(
       offset: spec.base + Offset(sway, rise),
-      child: Transform.rotate(
-        angle: turn * math.pi / 180,
-        child: Container(
-          key: Key('splash-cube-$index'),
-          width: spec.size,
-          height: spec.size,
-          decoration: BoxDecoration(
-            color: _tokens.sapphireFill,
-            borderRadius: BorderRadius.circular(spec.size * 0.2),
-            border: Border.all(color: _tokens.ink, width: 2),
-            boxShadow: [
-              ..._tokens.shadows.hard(_tokens.ink, _tokens.shadows.card),
-              BoxShadow(
-                color: _tokens.ink.withValues(alpha: 0.28),
-                blurRadius: 8,
-                offset: const Offset(3, 9),
-              ),
-            ],
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Transform.translate(
+            offset: Offset(0, spec.size / 2 + 28 - rise),
+            child: _GroundShadow(
+              key: Key('splash-cube-shadow-$index'),
+              width: spec.size * 1.3 * height,
+              alpha: 0.18 * height,
+            ),
           ),
-        ),
+          Transform.rotate(
+            angle: turn * math.pi / 180,
+            child: Container(
+              key: Key('splash-cube-$index'),
+              width: spec.size,
+              height: spec.size,
+              decoration: BoxDecoration(
+                color: _tokens.sapphireFill,
+                borderRadius: BorderRadius.circular(spec.size * 0.2),
+                border: Border.all(color: _tokens.ink, width: 2),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Gold coins circle the logo on a tilted ring: behind it on the far side,
-/// in front on the near side, turning like flipped coins. The ring runs
-/// along the diagonal the stickers are not on. Each coin has a hard shadow
-/// and a soft one.
 class _OrbitingCoins extends StatelessWidget {
   const _OrbitingCoins({
     required this.seconds,
@@ -558,21 +563,62 @@ class _OrbitingCoins extends StatelessWidget {
     final ringY = _radiusY * depth;
     final x = ringX * math.cos(_ringTilt) - ringY * math.sin(_ringTilt);
     final y = ringX * math.sin(_ringTilt) + ringY * math.cos(_ringTilt);
-    // Nearer coins look bigger, and every coin turns on its own axis.
+    // Nearer coins look bigger. Each coin stays round: it only rocks side to
+    // side and bobs a little.
     final size = 1 + 0.2 * depth;
-    final turn = 0.3 + 0.7 * math.cos(angle * 3 + index).abs();
+    final rock = math.sin(angle * 2 + index) * 12 * math.pi / 180;
+    final bob = math.sin(angle * 1.5 + index) * 5;
     return Opacity(
       opacity: appear.clamp(0.0, 1.0),
       child: Transform.translate(
         offset: Offset(x, y),
-        child: Transform.scale(
-          scale: appear * size,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()..scaleByDouble(turn, 1, 1, 1),
-            child: _Coin(key: Key('splash-coin-$index')),
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Transform.translate(
+              offset: const Offset(0, _coinSize / 2 + 30),
+              child: _GroundShadow(
+                key: Key('splash-coin-shadow-$index'),
+                width: _coinSize * 0.95 * size * appear,
+                alpha: 0.16,
+              ),
+            ),
+            Transform.translate(
+              offset: Offset(0, bob),
+              child: Transform.rotate(
+                angle: rock,
+                child: Transform.scale(
+                  scale: appear * size,
+                  child: _Coin(key: Key('splash-coin-$index')),
+                ),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// A soft flat ellipse on the ground beneath a floating object, the same
+/// look as the one under the logo.
+class _GroundShadow extends StatelessWidget {
+  const _GroundShadow({required this.width, required this.alpha, super.key});
+
+  final double width;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _tokens.ink.withValues(alpha: alpha.clamp(0.0, 1.0));
+    return Container(
+      width: width,
+      height: 9,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [BoxShadow(color: color, blurRadius: 6)],
       ),
     );
   }
@@ -590,14 +636,6 @@ class _Coin extends StatelessWidget {
         color: _tokens.yellow,
         shape: BoxShape.circle,
         border: Border.all(color: _tokens.ink, width: 2.5),
-        boxShadow: [
-          ..._tokens.shadows.hard(_tokens.ink, _tokens.shadows.card),
-          BoxShadow(
-            color: _tokens.ink.withValues(alpha: 0.28),
-            blurRadius: 8,
-            offset: const Offset(3, 9),
-          ),
-        ],
       ),
       child: Center(
         child: Container(

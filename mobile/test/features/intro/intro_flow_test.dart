@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,6 +196,74 @@ void main() {
     expect(hero.width, greaterThan(0));
   });
 
+  testWidgets('coins never squeeze: every transform on them is uniform', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 3400));
+    for (var tick = 0; tick < 160; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      for (var index = 0; index < 3; index++) {
+        final transforms = tester.widgetList<Transform>(
+          find.ancestor(
+            of: find.byKey(Key('splash-coin-$index')),
+            matching: find.byType(Transform),
+          ),
+        );
+        for (final transform in transforms) {
+          final matrix = transform.transform;
+          final across = math.sqrt(
+            matrix.entry(0, 0) * matrix.entry(0, 0) +
+                matrix.entry(1, 0) * matrix.entry(1, 0),
+          );
+          final down = math.sqrt(
+            matrix.entry(0, 1) * matrix.entry(0, 1) +
+                matrix.entry(1, 1) * matrix.entry(1, 1),
+          );
+          expect((across - down).abs(), lessThan(1e-6));
+        }
+      }
+    }
+  });
+
+  testWidgets('every coin and cube has a ground shadow below it, none around', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 3400));
+    for (var tick = 0; tick < 80; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      for (final kind in ['coin', 'cube']) {
+        for (var index = 0; index < 3; index++) {
+          final object = find.byKey(Key('splash-$kind-$index'));
+          final shadow = find.byKey(Key('splash-$kind-shadow-$index'));
+          if (object.evaluate().isEmpty) continue;
+          expect(shadow, findsOneWidget);
+          expect(
+            tester.getRect(shadow).center.dy,
+            greaterThan(tester.getRect(object).bottom),
+            reason: '$kind $index',
+          );
+        }
+      }
+    }
+    for (var index = 0; index < 3; index++) {
+      final cube = tester.widget<Container>(
+        find.byKey(Key('splash-cube-$index')),
+      );
+      expect((cube.decoration! as BoxDecoration).boxShadow, isNull);
+      final coin = find.descendant(
+        of: find.byKey(Key('splash-coin-$index')),
+        matching: find.byType(Container),
+      );
+      expect(
+        (tester.widget<Container>(coin.first).decoration! as BoxDecoration)
+            .boxShadow,
+        isNull,
+      );
+    }
+  });
+
   testWidgets('coins pass behind the logo and in front of it', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.pump(const Duration(milliseconds: 3400));
@@ -211,37 +281,6 @@ void main() {
       seen.add(coin < hero ? 'behind' : 'front');
     }
     expect(seen, containsAll(<String>['behind', 'front']));
-  });
-
-  testWidgets('coins and cubes both carry a hard and a soft shadow', (
-    tester,
-  ) async {
-    await pumpApp(tester, store: FakeOnboardingStore());
-    await tester.pump(const Duration(milliseconds: 3600));
-    for (final key in ['splash-cube-0', 'splash-cube-1', 'splash-cube-2']) {
-      final box = tester.widget<Container>(find.byKey(Key(key)));
-      final shadows = (box.decoration! as BoxDecoration).boxShadow!;
-      expect(
-        shadows.any((shadow) => shadow.blurRadius == 0),
-        isTrue,
-        reason: key,
-      );
-      expect(
-        shadows.any((shadow) => shadow.blurRadius > 0),
-        isTrue,
-        reason: key,
-      );
-    }
-    for (var index = 0; index < 3; index++) {
-      final coin = find.descendant(
-        of: find.byKey(Key('splash-coin-$index')),
-        matching: find.byType(Container),
-      );
-      final box = tester.widget<Container>(coin.first);
-      final shadows = (box.decoration! as BoxDecoration).boxShadow!;
-      expect(shadows.any((shadow) => shadow.blurRadius == 0), isTrue);
-      expect(shadows.any((shadow) => shadow.blurRadius > 0), isTrue);
-    }
   });
 
   testWidgets('the logo floats smoothly, with no snapping, after the pop', (
