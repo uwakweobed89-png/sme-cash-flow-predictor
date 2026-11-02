@@ -69,30 +69,72 @@ void main() {
     expect(find.byKey(const Key('email-field')), findsNothing);
   });
 
-  testWidgets('the logo floats in stepped movements after the pop', (
+  testWidgets('the logo floats smoothly, with no snapping, after the pop', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.pump(const Duration(milliseconds: 2000));
-    final tops = <double>{};
-    for (var tick = 0; tick < 24; tick++) {
-      await tester.pump(const Duration(milliseconds: 100));
+    final tops = <double>[];
+    for (var tick = 0; tick < 48; tick++) {
+      await tester.pump(const Duration(milliseconds: 16));
       tops.add(tester.getTopLeft(find.byKey(const Key('splash-hero'))).dy);
     }
-    expect(tops.length, greaterThan(2));
+    final distinct = tops.map((value) => value.toStringAsFixed(2)).toSet();
+    expect(distinct.length, greaterThan(20));
+    for (var index = 1; index < tops.length; index++) {
+      expect((tops[index] - tops[index - 1]).abs(), lessThan(1));
+    }
   });
 
   testWidgets('the ground shadow shrinks as the logo rises', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.pump(const Duration(milliseconds: 2000));
     final widths = <double>{};
-    for (var tick = 0; tick < 24; tick++) {
-      await tester.pump(const Duration(milliseconds: 100));
+    for (var tick = 0; tick < 48; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
       widths.add(
         tester.getSize(find.byKey(const Key('splash-ground-shadow'))).width,
       );
     }
-    expect(widths.length, greaterThan(2));
+    expect(widths.length, greaterThan(5));
+  });
+
+  testWidgets('stickers are never clipped while they float', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    final stack = find.descendant(
+      of: find.byKey(const Key('splash-stickers')),
+      matching: find.byType(Stack),
+    );
+    expect(tester.widget<Stack>(stack.first).clipBehavior, Clip.none);
+    await tester.pump(const Duration(milliseconds: 2000));
+    final viewport = tester.getRect(find.byType(Scaffold));
+    for (var tick = 0; tick < 48; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      for (final label in ['CASH FLOW', 'FOR SMALL BUSINESS']) {
+        final rect = tester.getRect(find.text(label)).inflate(8);
+        expect(viewport.contains(rect.topLeft), isTrue);
+        expect(viewport.contains(rect.bottomRight), isTrue);
+      }
+    }
+  });
+
+  testWidgets('the ground shadow never touches a sticker or the logo', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 2000));
+    for (var tick = 0; tick < 48; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      final shadow = tester.getRect(
+        find.byKey(const Key('splash-ground-shadow')),
+      );
+      final hero = tester.getRect(find.byKey(const Key('splash-hero')));
+      expect(shadow.top, greaterThan(hero.bottom + 6));
+      for (final label in ['CASH FLOW', 'FOR SMALL BUSINESS']) {
+        final sticker = tester.getRect(find.text(label)).inflate(8);
+        expect(shadow.overlaps(sticker), isFalse);
+      }
+    }
   });
 
   testWidgets('reduced motion keeps the logo still', (tester) async {

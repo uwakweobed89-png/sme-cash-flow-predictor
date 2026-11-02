@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,18 +6,18 @@ import 'package:solvix/shared/dot_grid.dart';
 import 'package:solvix/shared/solvix_monogram.dart';
 
 const AppTokens _tokens = AppTokens.light;
-const Duration _animation = Duration(milliseconds: 1800);
-const Duration _floatPeriod = Duration(milliseconds: 2400);
-const Duration _blinkStep = Duration(milliseconds: 600);
-const double _bobReach = 8;
-const double _bobStep = 2;
-const double _stage = 280;
+const Duration _popDuration = Duration(milliseconds: 1800);
+const Duration _floatPeriod = Duration(milliseconds: 3200);
+const double _stage = 300;
 const double _heroSize = 144;
 const double _debrisReach = 112;
+const double _heroBobReach = 8;
+const double _stickerBobReach = 5;
+const double _shardBobReach = 6;
 
-/// Logo pop on paper, then a stepped, retro-game float loop. It waits for a
-/// tap; it never advances by itself. With reduced motion it shows the
-/// finished frame with no animation.
+/// Logo pop on paper, then a smooth floating loop. It waits for a tap; it
+/// never advances by itself. With reduced motion it shows the finished
+/// frame with no animation.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({required this.onProceed, super.key});
 
@@ -30,9 +29,9 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  late final AnimationController _pop = AnimationController(
     vsync: this,
-    duration: _animation,
+    duration: _popDuration,
   );
   late final AnimationController _float = AnimationController(
     vsync: this,
@@ -41,27 +40,20 @@ class _SplashScreenState extends State<SplashScreen>
   bool _proceeded = false;
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.value = 1;
+      _pop.value = 1;
       _float.stop();
     } else {
-      if (!_controller.isAnimating && _controller.value == 0) {
-        _controller.forward();
-      }
+      if (!_pop.isAnimating && _pop.value == 0) _pop.forward();
       if (!_float.isAnimating) _float.repeat();
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pop.dispose();
     _float.dispose();
     super.dispose();
   }
@@ -89,9 +81,9 @@ class _SplashScreenState extends State<SplashScreen>
                   const _Halos(),
                   Center(
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([_controller, _float]),
+                      animation: Listenable.merge([_pop, _float]),
                       builder: (context, _) => _Stage(
-                        progress: _controller.value,
+                        progress: _pop.value,
                         float: _float.value,
                         floating: _float.isAnimating,
                       ),
@@ -101,7 +93,16 @@ class _SplashScreenState extends State<SplashScreen>
                     left: 0,
                     right: 0,
                     bottom: _tokens.spacing.s3,
-                    child: const Center(child: _BlinkingPrompt()),
+                    child: Center(
+                      child: AnimatedBuilder(
+                        animation: _float,
+                        builder: (context, _) => _Prompt(
+                          pulse: _float.isAnimating
+                              ? (math.sin(_float.value * 2 * math.pi) + 1) / 2
+                              : 1,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -154,11 +155,9 @@ double _interval(double progress, double begin, double end, [Curve? curve]) {
   return curve == null ? raw : curve.transform(raw);
 }
 
-/// A stepped sine wave, snapped to [_bobStep] so motion reads as 8-bit.
-double _bob(double float, double phase, {double reach = _bobReach}) {
-  final wave = math.sin((float + phase) * 2 * math.pi);
-  return (wave * reach / _bobStep).round() * _bobStep;
-}
+/// A smooth sine wave in [-reach, reach]. [phase] offsets it in loops.
+double _bob(double float, double phase, double reach) =>
+    math.sin((float + phase) * 2 * math.pi) * reach;
 
 class _Stage extends StatelessWidget {
   const _Stage({
@@ -179,14 +178,17 @@ class _Stage extends StatelessWidget {
         0.3 + 0.7 * _interval(progress, 0.1, 0.7, Curves.elasticOut);
     final heroOpacity = _interval(progress, 0.1, 0.25);
     final stickers = _interval(progress, 0.6, 0.9, Curves.easeOutBack);
-    final airborne = floating && progress >= 0.7;
-    final heroBob = airborne ? _bob(float, 0) : 0.0;
-    final tilt = airborne
-        ? (math.sin(float * 2 * math.pi) * 2).round() * 0.02
-        : 0.0;
-    final shadowWidth = 96 + heroBob * 2;
+    // Ease the float in so the loop starts without a jump.
+    final lift = floating ? _interval(progress, 0.7, 1, Curves.easeInOut) : 0.0;
+    final heroBob = _bob(float, 0, _heroBobReach) * lift;
+    final tilt = _bob(float, 0.25, 0.025) * lift;
+    // Highest point of the tile means the smallest, faintest shadow.
+    final rise = -heroBob / _heroBobReach;
+    final shadowWidth = 92 - rise * 14;
+    final shadowAlpha = 0.16 - rise * 0.05;
 
     return SizedBox(
+      key: const Key('splash-stage'),
       width: _stage,
       height: _stage,
       child: Stack(
@@ -218,19 +220,25 @@ class _Stage extends StatelessWidget {
             _Shard(
               spec: _shards[shard],
               progress: burst,
-              bob: airborne ? _bob(float, shard / _shards.length, reach: 5) : 0,
+              bob: _bob(float, shard / _shards.length, _shardBobReach) * lift,
             ),
           Opacity(
             opacity: heroOpacity,
             child: Transform.translate(
-              offset: const Offset(0, _heroSize / 2 + 34),
+              offset: const Offset(0, _heroSize / 2 + 52),
               child: Container(
                 key: const Key('splash-ground-shadow'),
                 width: shadowWidth,
-                height: 10,
+                height: 12,
                 decoration: BoxDecoration(
-                  color: _tokens.ink.withValues(alpha: 0.85),
+                  color: _tokens.ink.withValues(alpha: shadowAlpha),
                   borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _tokens.ink.withValues(alpha: shadowAlpha),
+                      blurRadius: 8,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -250,8 +258,8 @@ class _Stage extends StatelessWidget {
             child: Transform.translate(
               offset: Offset(0, (1 - stickers) * 12),
               child: _Stickers(
-                topBob: airborne ? _bob(float, 0.25, reach: 4) : 0,
-                bottomBob: airborne ? _bob(float, 0.6, reach: 4) : 0,
+                topBob: _bob(float, 0.2, _stickerBobReach) * lift,
+                bottomBob: _bob(float, 0.6, _stickerBobReach) * lift,
               ),
             ),
           ),
@@ -261,44 +269,19 @@ class _Stage extends StatelessWidget {
   }
 }
 
-/// "Press start" style prompt: it blinks in steps rather than fading.
-class _BlinkingPrompt extends StatefulWidget {
-  const _BlinkingPrompt();
+class _Prompt extends StatelessWidget {
+  const _Prompt({required this.pulse});
 
-  @override
-  State<_BlinkingPrompt> createState() => _BlinkingPromptState();
-}
-
-class _BlinkingPromptState extends State<_BlinkingPrompt> {
-  Timer? _timer;
-  bool _on = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _timer?.cancel();
-    _on = true;
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      _timer = Timer.periodic(_blinkStep, (_) {
-        if (mounted) setState(() => _on = !_on);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
+  /// 0 to 1, driven by the float loop. 1 is fully visible.
+  final double pulse;
 
   @override
   Widget build(BuildContext context) {
     return Opacity(
-      opacity: _on ? 1 : 0.2,
+      opacity: 0.55 + 0.45 * pulse,
       child: Text(
         'TAP ANYWHERE TO CONTINUE',
         style: TextStyle(
-          fontFamily: _tokens.type.figureFamily,
           fontSize: 12,
           fontWeight: FontWeight.w900,
           letterSpacing: 1.5,
@@ -339,6 +322,9 @@ class _Hero extends StatelessWidget {
   }
 }
 
+/// The two stickers sit on the corners of the hero tile. They move with
+/// transforms and the stack does not clip, so a sticker is never cut off
+/// while it floats.
 class _Stickers extends StatelessWidget {
   const _Stickers({required this.topBob, required this.bottomBob});
 
@@ -371,19 +357,27 @@ class _Stickers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
+      key: const Key('splash-stickers'),
       width: _heroSize + 90,
-      height: _heroSize + 50,
+      height: _heroSize + 20,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Positioned(
-            top: topBob,
+            top: 0,
             right: 0,
-            child: _sticker('CASH FLOW', _tokens.yellowSoft),
+            child: Transform.translate(
+              offset: Offset(0, topBob),
+              child: _sticker('CASH FLOW', _tokens.yellowSoft),
+            ),
           ),
           Positioned(
-            bottom: -bottomBob,
+            bottom: 0,
             left: 0,
-            child: _sticker('FOR SMALL BUSINESS', _tokens.mint),
+            child: Transform.translate(
+              offset: Offset(0, bottomBob),
+              child: _sticker('FOR SMALL BUSINESS', _tokens.mint),
+            ),
           ),
         ],
       ),
