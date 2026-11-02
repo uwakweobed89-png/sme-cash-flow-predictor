@@ -7,6 +7,7 @@ import 'package:solvix/features/intro/onboarding_slides.dart';
 import 'package:solvix/features/intro/splash_shapes.dart';
 import 'package:solvix/shared/dot_grid.dart';
 import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/stage_dots.dart';
 
 const AppTokens _tokens = AppTokens.light;
 const Duration _slideDuration = Duration(milliseconds: 500);
@@ -377,7 +378,7 @@ class _Stage extends StatelessWidget {
               ),
               child: const ClipRRect(
                 borderRadius: BorderRadius.vertical(bottom: corner),
-                child: SizedBox.expand(child: _StageDots()),
+                child: SizedBox.expand(child: StageDots()),
               ),
             ),
           ),
@@ -448,33 +449,6 @@ class _Stage extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A faint dot pattern on the stage, like the page behind it.
-class _StageDots extends StatelessWidget {
-  const _StageDots();
-
-  @override
-  Widget build(BuildContext context) {
-    return const CustomPaint(painter: _StageDotsPainter());
-  }
-}
-
-class _StageDotsPainter extends CustomPainter {
-  const _StageDotsPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = _tokens.ink.withValues(alpha: 0.06);
-    for (var y = 8.0; y < size.height; y += 16) {
-      for (var x = 8.0; x < size.width; x += 16) {
-        canvas.drawCircle(Offset(x, y), 0.9, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// A small shape that bobs gently on the float loop.

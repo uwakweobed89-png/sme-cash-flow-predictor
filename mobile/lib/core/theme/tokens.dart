@@ -79,6 +79,7 @@ class AppTokens {
     required this.sapphireFill,
     required this.pinkTint,
     required this.tan,
+    required this.butter,
     required this.sky,
     required this.skyStrong,
     required this.leaf,
@@ -100,6 +101,7 @@ class AppTokens {
     sapphireFill: Color(0xFF3B82F6),
     pinkTint: Color(0xFFFEE2E2),
     tan: Color(0xFFEDE8DF),
+    butter: Color(0xFFFEF9C3),
     sky: Color(0xFF93C5FD),
     skyStrong: Color(0xFF60A5FA),
     leaf: Color(0xFF86EFAC),
@@ -124,6 +126,9 @@ class AppTokens {
   final Color sapphireFill;
   final Color pinkTint;
   final Color tan;
+
+  /// A pale yellow tint for header areas.
+  final Color butter;
 
   /// Light blue and green action fills, with their hover shades.
   final Color sky;
