@@ -11,3 +11,4 @@ bin/
 .idea/
 .vscode/
 coverage.out
+mobile/env.json
