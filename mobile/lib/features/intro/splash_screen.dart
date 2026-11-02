@@ -206,6 +206,7 @@ class _Stage extends StatelessWidget {
           _Flash(clock: burstClock),
           for (final spec in splashShards)
             _Shard(spec: spec, clock: burstClock),
+          _FloatingCubes(seconds: seconds, float: float, floating: floating),
           Opacity(
             opacity: logoOpacity.clamp(0.0, 1.0),
             child: Transform.translate(
@@ -369,6 +370,126 @@ class _Shard extends StatelessWidget {
           child: Transform.scale(
             scale: scale,
             child: ShardShape(kind: spec.kind),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The blue frame from the burst stays behind the logo, tilting slowly, and
+/// three small blue cubes drift around it on the corners the stickers leave
+/// free. They appear as the logo lands and move on the same smooth loop.
+class _FloatingCubes extends StatelessWidget {
+  const _FloatingCubes({
+    required this.seconds,
+    required this.float,
+    required this.floating,
+  });
+
+  final double seconds;
+  final double float;
+  final bool floating;
+
+  static const List<_CubeSpec> _cubes = <_CubeSpec>[
+    _CubeSpec(base: Offset(-96, -86), size: 22, tilt: -14, phase: 0.1),
+    _CubeSpec(base: Offset(120, 62), size: 16, tilt: 18, phase: 0.45),
+    _CubeSpec(base: Offset(-112, 30), size: 11, tilt: 10, phase: 0.75),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final appear = Curves.easeOut.transform(
+      ((seconds - 2.2) / 0.8).clamp(0.0, 1.0),
+    );
+    if (appear <= 0) return const SizedBox.shrink();
+    final drift = floating ? 1.0 : 0.0;
+    final frameTilt = 12 + _bob(float, 0.1, 5) * drift;
+    return Opacity(
+      opacity: appear,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Transform.translate(
+            offset: Offset(0, _bob(float, 0.5, 5) * drift),
+            child: Transform.rotate(
+              angle: frameTilt * math.pi / 180,
+              child: Container(
+                key: const Key('splash-frame'),
+                width: 176,
+                height: 176,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _tokens.sapphireFill, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _tokens.sapphireFill.withValues(alpha: 0.5),
+                      blurRadius: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          for (var index = 0; index < _cubes.length; index++)
+            _Cube(
+              index: index,
+              spec: _cubes[index],
+              float: float,
+              drift: drift,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CubeSpec {
+  const _CubeSpec({
+    required this.base,
+    required this.size,
+    required this.tilt,
+    required this.phase,
+  });
+
+  final Offset base;
+  final double size;
+  final double tilt;
+  final double phase;
+}
+
+class _Cube extends StatelessWidget {
+  const _Cube({
+    required this.index,
+    required this.spec,
+    required this.float,
+    required this.drift,
+  });
+
+  final int index;
+  final _CubeSpec spec;
+  final double float;
+  final double drift;
+
+  @override
+  Widget build(BuildContext context) {
+    final sway = _bob(float, spec.phase + 0.25, 6) * drift;
+    final rise = _bob(float, spec.phase, 9) * drift;
+    final turn = spec.tilt + _bob(float, spec.phase + 0.5, 10) * drift;
+    return Transform.translate(
+      offset: spec.base + Offset(sway, rise),
+      child: Transform.rotate(
+        angle: turn * math.pi / 180,
+        child: Container(
+          key: Key('splash-cube-$index'),
+          width: spec.size,
+          height: spec.size,
+          decoration: BoxDecoration(
+            color: _tokens.sapphireFill,
+            borderRadius: BorderRadius.circular(spec.size * 0.2),
+            border: Border.all(color: _tokens.ink, width: 2),
+            boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
           ),
         ),
       ),

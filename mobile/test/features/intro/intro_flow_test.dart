@@ -138,6 +138,30 @@ void main() {
     expect(stickerOpacity().opacity, 1);
   });
 
+  testWidgets('the blue frame and cubes stay around the logo', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byKey(const Key('splash-frame')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 2100));
+    expect(find.byKey(const Key('splash-frame')), findsOneWidget);
+    final viewport = tester.getRect(find.byType(Scaffold));
+    final tops = <double>{};
+    for (var tick = 0; tick < 40; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      for (var index = 0; index < 3; index++) {
+        final cube = tester.getRect(find.byKey(Key('splash-cube-$index')));
+        expect(viewport.contains(cube.topLeft), isTrue);
+        expect(viewport.contains(cube.bottomRight), isTrue);
+        for (final label in ['CASH FLOW', 'FOR SMALL BUSINESS']) {
+          final sticker = tester.getRect(find.text(label)).inflate(6);
+          expect(cube.overlaps(sticker), isFalse);
+        }
+        if (index == 0) tops.add(double.parse(cube.top.toStringAsFixed(1)));
+      }
+    }
+    expect(tops.length, greaterThan(5));
+  });
+
   testWidgets('the logo floats smoothly, with no snapping, after the pop', (
     tester,
   ) async {
