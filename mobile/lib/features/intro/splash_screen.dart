@@ -2,22 +2,27 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:solvix/core/theme/tokens.dart';
+import 'package:solvix/features/intro/splash_keyframes.dart';
+import 'package:solvix/features/intro/splash_pop_card.dart';
+import 'package:solvix/features/intro/splash_shapes.dart';
 import 'package:solvix/shared/dot_grid.dart';
 import 'package:solvix/shared/solvix_monogram.dart';
 
 const AppTokens _tokens = AppTokens.light;
-const Duration _popDuration = Duration(milliseconds: 1800);
+
+/// Total length of the pop sequence. The card, burst and shards run on a
+/// 2.5s clock, the logo on 2.6s and the stickers on 2.8s and 2.95s, as in
+/// the approved design.
+const double _sequenceSeconds = 3.25;
 const Duration _floatPeriod = Duration(milliseconds: 3200);
 const double _stage = 300;
 const double _heroSize = 144;
-const double _debrisReach = 112;
 const double _heroBobReach = 8;
-const double _stickerBobReach = 5;
-const double _shardBobReach = 6;
+const double _logoDoneSeconds = 2.6;
 
-/// Logo pop on paper, then a smooth floating loop. It waits for a tap; it
-/// never advances by itself. With reduced motion it shows the finished
-/// frame with no animation.
+/// Card arrives, swells and pops; the logo shoots out; the stickers wobble in.
+/// It waits for a tap and never advances by itself. With reduced motion it
+/// shows the finished frame with no animation.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({required this.onProceed, super.key});
 
@@ -31,7 +36,7 @@ class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
   late final AnimationController _pop = AnimationController(
     vsync: this,
-    duration: _popDuration,
+    duration: Duration(milliseconds: (_sequenceSeconds * 1000).round()),
   );
   late final AnimationController _float = AnimationController(
     vsync: this,
@@ -83,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen>
                     child: AnimatedBuilder(
                       animation: Listenable.merge([_pop, _float]),
                       builder: (context, _) => _Stage(
-                        progress: _pop.value,
+                        seconds: _pop.value * _sequenceSeconds,
                         float: _float.value,
                         floating: _float.isAnimating,
                       ),
@@ -150,39 +155,40 @@ class _Halos extends StatelessWidget {
   }
 }
 
-double _interval(double progress, double begin, double end, [Curve? curve]) {
-  final raw = ((progress - begin) / (end - begin)).clamp(0.0, 1.0);
-  return curve == null ? raw : curve.transform(raw);
-}
-
 /// A smooth sine wave in [-reach, reach]. [phase] offsets it in loops.
 double _bob(double float, double phase, double reach) =>
     math.sin((float + phase) * 2 * math.pi) * reach;
 
 class _Stage extends StatelessWidget {
   const _Stage({
-    required this.progress,
+    required this.seconds,
     required this.float,
     required this.floating,
   });
 
-  final double progress;
+  final double seconds;
   final double float;
   final bool floating;
 
   @override
   Widget build(BuildContext context) {
-    final burst = _interval(progress, 0.1, 0.55, Curves.easeOut);
-    final flashOpacity = (1 - burst) * (burst > 0 ? 1 : 0);
-    final heroScale =
-        0.3 + 0.7 * _interval(progress, 0.1, 0.7, Curves.elasticOut);
-    final heroOpacity = _interval(progress, 0.1, 0.25);
-    final stickers = _interval(progress, 0.6, 0.9, Curves.easeOutBack);
-    // Ease the float in so the loop starts without a jump.
-    final lift = floating ? _interval(progress, 0.7, 1, Curves.easeInOut) : 0.0;
-    final heroBob = _bob(float, 0, _heroBobReach) * lift;
-    final tilt = _bob(float, 0.25, 0.025) * lift;
-    // Highest point of the tile means the smallest, faintest shadow.
+    // Each part of the design runs on its own clock, as a share of its length.
+    final burstClock = seconds / 2.5;
+    final logoClock = seconds / _logoDoneSeconds;
+
+    final logoOpacity = sampleKeys(logoClock, logoOpacityKeys, logoCurve);
+    final logoScaleX = sampleKeys(logoClock, logoScaleXKeys, logoCurve);
+    final logoScaleY = sampleKeys(logoClock, logoScaleYKeys, logoCurve);
+    final logoRotation = sampleKeys(logoClock, logoRotationKeys, logoCurve);
+
+    // The float eases in after the logo has landed, so the loop starts
+    // without a jump.
+    final lift = floating
+        ? ((seconds - _logoDoneSeconds) / 0.5).clamp(0.0, 1.0)
+        : 0.0;
+    final liftEased = Curves.easeInOut.transform(lift);
+    final heroBob = _bob(float, 0, _heroBobReach) * liftEased;
+    final tilt = _bob(float, 0.25, 0.025) * liftEased;
     final rise = -heroBob / _heroBobReach;
     final shadowWidth = 92 - rise * 14;
     final shadowAlpha = 0.16 - rise * 0.05;
@@ -195,37 +201,15 @@ class _Stage extends StatelessWidget {
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
+          SplashPopCard(clock: burstClock),
+          _Shockwave(clock: burstClock),
+          _Flash(clock: burstClock),
+          for (final spec in splashShards)
+            _Shard(spec: spec, clock: burstClock),
           Opacity(
-            opacity: flashOpacity,
-            child: Transform.scale(
-              scale: 0.4 + burst * 1.2,
-              child: CustomPaint(
-                size: const Size.square(190),
-                painter: const _StarPainter(),
-              ),
-            ),
-          ),
-          Opacity(
-            opacity: flashOpacity * 0.8,
-            child: Container(
-              width: 120 + burst * 120,
-              height: 120 + burst * 120,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: _tokens.yellow, width: 4),
-              ),
-            ),
-          ),
-          for (var shard = 0; shard < _shards.length; shard++)
-            _Shard(
-              spec: _shards[shard],
-              progress: burst,
-              bob: _bob(float, shard / _shards.length, _shardBobReach) * lift,
-            ),
-          Opacity(
-            opacity: heroOpacity,
+            opacity: logoOpacity.clamp(0.0, 1.0),
             child: Transform.translate(
-              offset: const Offset(0, _heroSize / 2 + 52),
+              offset: const Offset(0, _heroSize / 2 + 66),
               child: Container(
                 key: const Key('splash-ground-shadow'),
                 width: shadowWidth,
@@ -244,26 +228,149 @@ class _Stage extends StatelessWidget {
             ),
           ),
           Opacity(
-            opacity: heroOpacity,
+            opacity: logoOpacity.clamp(0.0, 1.0),
             child: Transform.translate(
               offset: Offset(0, heroBob),
-              child: Transform.rotate(
-                angle: tilt,
-                child: Transform.scale(scale: heroScale, child: const _Hero()),
-              ),
-            ),
-          ),
-          Opacity(
-            opacity: stickers.clamp(0.0, 1.0),
-            child: Transform.translate(
-              offset: Offset(0, (1 - stickers) * 12),
-              child: _Stickers(
-                topBob: _bob(float, 0.2, _stickerBobReach) * lift,
-                bottomBob: _bob(float, 0.6, _stickerBobReach) * lift,
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..rotateZ(tilt + logoRotation * math.pi / 180)
+                  ..scaleByDouble(logoScaleX, logoScaleY, 1, 1),
+                child: _Hero(
+                  stickers: _Stickers(
+                    seconds: seconds,
+                    float: float,
+                    lift: liftEased,
+                  ),
+                ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Shockwave extends StatelessWidget {
+  const _Shockwave({required this.clock});
+
+  final double clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = sampleKeys(clock, shockOpacityKeys, burstCurve);
+    if (opacity <= 0) return const SizedBox.shrink();
+    final scale = sampleKeys(clock, shockScaleKeys, burstCurve);
+    final rotation = sampleKeys(clock, shockRotationKeys, burstCurve);
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform.rotate(
+        angle: rotation * math.pi / 180,
+        child: Transform.scale(
+          scale: scale,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              CustomPaint(
+                size: const Size.square(208),
+                painter: DashedRingPainter(color: _tokens.yellow),
+              ),
+              Transform.rotate(
+                angle: 12 * math.pi / 180,
+                child: Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _tokens.sapphireFill, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _tokens.sapphireFill.withValues(alpha: 0.6),
+                        blurRadius: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Flash extends StatelessWidget {
+  const _Flash({required this.clock});
+
+  final double clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = sampleKeys(clock, flashOpacityKeys, flashCurve);
+    if (opacity <= 0) return const SizedBox.shrink();
+    final scale = sampleKeys(clock, flashScaleKeys, flashCurve);
+    final rotation = sampleKeys(clock, flashRotationKeys, flashCurve);
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform.rotate(
+        angle: rotation * math.pi / 180,
+        child: Transform.scale(
+          scale: scale,
+          child: Container(
+            width: 192,
+            height: 192,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _tokens.yellow.withValues(alpha: 0.5),
+                  blurRadius: 30,
+                ),
+              ],
+            ),
+            child: CustomPaint(
+              painter: StarburstPainter(color: _tokens.yellow),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Shard extends StatelessWidget {
+  const _Shard({required this.spec, required this.clock});
+
+  final ShardSpec spec;
+  final double clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = sampleKeys(clock, shardOpacityKeys, shardCurve);
+    if (opacity <= 0) return const SizedBox.shrink();
+    final scale = sampleKeys(clock, shardScaleKeys, shardCurve);
+    // Travel 0 is the burst centre, 1 the first position, 2 the far one.
+    final travel = sampleKeys(clock, shardTravelKeys, shardCurve);
+    final first = travel.clamp(0.0, 1.0);
+    final second = (travel - 1).clamp(0.0, 1.0);
+    final offset = spec.near * first + (spec.far - spec.near) * second;
+    final degrees =
+        spec.nearRotation * first +
+        (spec.farRotation - spec.nearRotation) * second;
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: offset,
+        child: Transform.rotate(
+          angle: degrees * math.pi / 180,
+          child: Transform.scale(
+            scale: scale,
+            child: ShardShape(kind: spec.kind),
+          ),
+        ),
       ),
     );
   }
@@ -293,61 +400,151 @@ class _Prompt extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero();
+  const _Hero({required this.stickers});
+
+  final Widget stickers;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Solvix logo',
-      image: true,
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          key: const Key('splash-hero'),
-          decoration: BoxDecoration(
-            color: _tokens.yellow,
-            borderRadius: BorderRadius.circular(_tokens.radiusCard),
-            border: Border.all(color: _tokens.ink, width: 3.5),
-            boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.panel),
-          ),
-          child: const SizedBox.square(
-            dimension: _heroSize,
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: SolvixMark(size: _heroSize - 40),
+    return SizedBox.square(
+      dimension: _heroSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Semantics(
+            label: 'Solvix logo',
+            image: true,
+            child: ExcludeSemantics(
+              child: DecoratedBox(
+                key: const Key('splash-hero'),
+                decoration: BoxDecoration(
+                  color: _tokens.yellow,
+                  borderRadius: BorderRadius.circular(_tokens.radiusCard),
+                  border: Border.all(color: _tokens.ink, width: 3.5),
+                  boxShadow: _tokens.shadows.hard(
+                    _tokens.ink,
+                    _tokens.shadows.panel,
+                  ),
+                ),
+                child: const SizedBox.square(
+                  dimension: _heroSize,
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: SolvixMark(size: _heroSize - 40),
+                  ),
+                ),
+              ),
             ),
           ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Dot(color: _tokens.ink),
+                _Dot(color: _tokens.sapphireFill),
+                _Dot(color: _tokens.mint),
+              ],
+            ),
+          ),
+          Positioned.fill(child: stickers),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: _tokens.ink),
         ),
       ),
     );
   }
 }
 
-/// The two stickers sit on the corners of the hero tile. They move with
-/// transforms and the stack does not clip, so a sticker is never cut off
-/// while it floats.
+/// The two stickers sit on the corners of the logo tile, as in the design.
+/// They pop in tilted, then wobble. They move with transforms and the stack
+/// does not clip, so a sticker is never cut off while it floats.
 class _Stickers extends StatelessWidget {
-  const _Stickers({required this.topBob, required this.bottomBob});
+  const _Stickers({
+    required this.seconds,
+    required this.float,
+    required this.lift,
+  });
 
-  final double topBob;
-  final double bottomBob;
+  final double seconds;
+  final double float;
+  final double lift;
 
-  Widget _sticker(String label, Color color) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _tokens.ink, width: 2),
-        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.card),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: _tokens.type.figureFamily,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
+  Widget _sticker({
+    required String label,
+    required Color color,
+    required double popSeconds,
+    required double restDegrees,
+    required double wobbleDegrees,
+    required double wobblePhase,
+  }) {
+    final clock = seconds / popSeconds;
+    final opacity = sampleKeys(clock, stickerOpacityKeys, stickerCurve);
+    final scale = sampleKeys(clock, stickerScaleKeys, stickerCurve);
+    final rise = sampleKeys(clock, stickerRiseKeys, stickerCurve);
+    final tiltIn = Curves.easeOut.transform(
+      ((clock - 0.75) / 0.25).clamp(0.0, 1.0),
+    );
+    final wave = math.cos((float + wobblePhase) * 2 * math.pi);
+    // Rest at the design's tilt, then wobble between it and a second angle.
+    final degrees =
+        restDegrees * tiltIn + wobbleDegrees * (1 - wave) / 2 * lift;
+    final lifted = -4 * (1 - wave) * lift;
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(0, rise + lifted),
+        child: Transform.rotate(
+          angle: degrees * math.pi / 180,
+          child: Transform.scale(
+            scale: scale,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _tokens.ink, width: 2),
+                boxShadow: _tokens.shadows.hard(
+                  _tokens.ink,
+                  _tokens.shadows.card,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: _tokens.type.figureFamily,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -358,121 +555,35 @@ class _Stickers extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       key: const Key('splash-stickers'),
-      width: _heroSize + 90,
-      height: _heroSize + 20,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned(
-            top: 0,
-            right: 0,
-            child: Transform.translate(
-              offset: Offset(0, topBob),
-              child: _sticker('CASH FLOW', _tokens.yellowSoft),
+            top: -20,
+            right: -28,
+            child: _sticker(
+              label: 'CASH FLOW',
+              color: _tokens.yellowSoft,
+              popSeconds: 2.8,
+              restDegrees: -12,
+              wobbleDegrees: 6,
+              wobblePhase: 0,
             ),
           ),
           Positioned(
-            bottom: 0,
-            left: 0,
-            child: Transform.translate(
-              offset: Offset(0, bottomBob),
-              child: _sticker('FOR SMALL BUSINESS', _tokens.mint),
+            bottom: -20,
+            left: -28,
+            child: _sticker(
+              label: 'FOR SMALL BUSINESS',
+              color: _tokens.mint,
+              popSeconds: 2.95,
+              restDegrees: 14,
+              wobbleDegrees: 6,
+              wobblePhase: 0.5,
             ),
           ),
         ],
       ),
     );
   }
-}
-
-class _ShardSpec {
-  const _ShardSpec(this.angleDegrees, this.color, this.size, this.round);
-
-  final double angleDegrees;
-  final Color color;
-  final double size;
-  final bool round;
-}
-
-final List<_ShardSpec> _shards = <_ShardSpec>[
-  _ShardSpec(-135, _tokens.yellow, 20, true),
-  _ShardSpec(-90, _tokens.sapphireFill, 22, false),
-  _ShardSpec(-45, _tokens.yellow, 20, false),
-  _ShardSpec(0, _tokens.mint, 16, false),
-  _ShardSpec(45, _tokens.sapphireFill, 16, false),
-  _ShardSpec(90, _tokens.sapphireFill, 20, true),
-  _ShardSpec(135, _tokens.yellowSoft, 18, true),
-  _ShardSpec(180, _tokens.yellow, 22, false),
-];
-
-class _Shard extends StatelessWidget {
-  const _Shard({required this.spec, required this.progress, required this.bob});
-
-  final _ShardSpec spec;
-  final double progress;
-  final double bob;
-
-  @override
-  Widget build(BuildContext context) {
-    final radians = spec.angleDegrees * math.pi / 180;
-    final distance = _debrisReach * progress;
-    final opacity = (progress * 6).clamp(0.0, 1.0);
-    return Transform.translate(
-      offset: Offset(
-        math.cos(radians) * distance,
-        math.sin(radians) * distance + bob,
-      ),
-      child: Opacity(
-        opacity: opacity,
-        child: Transform.rotate(
-          angle: progress * math.pi,
-          child: Container(
-            width: spec.size,
-            height: spec.size,
-            decoration: BoxDecoration(
-              color: spec.color,
-              shape: spec.round ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: spec.round ? null : BorderRadius.circular(4),
-              border: Border.all(color: _tokens.ink, width: 2),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StarPainter extends CustomPainter {
-  const _StarPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 100;
-    canvas.scale(scale, scale);
-    final star = Path()
-      ..moveTo(50, 0)
-      ..lineTo(62, 35)
-      ..lineTo(98, 35)
-      ..lineTo(68, 57)
-      ..lineTo(79, 91)
-      ..lineTo(50, 70)
-      ..lineTo(21, 91)
-      ..lineTo(32, 57)
-      ..lineTo(2, 35)
-      ..lineTo(38, 35)
-      ..close();
-    canvas
-      ..drawPath(star, Paint()..color = _tokens.yellow)
-      ..drawPath(
-        star,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeJoin = StrokeJoin.round
-          ..color = _tokens.ink,
-      );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

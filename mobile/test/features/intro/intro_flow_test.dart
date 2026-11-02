@@ -69,11 +69,80 @@ void main() {
     expect(find.byKey(const Key('email-field')), findsNothing);
   });
 
+  testWidgets('the card arrives first and the logo is not there yet', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.byKey(const Key('splash-card')), findsOneWidget);
+    expect(find.text('SOLVIX RESERVE CARD'), findsOneWidget);
+    final logo = tester.widget<Opacity>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('splash-hero')),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(logo.opacity, 0);
+  });
+
+  testWidgets('the card swells before it bursts', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    double cardScale() => tester
+        .widget<Transform>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('splash-card')),
+                matching: find.byType(Transform),
+              )
+              .first,
+        )
+        .transform
+        .getMaxScaleOnAxis();
+    await tester.pump(const Duration(milliseconds: 1000));
+    final resting = cardScale();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(cardScale(), greaterThan(resting + 0.1));
+  });
+
+  testWidgets('the burst replaces the card, then the logo shoots out', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 2300));
+    expect(find.byKey(const Key('splash-card')), findsNothing);
+    final logo = tester.widget<Opacity>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('splash-hero')),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(logo.opacity, greaterThan(0));
+  });
+
+  testWidgets('stickers pop in after the logo and are visible at the end', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 1500));
+    Opacity stickerOpacity() => tester.widget<Opacity>(
+      find
+          .ancestor(of: find.text('CASH FLOW'), matching: find.byType(Opacity))
+          .first,
+    );
+    expect(stickerOpacity().opacity, 0);
+    await tester.pump(const Duration(milliseconds: 2200));
+    expect(stickerOpacity().opacity, 1);
+  });
+
   testWidgets('the logo floats smoothly, with no snapping, after the pop', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 3600));
     final tops = <double>[];
     for (var tick = 0; tick < 48; tick++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -88,7 +157,7 @@ void main() {
 
   testWidgets('the ground shadow shrinks as the logo rises', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 3600));
     final widths = <double>{};
     for (var tick = 0; tick < 48; tick++) {
       await tester.pump(const Duration(milliseconds: 64));
@@ -106,7 +175,7 @@ void main() {
       matching: find.byType(Stack),
     );
     expect(tester.widget<Stack>(stack.first).clipBehavior, Clip.none);
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 3600));
     final viewport = tester.getRect(find.byType(Scaffold));
     for (var tick = 0; tick < 48; tick++) {
       await tester.pump(const Duration(milliseconds: 64));
@@ -122,7 +191,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 3600));
     for (var tick = 0; tick < 48; tick++) {
       await tester.pump(const Duration(milliseconds: 64));
       final shadow = tester.getRect(
