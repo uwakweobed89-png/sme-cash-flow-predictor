@@ -2,7 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
+import 'package:solvix/shared/dot_grid.dart';
 import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/solvix_monogram.dart';
+
+const AppTokens _tokens = AppTokens.light;
+const double _panelRadius = 36;
+const double _panelOutline = 3;
+const double _fieldRadius = 16;
+const String _tagline = 'Cash flow forecasting';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({this.notice, super.key});
@@ -18,6 +26,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -43,80 +52,249 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
   }
 
+  InputDecoration _decoration({
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(_fieldRadius),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: _tokens.slate),
+      prefixIcon: Icon(icon, color: _tokens.slate),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: _tokens.paper,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: _tokens.spacing.s2,
+        vertical: _tokens.spacing.s2,
+      ),
+      enabledBorder: border(_tokens.ink, _tokens.outline),
+      disabledBorder: border(_tokens.ink.withValues(alpha: 0.5), 2),
+      focusedBorder: border(_tokens.sapphire, _tokens.outline + 1),
+      errorBorder: border(_tokens.alertText, _tokens.outline),
+      focusedErrorBorder: border(_tokens.alertText, _tokens.outline + 1),
+      errorStyle: TextStyle(
+        color: _tokens.alertText,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+
+  Widget _labelled(String label, Widget field) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+        ),
+        SizedBox(height: _tokens.spacing.hairline * 2),
+        field,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const spacing = AppSpacing();
+    final spacing = _tokens.spacing;
     final message = _error ?? widget.notice;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(spacing.s3),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: HardCard(
-                size: HardShadowSize.panel,
-                padding: EdgeInsets.all(spacing.s3),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Sign in to Solvix',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      SizedBox(height: spacing.s3),
-                      TextFormField(
-                        key: const Key('email-field'),
-                        controller: _email,
-                        enabled: !_busy,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Email'),
-                        validator: (value) =>
-                            (value == null || value.trim().isEmpty)
-                            ? 'Enter your email.'
-                            : null,
-                      ),
-                      SizedBox(height: spacing.s2),
-                      TextFormField(
-                        key: const Key('password-field'),
-                        controller: _password,
-                        enabled: !_busy,
-                        obscureText: true,
-                        autofillHints: const [AutofillHints.password],
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                        ),
-                        validator: (value) => (value == null || value.isEmpty)
-                            ? 'Enter your password.'
-                            : null,
-                      ),
-                      if (message != null) ...[
-                        SizedBox(height: spacing.s2),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            message,
-                            style: TextStyle(color: AppTokens.light.alertText),
+      body: DotGrid(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(spacing.s2),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: _tokens.paper,
+                    borderRadius: BorderRadius.circular(_panelRadius),
+                    border: Border.all(
+                      color: _tokens.ink,
+                      width: _panelOutline,
+                    ),
+                    boxShadow: _tokens.shadows.hard(
+                      _tokens.ink,
+                      _tokens.shadows.panel,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(spacing.s2),
+                    child: Form(
+                      key: _form,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _BrandHeader(),
+                          SizedBox(height: spacing.s2),
+                          Divider(
+                            color: _tokens.ink.withValues(alpha: 0.1),
+                            thickness: 2,
+                            height: 2,
                           ),
-                        ),
-                      ],
-                      SizedBox(height: spacing.s3),
-                      HardButton(
-                        key: const Key('sign-in-button'),
-                        label: _busy ? 'Signing in' : 'Sign in',
-                        onPressed: _busy ? null : _submit,
+                          SizedBox(height: spacing.s3),
+                          Text(
+                            'Welcome back',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                          Text(
+                            'Sign in to see your cash position.',
+                            style: TextStyle(color: _tokens.slate),
+                          ),
+                          SizedBox(height: spacing.s2),
+                          if (message != null) ...[
+                            _MessageBox(message: message),
+                            SizedBox(height: spacing.s2),
+                          ],
+                          _labelled(
+                            'Work email',
+                            Semantics(
+                              label: 'Work email',
+                              child: TextFormField(
+                                key: const Key('email-field'),
+                                controller: _email,
+                                enabled: !_busy,
+                                keyboardType: TextInputType.emailAddress,
+                                autofillHints: const [AutofillHints.email],
+                                textInputAction: TextInputAction.next,
+                                decoration: _decoration(
+                                  hint: 'you@company.com',
+                                  icon: Icons.mail_outline,
+                                ),
+                                validator: (value) =>
+                                    (value == null || value.trim().isEmpty)
+                                    ? 'Enter your email.'
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: spacing.s2),
+                          _labelled(
+                            'Password',
+                            Semantics(
+                              label: 'Password',
+                              child: TextFormField(
+                                key: const Key('password-field'),
+                                controller: _password,
+                                enabled: !_busy,
+                                obscureText: !_showPassword,
+                                autofillHints: const [AutofillHints.password],
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _submit(),
+                                decoration: _decoration(
+                                  hint: 'Enter your password',
+                                  icon: Icons.lock_outline,
+                                  suffix: IconButton(
+                                    tooltip: _showPassword
+                                        ? 'Hide password'
+                                        : 'Show password',
+                                    icon: Icon(
+                                      _showPassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: _tokens.slate,
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _showPassword = !_showPassword,
+                                    ),
+                                  ),
+                                ),
+                                validator: (value) =>
+                                    (value == null || value.isEmpty)
+                                    ? 'Enter your password.'
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: spacing.s3),
+                          HardButton(
+                            key: const Key('sign-in-button'),
+                            label: _busy ? 'Signing in' : 'Sign in',
+                            variant: HardButtonVariant.highlight,
+                            trailingIcon: Icons.arrow_forward,
+                            onPressed: _busy ? null : _submit,
+                          ),
+                          SizedBox(height: spacing.s1),
+                          const HardButton(
+                            key: Key('biometric-button'),
+                            label: 'Biometric passkey (coming soon)',
+                            variant: HardButtonVariant.neutral,
+                            leadingIcon: Icons.fingerprint,
+                            onPressed: null,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const SolvixMonogram(size: 44),
+        SizedBox(width: _tokens.spacing.s1 + _tokens.spacing.hairline),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Solvix',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
+            ),
+            Text(
+              _tagline,
+              style: TextStyle(color: _tokens.slate, fontSize: 12),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MessageBox extends StatelessWidget {
+  const _MessageBox({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: _tokens.pinkTint,
+          borderRadius: BorderRadius.circular(_tokens.radiusCard),
+          border: Border.all(color: _tokens.ink, width: _tokens.outline),
+          boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(
+            _tokens.spacing.s1 + _tokens.spacing.hairline,
+          ),
+          child: Text(
+            message,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF881337),
             ),
           ),
         ),

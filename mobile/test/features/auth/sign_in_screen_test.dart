@@ -93,6 +93,15 @@ void main() {
     expect(find.byKey(const Key('email-field')), findsOneWidget);
   });
 
+  testWidgets('shows a disabled biometric placeholder', (tester) async {
+    await pumpApp(tester, FakeAuthRepository(), okApi());
+    final button = tester.widget<HardButton>(
+      find.byKey(const Key('biometric-button')),
+    );
+    expect(button.onPressed, isNull);
+    expect(find.textContaining('coming soon'), findsOneWidget);
+  });
+
   testWidgets('signed in shows the five tabs', (tester) async {
     await pumpApp(tester, FakeAuthRepository(userId: 'user-1'), okApi());
     await tester.pumpAndSettle();

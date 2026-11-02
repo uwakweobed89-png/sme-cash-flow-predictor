@@ -44,7 +44,16 @@ class HardCard extends StatelessWidget {
 }
 
 /// Visual weight of a [HardButton].
-enum HardButtonVariant { primary, secondary }
+enum HardButtonVariant {
+  primary,
+  secondary,
+
+  /// Soft yellow, the prototype's main call to action on light screens.
+  highlight,
+
+  /// Tan, for a quieter second action.
+  neutral,
+}
 
 /// A button that presses down onto its shadow, as in the prototype.
 ///
@@ -56,9 +65,13 @@ class HardButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.variant = HardButtonVariant.primary,
+    this.leadingIcon,
+    this.trailingIcon,
     super.key,
   });
 
+  final IconData? leadingIcon;
+  final IconData? trailingIcon;
   final String label;
   final VoidCallback? onPressed;
   final HardButtonVariant variant;
@@ -85,6 +98,15 @@ class _HardButtonState extends State<HardButton> {
     if (!_enabled) return _tokens.tan;
     if (_pressed) return _tokens.yellow;
     final primary = widget.variant == HardButtonVariant.primary;
+    switch (widget.variant) {
+      case HardButtonVariant.highlight:
+        return _hovered ? _tokens.yellow : _tokens.yellowSoft;
+      case HardButtonVariant.neutral:
+        return _hovered ? _tokens.yellowSoft : _tokens.tan;
+      case HardButtonVariant.primary:
+      case HardButtonVariant.secondary:
+        break;
+    }
     if (_hovered) return primary ? _tokens.mint : _tokens.yellowSoft;
     return primary ? _tokens.emerald : _tokens.card;
   }
@@ -174,18 +196,42 @@ class _HardButtonState extends State<HardButton> {
                     ),
                     child: Center(
                       widthFactor: 1,
-                      child: Text(
-                        widget.label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: _tokens.type.displayFamily,
-                          fontSize: _tokens.type.body,
-                          fontWeight: FontWeight.w800,
-                          fontVariations: _tokens.type.variations(
-                            FontWeight.w800,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (widget.leadingIcon != null) ...[
+                            Icon(
+                              widget.leadingIcon,
+                              size: 20,
+                              color: _labelColor,
+                            ),
+                            SizedBox(width: _tokens.spacing.s1),
+                          ],
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: _tokens.type.displayFamily,
+                                fontSize: _tokens.type.body,
+                                fontWeight: FontWeight.w800,
+                                fontVariations: _tokens.type.variations(
+                                  FontWeight.w800,
+                                ),
+                                color: _labelColor,
+                              ),
+                            ),
                           ),
-                          color: _labelColor,
-                        ),
+                          if (widget.trailingIcon != null) ...[
+                            SizedBox(width: _tokens.spacing.s1),
+                            Icon(
+                              widget.trailingIcon,
+                              size: 20,
+                              color: _labelColor,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
