@@ -165,6 +165,85 @@ void main() {
     expect(tops.length, greaterThan(5));
   });
 
+  testWidgets('three gold coins orbit the logo and stay on screen', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byKey(const Key('splash-coin-0')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 2200));
+    final viewport = tester.getRect(find.byType(Scaffold));
+    final hero = tester.getRect(find.byKey(const Key('splash-hero')));
+    final spots = <String>{};
+    for (var tick = 0; tick < 160; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      for (var index = 0; index < 3; index++) {
+        final coin = find.byKey(Key('splash-coin-$index'));
+        expect(coin, findsOneWidget);
+        final rect = tester.getRect(coin);
+        expect(viewport.contains(rect.topLeft), isTrue);
+        expect(viewport.contains(rect.bottomRight), isTrue);
+        if (index == 0) {
+          spots.add(
+            '${rect.center.dx.toStringAsFixed(0)},${rect.center.dy.toStringAsFixed(0)}',
+          );
+        }
+      }
+    }
+    expect(spots.length, greaterThan(40));
+    expect(hero.width, greaterThan(0));
+  });
+
+  testWidgets('coins pass behind the logo and in front of it', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 3400));
+    final seen = <String>{};
+    for (var tick = 0; tick < 160; tick++) {
+      await tester.pump(const Duration(milliseconds: 64));
+      // Widgets earlier in the tree are painted first, so they sit behind.
+      final elements = tester.allElements.toList();
+      final hero = elements.indexOf(
+        tester.element(find.byKey(const Key('splash-hero'))),
+      );
+      final coin = elements.indexOf(
+        tester.element(find.byKey(const Key('splash-coin-0'))),
+      );
+      seen.add(coin < hero ? 'behind' : 'front');
+    }
+    expect(seen, containsAll(<String>['behind', 'front']));
+  });
+
+  testWidgets('coins and cubes both carry a hard and a soft shadow', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.pump(const Duration(milliseconds: 3600));
+    for (final key in ['splash-cube-0', 'splash-cube-1', 'splash-cube-2']) {
+      final box = tester.widget<Container>(find.byKey(Key(key)));
+      final shadows = (box.decoration! as BoxDecoration).boxShadow!;
+      expect(
+        shadows.any((shadow) => shadow.blurRadius == 0),
+        isTrue,
+        reason: key,
+      );
+      expect(
+        shadows.any((shadow) => shadow.blurRadius > 0),
+        isTrue,
+        reason: key,
+      );
+    }
+    for (var index = 0; index < 3; index++) {
+      final coin = find.descendant(
+        of: find.byKey(Key('splash-coin-$index')),
+        matching: find.byType(Container),
+      );
+      final box = tester.widget<Container>(coin.first);
+      final shadows = (box.decoration! as BoxDecoration).boxShadow!;
+      expect(shadows.any((shadow) => shadow.blurRadius == 0), isTrue);
+      expect(shadows.any((shadow) => shadow.blurRadius > 0), isTrue);
+    }
+  });
+
   testWidgets('the logo floats smoothly, with no snapping, after the pop', (
     tester,
   ) async {

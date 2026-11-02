@@ -15,6 +15,7 @@ const AppTokens _tokens = AppTokens.light;
 /// the approved design.
 const double _sequenceSeconds = 3.25;
 const Duration _floatPeriod = Duration(milliseconds: 3200);
+const Duration _orbitPeriod = Duration(seconds: 10);
 const double _stage = 300;
 const double _heroSize = 144;
 const double _heroBobReach = 8;
@@ -42,6 +43,10 @@ class _SplashScreenState extends State<SplashScreen>
     vsync: this,
     duration: _floatPeriod,
   );
+  late final AnimationController _orbit = AnimationController(
+    vsync: this,
+    duration: _orbitPeriod,
+  );
   bool _proceeded = false;
 
   @override
@@ -50,9 +55,11 @@ class _SplashScreenState extends State<SplashScreen>
     if (MediaQuery.disableAnimationsOf(context)) {
       _pop.value = 1;
       _float.stop();
+      _orbit.stop();
     } else {
       if (!_pop.isAnimating && _pop.value == 0) _pop.forward();
       if (!_float.isAnimating) _float.repeat();
+      if (!_orbit.isAnimating) _orbit.repeat();
     }
   }
 
@@ -60,6 +67,7 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     _pop.dispose();
     _float.dispose();
+    _orbit.dispose();
     super.dispose();
   }
 
@@ -86,11 +94,13 @@ class _SplashScreenState extends State<SplashScreen>
                   const _Halos(),
                   Center(
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([_pop, _float]),
+                      animation: Listenable.merge([_pop, _float, _orbit]),
                       builder: (context, _) => _Stage(
                         seconds: _pop.value * _sequenceSeconds,
                         float: _float.value,
                         floating: _float.isAnimating,
+                        orbit: _orbit.value,
+                        orbiting: _orbit.isAnimating,
                       ),
                     ),
                   ),
@@ -164,11 +174,15 @@ class _Stage extends StatelessWidget {
     required this.seconds,
     required this.float,
     required this.floating,
+    required this.orbit,
+    required this.orbiting,
   });
 
   final double seconds;
   final double float;
   final bool floating;
+  final double orbit;
+  final bool orbiting;
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +221,12 @@ class _Stage extends StatelessWidget {
           for (final spec in splashShards)
             _Shard(spec: spec, clock: burstClock),
           _FloatingCubes(seconds: seconds, float: float, floating: floating),
+          _OrbitingCoins(
+            seconds: seconds,
+            orbit: orbit,
+            orbiting: orbiting,
+            front: false,
+          ),
           Opacity(
             opacity: logoOpacity.clamp(0.0, 1.0),
             child: Transform.translate(
@@ -246,6 +266,12 @@ class _Stage extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          _OrbitingCoins(
+            seconds: seconds,
+            orbit: orbit,
+            orbiting: orbiting,
+            front: true,
           ),
         ],
       ),
@@ -392,9 +418,9 @@ class _FloatingCubes extends StatelessWidget {
   final bool floating;
 
   static const List<_CubeSpec> _cubes = <_CubeSpec>[
-    _CubeSpec(base: Offset(-96, -86), size: 22, tilt: -14, phase: 0.1),
-    _CubeSpec(base: Offset(120, 62), size: 16, tilt: 18, phase: 0.45),
-    _CubeSpec(base: Offset(-112, 30), size: 11, tilt: 10, phase: 0.75),
+    _CubeSpec(base: Offset(-34, -122), size: 22, tilt: -14, phase: 0.1),
+    _CubeSpec(base: Offset(128, -26), size: 16, tilt: 18, phase: 0.45),
+    _CubeSpec(base: Offset(-130, 30), size: 12, tilt: 10, phase: 0.75),
   ];
 
   @override
@@ -467,7 +493,130 @@ class _Cube extends StatelessWidget {
             color: _tokens.sapphireFill,
             borderRadius: BorderRadius.circular(spec.size * 0.2),
             border: Border.all(color: _tokens.ink, width: 2),
-            boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
+            boxShadow: [
+              ..._tokens.shadows.hard(_tokens.ink, _tokens.shadows.card),
+              BoxShadow(
+                color: _tokens.ink.withValues(alpha: 0.28),
+                blurRadius: 8,
+                offset: const Offset(3, 9),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gold coins circle the logo on a tilted ring: behind it on the far side,
+/// in front on the near side, turning like flipped coins. The ring runs
+/// along the diagonal the stickers are not on. Each coin has a hard shadow
+/// and a soft one.
+class _OrbitingCoins extends StatelessWidget {
+  const _OrbitingCoins({
+    required this.seconds,
+    required this.orbit,
+    required this.orbiting,
+    required this.front,
+  });
+
+  final double seconds;
+  final double orbit;
+  final bool orbiting;
+
+  /// True draws the coins on the near side, in front of the logo.
+  final bool front;
+
+  static const int _count = 3;
+  static const double _radiusX = 135;
+  static const double _radiusY = 48;
+  static const double _ringTilt = 35 * math.pi / 180;
+  static const double _coinSize = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final appear = Curves.easeOutBack.transform(
+      ((seconds - 2.3) / 0.8).clamp(0.0, 1.0),
+    );
+    if (appear <= 0) return const SizedBox.shrink();
+    final progress = orbiting ? orbit : 0.0;
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        for (var index = 0; index < _count; index++)
+          _coin(index, progress, appear),
+      ],
+    );
+  }
+
+  Widget _coin(int index, double progress, double appear) {
+    final angle = 2 * math.pi * (progress + index / _count);
+    final depth = math.sin(angle);
+    if ((depth >= 0) != front) return const SizedBox.shrink();
+    final ringX = _radiusX * math.cos(angle);
+    final ringY = _radiusY * depth;
+    final x = ringX * math.cos(_ringTilt) - ringY * math.sin(_ringTilt);
+    final y = ringX * math.sin(_ringTilt) + ringY * math.cos(_ringTilt);
+    // Nearer coins look bigger, and every coin turns on its own axis.
+    final size = 1 + 0.2 * depth;
+    final turn = 0.3 + 0.7 * math.cos(angle * 3 + index).abs();
+    return Opacity(
+      opacity: appear.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(x, y),
+        child: Transform.scale(
+          scale: appear * size,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()..scaleByDouble(turn, 1, 1, 1),
+            child: _Coin(key: Key('splash-coin-$index')),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Coin extends StatelessWidget {
+  const _Coin({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: _OrbitingCoins._coinSize,
+      height: _OrbitingCoins._coinSize,
+      decoration: BoxDecoration(
+        color: _tokens.yellow,
+        shape: BoxShape.circle,
+        border: Border.all(color: _tokens.ink, width: 2.5),
+        boxShadow: [
+          ..._tokens.shadows.hard(_tokens.ink, _tokens.shadows.card),
+          BoxShadow(
+            color: _tokens.ink.withValues(alpha: 0.28),
+            blurRadius: 8,
+            offset: const Offset(3, 9),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: _OrbitingCoins._coinSize - 10,
+          height: _OrbitingCoins._coinSize - 10,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: _tokens.ink.withValues(alpha: 0.35)),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '\u20A6',
+            style: TextStyle(
+              fontFamily: _tokens.type.figureFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: _tokens.ink,
+              height: 1,
+            ),
           ),
         ),
       ),
