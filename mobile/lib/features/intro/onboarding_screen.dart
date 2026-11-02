@@ -15,7 +15,11 @@ const double _buttonRadius = 16;
 /// of its opacity. A slide grows to full size as it slides into view.
 const double _sitBackScale = 0.1;
 const double _sitBackOpacity = 0.6;
-const double _imageZoom = 0.12;
+
+/// The picture on a slide that is not in view rests at this share of its
+/// size. When its slide arrives it grows to full size with a small bounce.
+const double _restingImageScale = 0.7;
+const Duration _imagePopDuration = Duration(milliseconds: 700);
 
 /// Three swipeable slides on the paper background, ending at sign-in.
 /// [onFinish] runs for the skip link and for the last button.
@@ -85,6 +89,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         itemBuilder: (context, position) => _SlideView(
                           slide: onboardingSlides[position],
                           position: position,
+                          active: position == _index,
                           controller: _controller,
                         ),
                       ),
@@ -142,14 +147,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ],
                     ),
-                    // Skip sits under the buttons, as a quiet link. On the
-                    // last slide the green button already finishes, so the
-                    // link makes way and keeps its space.
+                    SizedBox(height: spacing.s1),
+                    // Skip is a button under Next. On the last slide the
+                    // green button already finishes, so Skip makes way and
+                    // keeps its space.
                     SizedBox(
-                      height: spacing.s6,
+                      height: spacing.s6 + spacing.hairline,
                       child: _isLast
                           ? null
-                          : Center(child: _SkipLink(onTap: widget.onFinish)),
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: HardButton(
+                                    key: const Key('onboarding-skip'),
+                                    label: 'Skip',
+                                    variant: HardButtonVariant.secondary,
+                                    radius: _buttonRadius,
+                                    shadowOffset: _tokens.shadows.card,
+                                    onPressed: widget.onFinish,
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ),
@@ -196,52 +215,15 @@ class _BrandChip extends StatelessWidget {
   }
 }
 
-class _SkipLink extends StatelessWidget {
-  const _SkipLink({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Skip onboarding',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        key: const Key('onboarding-skip'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: _tokens.spacing.s6),
-          child: Center(
-            widthFactor: 1,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: _tokens.spacing.s2),
-              child: Text(
-                'Skip for now',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: _tokens.ink,
-                  decoration: TextDecoration.underline,
-                  decorationThickness: 2,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.slide,
     required this.position,
+    required this.active,
     required this.controller,
   });
+
+  final bool active;
 
   final OnboardingSlide slide;
   final int position;
@@ -295,10 +277,18 @@ class _SlideView extends StatelessWidget {
                     padding: EdgeInsets.all(spacing.s1 + spacing.hairline),
                     child: AspectRatio(
                       aspectRatio: 4 / 3.5,
-                      child: AnimatedBuilder(
-                        animation: controller,
-                        builder: (context, child) => Transform.scale(
-                          scale: 1 - _imageZoom * _distance(),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: _restingImageScale,
+                          end: active ? 1.0 : _restingImageScale,
+                        ),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : _imagePopDuration,
+                        curve: Curves.easeOutBack,
+                        builder: (context, scale, child) => Transform.scale(
+                          key: Key('onboarding-image-$position'),
+                          scale: scale,
                           child: child,
                         ),
                         child: Image.asset(

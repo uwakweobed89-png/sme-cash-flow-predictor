@@ -429,8 +429,7 @@ void main() {
     // The brand chip and the Skip pill in the header.
     expect(find.text('Solvix'), findsOneWidget);
     expect(find.textContaining('Tour'), findsNothing);
-    expect(find.text('Skip'), findsNothing);
-    expect(find.text('Skip for now'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
 
     // The first slide: badge, title, subtitle and the counter.
     expect(find.text('Cash position'), findsOneWidget);
@@ -548,7 +547,49 @@ void main() {
     expect(slideScale(tester, 1), 1.0);
   });
 
-  testWidgets('skip is a link under the buttons, gone on the last slide', (
+  double imageScale(WidgetTester tester, int position) => tester
+      .widget<Transform>(find.byKey(Key('onboarding-image-$position')))
+      .transform
+      .entry(0, 0);
+
+  testWidgets('the picture pops in with a bounce when its slide arrives', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    expect(imageScale(tester, 0), 1.0);
+
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    final seen = <double>[];
+    for (var tick = 0; tick < 30; tick++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      if (find.byKey(const Key('onboarding-image-1')).evaluate().isEmpty) {
+        continue;
+      }
+      seen.add(imageScale(tester, 1));
+    }
+    await tester.pumpAndSettle();
+
+    // It starts well below full size, grows past it (the bounce), and
+    // settles at exactly full size.
+    expect(seen.reduce(math.min), lessThan(0.85));
+    expect(seen.reduce(math.max), greaterThan(1.0));
+    expect(imageScale(tester, 1), 1.0);
+  });
+
+  testWidgets('the first picture pops in when onboarding opens', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(imageScale(tester, 0), lessThan(0.95));
+    await tester.pumpAndSettle();
+    expect(imageScale(tester, 0), 1.0);
+  });
+
+  testWidgets('skip is a button under Next, gone on the last slide', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
