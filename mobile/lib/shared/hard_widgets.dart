@@ -53,6 +53,12 @@ enum HardButtonVariant {
 
   /// Tan, for a quieter second action.
   neutral,
+
+  /// Light blue, the prototype's "next" action.
+  sky,
+
+  /// Light green, the prototype's final "go" action.
+  leaf,
 }
 
 /// A button that presses down onto its shadow, as in the prototype.
@@ -67,8 +73,16 @@ class HardButton extends StatefulWidget {
     this.variant = HardButtonVariant.primary,
     this.leadingIcon,
     this.trailingIcon,
+    this.radius,
+    this.shadowOffset,
     super.key,
   });
+
+  /// Corner radius. Defaults to the control radius.
+  final double? radius;
+
+  /// Hard shadow size. Defaults to the small shadow.
+  final double? shadowOffset;
 
   final IconData? leadingIcon;
   final IconData? trailingIcon;
@@ -103,6 +117,10 @@ class _HardButtonState extends State<HardButton> {
         return _hovered ? _tokens.yellow : _tokens.yellowSoft;
       case HardButtonVariant.neutral:
         return _hovered ? _tokens.yellowSoft : _tokens.tan;
+      case HardButtonVariant.sky:
+        return _hovered ? _tokens.skyStrong : _tokens.sky;
+      case HardButtonVariant.leaf:
+        return _hovered ? _tokens.leafStrong : _tokens.leaf;
       case HardButtonVariant.primary:
       case HardButtonVariant.secondary:
         break;
@@ -125,7 +143,7 @@ class _HardButtonState extends State<HardButton> {
 
   @override
   Widget build(BuildContext context) {
-    final offset = _tokens.shadows.small;
+    final offset = widget.shadowOffset ?? _tokens.shadows.small;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final duration = reduceMotion
         ? Duration.zero
@@ -181,7 +199,9 @@ class _HardButtonState extends State<HardButton> {
                 key: const Key('hard-surface'),
                 decoration: BoxDecoration(
                   color: _fill,
-                  borderRadius: BorderRadius.circular(_tokens.radiusControl),
+                  borderRadius: BorderRadius.circular(
+                    widget.radius ?? _tokens.radiusControl,
+                  ),
                   border: Border.all(color: borderColor, width: borderWidth),
                   boxShadow: down || !_enabled
                       ? const <BoxShadow>[]

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solvix/app.dart';
+import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/intro/onboarding_slides.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
@@ -410,12 +411,116 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pumpAndSettle();
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Get started and sign in'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(store.markCalls, 1);
+  });
+
+  testWidgets('onboarding matches the prototype: panel, chip, pills', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+
+    // The brand chip and the Skip pill in the header.
+    expect(find.text('Solvix'), findsOneWidget);
+    expect(find.textContaining('Tour'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
+
+    // The first slide: badge, title, subtitle and the counter.
+    expect(find.text('Cash position'), findsOneWidget);
+    expect(find.text('See your cash position'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    // Next is light blue, and there is no Back on the first slide.
+    expect(find.text('Next step'), findsOneWidget);
+    expect(find.text('Back'), findsNothing);
+    Color nextFill() {
+      final surface = find.descendant(
+        of: find.byKey(const Key('onboarding-next')),
+        matching: find.byKey(const Key('hard-surface')),
+      );
+      final box = tester.widget<DecoratedBox>(surface);
+      return (box.decoration as BoxDecoration).color!;
+    }
+
+    expect(nextFill(), AppTokens.light.sky);
+
+    // The last slide turns the button green.
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(nextFill(), AppTokens.light.leaf);
+  });
+
+  for (final size in const [Size(360, 640), Size(375, 667), Size(768, 1024)]) {
+    testWidgets('onboarding fits ${size.width.toInt()}x${size.height.toInt()} '
+        'with no overflow', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpApp(tester, store: FakeOnboardingStore());
+      await tester.tap(find.byType(SplashScreen));
+      await tester.pumpAndSettle();
+      for (var slide = 0; slide < 3; slide++) {
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('onboarding-next')), findsOneWidget);
+        final next = tester.getRect(find.byKey(const Key('onboarding-next')));
+        expect(next.bottom, lessThanOrEqualTo(size.height));
+        if (slide < 2) {
+          await tester.tap(find.byKey(const Key('onboarding-next')));
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+  }
+
+  testWidgets('the dots move to a slide when tapped', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-dot-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Know where money goes'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-dot-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('See your cash position'), findsOneWidget);
+  });
+
+  testWidgets('swiping moves between slides', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    await tester.fling(find.byType(PageView), const Offset(400, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+  });
+
+  testWidgets('the slide in view is full size and neighbours sit back', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    final scales = tester
+        .widgetList<AnimatedScale>(find.byType(AnimatedScale))
+        .map((widget) => widget.scale)
+        .toList();
+    expect(scales, contains(1.0));
+    expect(scales.where((scale) => scale == 1.0).length, 1);
+    for (final scale in scales.where((scale) => scale != 1.0)) {
+      expect(scale, 0.95);
+    }
   });
 
   testWidgets('Skip goes to sign in and remembers it', (tester) async {

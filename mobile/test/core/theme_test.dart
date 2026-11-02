@@ -33,6 +33,10 @@ void main() {
       'ink on sapphire fill': (tokens.ink, tokens.sapphireFill),
       'ink on pink tint': (tokens.ink, tokens.pinkTint),
       'ink on tan': (tokens.ink, tokens.tan),
+      'ink on sky fill': (tokens.ink, tokens.sky),
+      'ink on sky hover fill': (tokens.ink, tokens.skyStrong),
+      'ink on leaf fill': (tokens.ink, tokens.leaf),
+      'ink on leaf hover fill': (tokens.ink, tokens.leafStrong),
       'slate on tan (disabled label)': (tokens.slate, tokens.tan),
     };
 
