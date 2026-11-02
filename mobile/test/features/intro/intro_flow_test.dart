@@ -428,8 +428,9 @@ void main() {
 
     // The brand chip and the Skip pill in the header.
     expect(find.text('Solvix'), findsOneWidget);
-    expect(find.textContaining('Tour'), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
+    expect(find.textContaining('Tour'), findsNothing);
+    expect(find.text('Skip'), findsNothing);
+    expect(find.text('Skip for now'), findsOneWidget);
 
     // The first slide: badge, title, subtitle and the counter.
     expect(find.text('Cash position'), findsOneWidget);
@@ -506,20 +507,84 @@ void main() {
     expect(find.text('1 / 3'), findsOneWidget);
   });
 
+  double slideScale(WidgetTester tester, int position) => tester
+      .widget<Transform>(find.byKey(Key('onboarding-slide-$position')))
+      .transform
+      .entry(0, 0);
+
   testWidgets('the slide in view is full size and neighbours sit back', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
     await tester.pumpAndSettle();
-    final scales = tester
-        .widgetList<AnimatedScale>(find.byType(AnimatedScale))
-        .map((widget) => widget.scale)
-        .toList();
-    expect(scales, contains(1.0));
-    expect(scales.where((scale) => scale == 1.0).length, 1);
-    for (final scale in scales.where((scale) => scale != 1.0)) {
-      expect(scale, 0.95);
+    expect(slideScale(tester, 0), 1.0);
+  });
+
+  testWidgets('the picture zooms in while the next slide slides into view', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    final seen = <double>[];
+    for (var tick = 0; tick < 12; tick++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (find.byKey(const Key('onboarding-slide-1')).evaluate().isEmpty) {
+        continue;
+      }
+      seen.add(slideScale(tester, 1));
+    }
+    await tester.pumpAndSettle();
+    // It starts smaller than full size, grows as the slide arrives, and
+    // ends at exactly full size.
+    expect(seen, isNotEmpty);
+    expect(seen.first, lessThan(1.0));
+    expect(seen.first, greaterThan(0.89));
+    for (var index = 1; index < seen.length; index++) {
+      expect(seen[index], greaterThanOrEqualTo(seen[index - 1] - 1e-9));
+    }
+    expect(slideScale(tester, 1), 1.0);
+  });
+
+  testWidgets('skip is a link under the buttons, gone on the last slide', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    final next = tester.getRect(find.byKey(const Key('onboarding-next')));
+    final skip = tester.getRect(find.byKey(const Key('onboarding-skip')));
+    expect(skip.top, greaterThanOrEqualTo(next.bottom));
+    for (var slide = 0; slide < 2; slide++) {
+      await tester.tap(find.byKey(const Key('onboarding-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('onboarding-skip')), findsNothing);
+  });
+
+  testWidgets('onboarding has no phone-shaped frame around it', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    // A phone-shaped frame is a big box with large rounded corners. Small
+    // pills such as the dot track are fine.
+    final screen = tester.getSize(find.byType(Scaffold));
+    for (final box in tester.widgetList<DecoratedBox>(
+      find.byType(DecoratedBox),
+    )) {
+      final decoration = box.decoration;
+      if (decoration is! BoxDecoration) continue;
+      final radius = decoration.borderRadius;
+      if (radius is! BorderRadius || radius.topLeft.x < 36) continue;
+      if (radius.topLeft.x >= 900) continue;
+      final size = tester.getSize(find.byWidget(box));
+      expect(
+        size.height < screen.height * 0.6,
+        isTrue,
+        reason: 'a big rounded frame of $size',
+      );
     }
   });
 
@@ -528,7 +593,7 @@ void main() {
     await pumpApp(tester, store: store);
     await tester.tap(find.byType(SplashScreen));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.byKey(const Key('onboarding-skip')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(store.seen, isTrue);
