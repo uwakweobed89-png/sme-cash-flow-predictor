@@ -221,3 +221,11 @@ Test weaknesses to fix:
 - [ ] Pin the mobile CI flutter-action to a SHA, add a mobile/** path filter, push the branch to see CI run
 - [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
 
+## M6 after Task 5 (2026-11-02)
+- [x] Task 5 business selection and demo bootstrap; login flattened
+- [ ] Task 6 Home part 1 (cash position and alert banner), Task 7 Home part 2, Task 8 forecast screen, then alerts, transactions, settings
+- [ ] UI polish pass for users (deferred by the owner: onboarding, login and splash look), after the essentials work on a phone
+- [ ] Real-API check from the app: sign in, list businesses, create the demo business (needs the phone build or the Edge preview with the owner's test user)
+- [ ] Reviewer pass (separate agent, Sonnet not Opus) over the m6-flutter-app branch before any merge
+- [ ] Settings screen: a way to switch business (selection exists in memory only, no picker yet)
+

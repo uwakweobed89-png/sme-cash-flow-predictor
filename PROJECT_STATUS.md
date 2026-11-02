@@ -265,3 +265,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Open: the login still has the prototype's phone-shaped panel (only onboarding was flattened); the splash and onboarding are not yet in the M6 plan document; onboarding copy and card text need owner sign-off; `com.example.solvix` must change before Play.
 - Next action: owner decides flatten login or go on to Task 5 (business selection and demo business). For the phone: get Gradle downloaded (faster network or hotspot; the partial file resumes) and run `flutter run --dart-define-from-file=env.json -d <device>` from `mobile/`. `mobile/env.json` is gitignored and holds the owner's Supabase key; never paste it into a file or chat.
 
+## M6 Task 5 done, login flattened, session end (2026-11-02, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed: Task 5 (business selection and demo bootstrap) and the flattened login (581a9aa and the Task 5 commit after it). Verified here: `flutter analyze` clean, 186 tests pass, three Task 5 mutations caught.
+- Owner direction: essentials first; the UI will be made presentable for users later (the owner was not impressed by the login look and said to come back to it). Do not spend time on visual polish until the owner reopens it.
+- NOT verified: anything on the phone (the Gradle download is still the blocker); a real sign-in and a real `GET /businesses` and `POST /demo/business` from the app against the live API (the app was only previewed in Edge and the owner has not confirmed sign-in); `flutter_secure_storage` on Android. Task 5 was tested against a fake API only.
+- NOT done before merge: the separate reviewer pass (hostile review and security pass) required by the standing rules; the `mobile` CI job has never run; nothing is pushed.
+- Next action: Task 6 (Home: cash position and alert banner), then 7 and 8. Before that, if the owner can: faster network for the Gradle download, then run the app on the Redmi and try a real sign-in with the test user and the demo business. Keep `mobile/env.json` out of chat and git.
+
