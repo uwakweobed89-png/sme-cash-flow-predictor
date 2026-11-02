@@ -1,14 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/intro/onboarding_slides.dart';
+import 'package:solvix/features/intro/splash_shapes.dart';
 import 'package:solvix/shared/dot_grid.dart';
 import 'package:solvix/shared/hard_widgets.dart';
-import 'package:solvix/shared/solvix_monogram.dart';
 
 const AppTokens _tokens = AppTokens.light;
 const Duration _slideDuration = Duration(milliseconds: 500);
 const Curve _slideCurve = Cubic(0.22, 1, 0.36, 1);
-const double _imageRadius = 24;
+const Duration _floatPeriod = Duration(milliseconds: 3200);
+const double _stageRadius = 28;
 const double _buttonRadius = 16;
 
 /// How far a slide that is not in view sits back, as a share of its size and
@@ -22,7 +25,7 @@ const double _restingImageScale = 0.7;
 const Duration _imagePopDuration = Duration(milliseconds: 700);
 
 /// Three swipeable slides on the paper background, ending at sign-in.
-/// [onFinish] runs for the skip link and for the last button.
+/// [onFinish] runs for the Skip button and for the last button.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({required this.onFinish, super.key});
 
@@ -32,15 +35,31 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
   final PageController _controller = PageController();
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: _floatPeriod,
+  );
   int _index = 0;
 
   bool get _isLast => _index == onboardingSlides.length - 1;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _float.stop();
+    } else if (!_float.isAnimating) {
+      _float.repeat();
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
+    _float.dispose();
     super.dispose();
   }
 
@@ -74,12 +93,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 padding: EdgeInsets.all(spacing.s2),
                 child: Column(
                   children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: _BrandChip(),
-                    ),
-                    SizedBox(height: spacing.s1),
-                    _divider(),
                     Expanded(
                       child: PageView.builder(
                         controller: _controller,
@@ -91,6 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           position: position,
                           active: position == _index,
                           controller: _controller,
+                          float: _float,
                         ),
                       ),
                     ),
@@ -181,53 +195,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _BrandChip extends StatelessWidget {
-  const _BrandChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final spacing = _tokens.spacing;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: _tokens.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _tokens.ink, width: _tokens.outline),
-        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: spacing.s1,
-          vertical: spacing.hairline + 2,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SolvixMonogram(size: 28),
-            SizedBox(width: spacing.s1),
-            const Text(
-              'Solvix',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.slide,
     required this.position,
     required this.active,
     required this.controller,
+    required this.float,
   });
-
-  final bool active;
 
   final OnboardingSlide slide;
   final int position;
+  final bool active;
   final PageController controller;
+  final Animation<double> float;
 
   /// How far this slide is from being in view: 0 in view, 1 a full page away.
   double _distance() {
@@ -241,8 +222,7 @@ class _SlideView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    // The scale and the fade follow the swipe itself, so the picture zooms
-    // in as its slide arrives.
+    // The scale and the fade follow the swipe itself.
     return AnimatedBuilder(
       animation: controller,
       builder: (context, child) {
@@ -257,70 +237,18 @@ class _SlideView extends StatelessWidget {
         );
       },
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(vertical: spacing.s2),
+        padding: EdgeInsets.symmetric(vertical: spacing.s1),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: _tokens.card,
-                borderRadius: BorderRadius.circular(_imageRadius),
-                border: Border.all(color: _tokens.ink, width: _tokens.outline),
-                boxShadow: _tokens.shadows.hard(
-                  _tokens.ink,
-                  _tokens.shadows.card + 1,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(spacing.s1 + spacing.hairline),
-                    child: AspectRatio(
-                      aspectRatio: 4 / 3.5,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(
-                          begin: _restingImageScale,
-                          end: active ? 1.0 : _restingImageScale,
-                        ),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : _imagePopDuration,
-                        curve: Curves.easeOutBack,
-                        builder: (context, scale, child) => Transform.scale(
-                          key: Key('onboarding-image-$position'),
-                          scale: scale,
-                          child: child,
-                        ),
-                        child: Image.asset(
-                          slide.image,
-                          fit: BoxFit.contain,
-                          semanticLabel: slide.imageDescription,
-                          errorBuilder: (context, error, stack) => Center(
-                            child: Text(
-                              slide.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: spacing.s1 + spacing.hairline,
-                    left: spacing.s1 + spacing.hairline,
-                    child: _Badge(label: slide.badge, color: slide.badgeColor),
-                  ),
-                ],
-              ),
+            _Stage(
+              slide: slide,
+              position: position,
+              active: active,
+              float: float,
             ),
             SizedBox(height: spacing.s3),
-            Text(
-              slide.title,
-              style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.w900, height: 1.2),
-            ),
+            _Title(title: slide.title, highlight: slide.highlight),
             SizedBox(height: spacing.s1),
             Text(
               slide.subtitle,
@@ -329,6 +257,244 @@ class _SlideView extends StatelessWidget {
                 fontSize: 15,
                 height: 1.5,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+            SizedBox(height: spacing.s2),
+            Wrap(
+              spacing: spacing.s1,
+              runSpacing: spacing.s1,
+              children: [
+                for (final chip in slide.chips) _FeatureChip(chip: chip),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture on a tinted stage, with a badge and two shapes that float.
+class _Stage extends StatelessWidget {
+  const _Stage({
+    required this.slide,
+    required this.position,
+    required this.active,
+    required this.float,
+  });
+
+  final OnboardingSlide slide;
+  final int position;
+  final bool active;
+  final Animation<double> float;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    return DecoratedBox(
+      key: Key('onboarding-stage-$position'),
+      decoration: BoxDecoration(
+        color: slide.stageColor,
+        borderRadius: BorderRadius.circular(_stageRadius),
+        border: Border.all(color: _tokens.ink, width: _tokens.outline),
+        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.card + 1),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_stageRadius - _tokens.outline),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: _StageDots()),
+            Padding(
+              padding: EdgeInsets.all(spacing.s2),
+              child: AspectRatio(
+                aspectRatio: 4 / 3.3,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: _restingImageScale,
+                    end: active ? 1.0 : _restingImageScale,
+                  ),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : _imagePopDuration,
+                  curve: Curves.easeOutBack,
+                  builder: (context, scale, child) => Transform.scale(
+                    key: Key('onboarding-image-$position'),
+                    scale: scale,
+                    child: child,
+                  ),
+                  child: Image.asset(
+                    slide.image,
+                    fit: BoxFit.contain,
+                    semanticLabel: slide.imageDescription,
+                    errorBuilder: (context, error, stack) => Center(
+                      child: Text(
+                        slide.title,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: spacing.s2,
+              left: spacing.s2,
+              child: _Badge(label: slide.badge, color: slide.badgeColor),
+            ),
+            Positioned(
+              top: spacing.s3 + spacing.s1,
+              right: spacing.s2,
+              child: _Floating(
+                shapeKey: Key('onboarding-accent-$position-0'),
+                kind: slide.accents[0],
+                float: float,
+                phase: 0,
+                scale: 1.5,
+              ),
+            ),
+            Positioned(
+              bottom: spacing.s3,
+              left: spacing.s2,
+              child: _Floating(
+                shapeKey: Key('onboarding-accent-$position-1'),
+                kind: slide.accents[1],
+                float: float,
+                phase: 0.5,
+                scale: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A faint dot pattern on the stage, like the page behind it.
+class _StageDots extends StatelessWidget {
+  const _StageDots();
+
+  @override
+  Widget build(BuildContext context) {
+    return const CustomPaint(painter: _StageDotsPainter());
+  }
+}
+
+class _StageDotsPainter extends CustomPainter {
+  const _StageDotsPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = _tokens.ink.withValues(alpha: 0.06);
+    for (var y = 8.0; y < size.height; y += 16) {
+      for (var x = 8.0; x < size.width; x += 16) {
+        canvas.drawCircle(Offset(x, y), 0.9, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// A small shape that bobs gently on the float loop.
+class _Floating extends StatelessWidget {
+  const _Floating({
+    required this.shapeKey,
+    required this.kind,
+    required this.float,
+    required this.phase,
+    required this.scale,
+  });
+
+  /// Put on the shape itself, so its position shows the bobbing.
+  final Key shapeKey;
+  final ShardKind kind;
+  final Animation<double> float;
+  final double phase;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: float,
+      builder: (context, child) {
+        final wave = math.sin((float.value + phase) * 2 * math.pi);
+        return Transform.translate(
+          offset: Offset(0, wave * 6),
+          child: Transform.rotate(angle: wave * 0.12, child: child),
+        );
+      },
+      child: Transform.scale(
+        scale: scale,
+        child: ShardShape(key: shapeKey, kind: kind),
+      ),
+    );
+  }
+}
+
+/// The title, with the key phrase on a yellow marker.
+class _Title extends StatelessWidget {
+  const _Title({required this.title, required this.highlight});
+
+  final String title;
+  final String highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.headlineMedium
+        ?.copyWith(fontWeight: FontWeight.w900, height: 1.25);
+    final at = title.indexOf(highlight);
+    if (highlight.isEmpty || at < 0) return Text(title, style: base);
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          TextSpan(text: title.substring(0, at)),
+          TextSpan(
+            text: highlight,
+            style: TextStyle(backgroundColor: _tokens.yellow),
+          ),
+          TextSpan(text: title.substring(at + highlight.length)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureChip extends StatelessWidget {
+  const _FeatureChip({required this.chip});
+
+  final OnboardingChip chip;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _tokens.card,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _tokens.ink, width: _tokens.outline),
+        boxShadow: _tokens.shadows.hard(_tokens.ink, _tokens.shadows.small),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: _tokens.spacing.s1 + _tokens.spacing.hairline,
+          vertical: _tokens.spacing.hairline + 2,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(chip.icon, size: 16, color: _tokens.ink),
+            SizedBox(width: _tokens.spacing.hairline + 2),
+            Flexible(
+              child: Text(
+                chip.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
               ),
             ),
           ],

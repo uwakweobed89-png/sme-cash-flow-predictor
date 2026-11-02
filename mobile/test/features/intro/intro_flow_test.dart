@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,15 @@ class FakeOnboardingStore implements OnboardingStore {
   }
 }
 
+/// The splash and the onboarding float forever, so pumpAndSettle would never
+/// finish. This pumps long enough for a slide (500ms) and the picture pop
+/// (700ms) to complete.
+Future<void> settle(WidgetTester tester) async {
+  for (var step = 0; step < 4; step++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 Future<void> pumpApp(
   WidgetTester tester, {
   required FakeOnboardingStore store,
@@ -57,7 +67,7 @@ void main() {
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text('TAP ANYWHERE TO CONTINUE'), findsOneWidget);
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(SplashScreen), findsNothing);
     expect(find.text('See your cash position'), findsOneWidget);
   });
@@ -385,7 +395,7 @@ void main() {
     await pumpApp(tester, store: store);
     await tester.tap(find.byType(SplashScreen));
     await tester.tap(find.byType(SplashScreen), warnIfMissed: false);
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('See your cash position'), findsOneWidget);
   });
 
@@ -395,39 +405,40 @@ void main() {
     final store = FakeOnboardingStore();
     await pumpApp(tester, store: store);
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.text('1 / 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Look ahead with a forecast'), findsOneWidget);
     expect(find.text('Back'), findsOneWidget);
 
     await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('See your cash position'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Get started and sign in'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(store.markCalls, 1);
   });
 
-  testWidgets('onboarding matches the prototype: panel, chip, pills', (
+  testWidgets('onboarding shows the badge, title, counter and buttons', (
     tester,
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     // The brand chip and the Skip pill in the header.
-    expect(find.text('Solvix'), findsOneWidget);
+    // There is no brand chip at the top of onboarding.
+    expect(find.text('Solvix'), findsNothing);
     expect(find.textContaining('Tour'), findsNothing);
     expect(find.text('Skip'), findsOneWidget);
 
@@ -452,9 +463,9 @@ void main() {
 
     // The last slide turns the button green.
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-next')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(nextFill(), AppTokens.light.leaf);
   });
 
@@ -467,7 +478,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await pumpApp(tester, store: FakeOnboardingStore());
       await tester.tap(find.byType(SplashScreen));
-      await tester.pumpAndSettle();
+      await settle(tester);
       for (var slide = 0; slide < 3; slide++) {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('onboarding-next')), findsOneWidget);
@@ -475,34 +486,113 @@ void main() {
         expect(next.bottom, lessThanOrEqualTo(size.height));
         if (slide < 2) {
           await tester.tap(find.byKey(const Key('onboarding-next')));
-          await tester.pumpAndSettle();
+          await settle(tester);
         }
       }
     });
   }
 
+  testWidgets('each slide has a tinted stage, a marked title and chips', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+
+    final stage = tester.widget<DecoratedBox>(
+      find.byKey(const Key('onboarding-stage-0')),
+    );
+    expect(
+      (stage.decoration as BoxDecoration).color,
+      onboardingSlides.first.stageColor,
+    );
+
+    // The key phrase sits on a yellow marker.
+    final title = tester.widget<Text>(find.text('See your cash position'));
+    final spans = (title.textSpan! as TextSpan).children!.cast<TextSpan>();
+    final marked = spans.where(
+      (span) => span.style?.backgroundColor == AppTokens.light.yellow,
+    );
+    expect(marked.single.text, 'cash position');
+
+    // Chips under the text.
+    for (final label in ['Balance', 'Money in', 'Money out']) {
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('every slide has its own tint, marker phrase and chips', (
+    tester,
+  ) async {
+    final tints = onboardingSlides.map((slide) => slide.stageColor).toSet();
+    expect(tints.length, onboardingSlides.length);
+    for (final slide in onboardingSlides) {
+      expect(
+        slide.title.contains(slide.highlight),
+        isTrue,
+        reason: slide.title,
+      );
+      expect(slide.chips, isNotEmpty);
+      expect(slide.accents.length, 2);
+    }
+  });
+
+  testWidgets('the shapes around the picture float', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+    final tops = <String>{};
+    for (var tick = 0; tick < 30; tick++) {
+      await tester.pump(const Duration(milliseconds: 80));
+      tops.add(
+        tester
+            .getTopLeft(find.byKey(const Key('onboarding-accent-0-0')))
+            .dy
+            .toStringAsFixed(1),
+      );
+    }
+    expect(tops.length, greaterThan(5));
+  });
+
+  testWidgets('the shapes stay still with reduced motion', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.tap(find.byType(SplashScreen));
+    await settle(tester);
+    final first = tester.getTopLeft(
+      find.byKey(const Key('onboarding-accent-0-0')),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      tester.getTopLeft(find.byKey(const Key('onboarding-accent-0-0'))),
+      first,
+    );
+  });
+
   testWidgets('the dots move to a slide when tapped', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-dot-2')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Know where money goes'), findsOneWidget);
     expect(find.text('3 / 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding-dot-0')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('See your cash position'), findsOneWidget);
   });
 
   testWidgets('swiping moves between slides', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.fling(find.byType(PageView), const Offset(-400, 0), 1500);
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('2 / 3'), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(400, 0), 1500);
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('1 / 3'), findsOneWidget);
   });
 
@@ -516,7 +606,7 @@ void main() {
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(slideScale(tester, 0), 1.0);
   });
 
@@ -525,7 +615,7 @@ void main() {
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-next')));
     final seen = <double>[];
     for (var tick = 0; tick < 12; tick++) {
@@ -535,7 +625,7 @@ void main() {
       }
       seen.add(slideScale(tester, 1));
     }
-    await tester.pumpAndSettle();
+    await settle(tester);
     // It starts smaller than full size, grows as the slide arrives, and
     // ends at exactly full size.
     expect(seen, isNotEmpty);
@@ -557,7 +647,7 @@ void main() {
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(imageScale(tester, 0), 1.0);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
@@ -569,7 +659,7 @@ void main() {
       }
       seen.add(imageScale(tester, 1));
     }
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     // It starts well below full size, grows past it (the bounce), and
     // settles at exactly full size.
@@ -585,7 +675,7 @@ void main() {
     await tester.tap(find.byType(SplashScreen));
     await tester.pump(const Duration(milliseconds: 60));
     expect(imageScale(tester, 0), lessThan(0.95));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(imageScale(tester, 0), 1.0);
   });
 
@@ -594,13 +684,13 @@ void main() {
   ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     final next = tester.getRect(find.byKey(const Key('onboarding-next')));
     final skip = tester.getRect(find.byKey(const Key('onboarding-skip')));
     expect(skip.top, greaterThanOrEqualTo(next.bottom));
     for (var slide = 0; slide < 2; slide++) {
       await tester.tap(find.byKey(const Key('onboarding-next')));
-      await tester.pumpAndSettle();
+      await settle(tester);
     }
     expect(find.byKey(const Key('onboarding-skip')), findsNothing);
   });
@@ -608,7 +698,7 @@ void main() {
   testWidgets('onboarding has no phone-shaped frame around it', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     // A phone-shaped frame is a big box with large rounded corners. Small
     // pills such as the dot track are fine.
     final screen = tester.getSize(find.byType(Scaffold));
@@ -633,9 +723,9 @@ void main() {
     final store = FakeOnboardingStore();
     await pumpApp(tester, store: store);
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-skip')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(store.seen, isTrue);
   });
@@ -643,7 +733,7 @@ void main() {
   testWidgets('onboarding is skipped when it was seen before', (tester) async {
     await pumpApp(tester, store: FakeOnboardingStore(seen: true));
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byKey(const Key('email-field')), findsOneWidget);
   });
 
@@ -653,7 +743,7 @@ void main() {
     final store = FakeOnboardingStore();
     await pumpApp(tester, store: store, userId: 'u1');
     await tester.tap(find.byType(SplashScreen));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Home'), findsWidgets);
     expect(store.markCalls, 0);
   });
@@ -678,6 +768,16 @@ void main() {
     expect(copy.contains('predict'), isFalse);
     expect(copy.contains('will run out'), isFalse);
     expect(copy.contains('shortfall'), isFalse);
+  });
+
+  test('every onboarding picture is a file in the app', () {
+    for (final slide in onboardingSlides) {
+      expect(File(slide.image).existsSync(), isTrue, reason: slide.image);
+    }
+    expect(
+      onboardingSlides.map((slide) => slide.image),
+      isNot(contains('assets/images/onboard_spending.jpg')),
+    );
   });
 
   test('every onboarding image path is a bundled asset', () {
