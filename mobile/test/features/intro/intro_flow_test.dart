@@ -138,12 +138,15 @@ void main() {
     expect(stickerOpacity().opacity, 1);
   });
 
-  testWidgets('the blue frame and cubes stay around the logo', (tester) async {
+  testWidgets('the blue cubes stay around the logo, with no frame behind it', (
+    tester,
+  ) async {
     await pumpApp(tester, store: FakeOnboardingStore());
     await tester.pump(const Duration(milliseconds: 1500));
-    expect(find.byKey(const Key('splash-frame')), findsNothing);
+    expect(find.byKey(const Key('splash-cube-0')), findsNothing);
     await tester.pump(const Duration(milliseconds: 2100));
-    expect(find.byKey(const Key('splash-frame')), findsOneWidget);
+    expect(find.byKey(const Key('splash-cube-0')), findsOneWidget);
+    expect(find.byKey(const Key('splash-frame')), findsNothing);
     final viewport = tester.getRect(find.byType(Scaffold));
     final tops = <double>{};
     for (var tick = 0; tick < 40; tick++) {

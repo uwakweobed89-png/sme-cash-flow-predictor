@@ -377,9 +377,9 @@ class _Shard extends StatelessWidget {
   }
 }
 
-/// The blue frame from the burst stays behind the logo, tilting slowly, and
-/// three small blue cubes drift around it on the corners the stickers leave
-/// free. They appear as the logo lands and move on the same smooth loop.
+/// Three small blue cubes drift around the logo on the corners the stickers
+/// leave free. They appear as the logo lands and move on the same smooth
+/// loop.
 class _FloatingCubes extends StatelessWidget {
   const _FloatingCubes({
     required this.seconds,
@@ -404,34 +404,12 @@ class _FloatingCubes extends StatelessWidget {
     );
     if (appear <= 0) return const SizedBox.shrink();
     final drift = floating ? 1.0 : 0.0;
-    final frameTilt = 12 + _bob(float, 0.1, 5) * drift;
     return Opacity(
       opacity: appear,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          Transform.translate(
-            offset: Offset(0, _bob(float, 0.5, 5) * drift),
-            child: Transform.rotate(
-              angle: frameTilt * math.pi / 180,
-              child: Container(
-                key: const Key('splash-frame'),
-                width: 176,
-                height: 176,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _tokens.sapphireFill, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _tokens.sapphireFill.withValues(alpha: 0.5),
-                      blurRadius: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
           for (var index = 0; index < _cubes.length; index++)
             _Cube(
               index: index,
