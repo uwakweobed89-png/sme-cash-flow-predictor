@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03 (M6 fix found in the first live Edge run; branch m6-flutter-app, not pushed or merged)
+- Fix: leaving a screen (for example switching tabs) while a save was in flight threw "Using ref when a widget is about to or has been unmounted is unsafe" when the answer arrived. Found in the Edge run log after the owner pressed "Create forecast" against the live API. The same pattern was in the alerts acknowledge, the reserve save, the Home demo button and the no-business demo button. All five now use the provider container taken before the call, so the answer still reloads the data after the user has left. New test file test/leaving_during_call_test.dart (one test per site; the first three were seen failing before the fix).
+- Verified: `flutter analyze` clean, 271 tests pass. Not mutation-checked beyond seeing the three failures before the fix.
+
 ## 2026-11-03 (M6 settings screen; branch m6-flutter-app, not pushed or merged)
 - Settings tab: a business list that switches the selected business (held in memory, as before), the operating reserve, and Sign out. The reserve box is prefilled in plain naira (`1000.00`); Save reserve reads the text with `parseNairaToKobo` (integer math: no sign, at most two decimals, proper thousands commas, at most 100,000,000,000 naira, matching the API's 0 to 10000000000000 kobo), sends `PATCH /businesses/{id}` with `operating_reserve_kobo`, then reloads the business list. Bad text sends nothing and says "Enter an amount in naira, like 150000 or 150000.50." Fixed wording: 403 disables the button ("Only owners and admins can change the reserve."), 422 "That amount is not allowed.", 429 with the wait, lost connection. The button is off while saving.
 - Every tab now has a real screen; the placeholder fallback in the shell is gone (a `switch` on the tab index).

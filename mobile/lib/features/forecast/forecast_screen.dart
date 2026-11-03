@@ -307,16 +307,19 @@ class _ForecastActionState extends ConsumerState<_ForecastAction> {
       _busy = true;
       _error = null;
     });
+    // The container outlives this widget, so the answer can still be applied
+    // after the user has left the screen.
+    final container = ProviderScope.containerOf(context);
     final business = widget.business;
     final horizon = widget.horizon;
     try {
-      await ref
+      await container
           .read(apiClientProvider)
           .post(
             '/businesses/${business.id}/forecasts',
             body: <String, Object?>{'horizon_days': horizon},
           );
-      ref.invalidate(
+      container.invalidate(
         forecastChartProvider((businessId: business.id, horizon: horizon)),
       );
     } on ApiException catch (error) {

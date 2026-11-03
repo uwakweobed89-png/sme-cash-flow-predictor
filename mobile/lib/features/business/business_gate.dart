@@ -50,12 +50,15 @@ class _NoBusinessViewState extends ConsumerState<NoBusinessView> {
       _busy = true;
       _error = null;
     });
+    // The container outlives this widget, so the answer can still be applied
+    // after the user has left the screen.
+    final container = ProviderScope.containerOf(context);
     try {
-      final business = await ref
+      final business = await container
           .read(businessRepositoryProvider)
           .createDemoBusiness();
-      ref.read(selectedBusinessIdProvider.notifier).select(business.id);
-      ref.invalidate(businessesProvider);
+      container.read(selectedBusinessIdProvider.notifier).select(business.id);
+      container.invalidate(businessesProvider);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = demoBusinessErrorMessage(error));
     } on NetworkException {

@@ -303,3 +303,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT verified: anything on the phone (Gradle download unfinished), any call against the live API from the app, owner/admin/viewer tokens, the reserve save against the real server.
 - Not built: create account, forgot password, CSV import, account filter, a way to create more businesses, the biometric button.
 - Next action (owner order): phone build and a real sign-in with the test user; the reviewer pass (separate Sonnet agent) over the m6-flutter-app branch; then the rework of every page; then push with the owner's go-ahead.
+
+## First live run in Edge (owner, 2026-11-03, observed by me from the run log and the owner's message)
+- The app ran in Edge against the live API (API_BASE_URL from env.json) with web security disabled for this test only, in a throwaway browser profile, because the Go API has no CORS support (preflight OPTIONS returned 404 with no Access-Control headers). The owner signed in and reported that "Try the demo business" worked. I did not see the screens; I read only the run log.
+- Found and fixed: the unmounted-ref error (see CHANGELOG). Other findings from the owner's walk are not yet reported; the owner will send a video of the pages.
+- NOT verified: the Forecast, Alerts, Transactions and Settings tabs against live data, 403 cases, the phone. A browser build still needs CORS on the API (not added; backend change that needs a deploy).

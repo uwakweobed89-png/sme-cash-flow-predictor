@@ -121,16 +121,19 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
       _busy = true;
       _error = null;
     });
+    // The container outlives this widget, so the answer can still be applied
+    // after the user has left the screen.
+    final container = ProviderScope.containerOf(context);
     final business = widget.business;
     final alert = widget.alert;
     try {
-      await ref
+      await container
           .read(apiClientProvider)
           .post(
             '/businesses/${business.id}/alerts/${alert.id}/ack',
             body: <String, Object?>{'expected_severity': alert.severity},
           );
-      ref.invalidate(alertsProvider(business.id));
+      container.invalidate(alertsProvider(business.id));
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -139,7 +142,7 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
       });
       // The list may be out of date after these answers; load it again.
       if (error.status == 409 || error.isNotFound) {
-        ref.invalidate(alertsProvider(business.id));
+        container.invalidate(alertsProvider(business.id));
       }
     } on NetworkException {
       if (mounted) setState(() => _error = NetworkException.message);

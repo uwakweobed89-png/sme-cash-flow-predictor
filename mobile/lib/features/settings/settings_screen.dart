@@ -171,14 +171,17 @@ class _ReserveCardState extends ConsumerState<_ReserveCard> {
       _saved = false;
       _error = null;
     });
+    // The container outlives this widget, so the answer can still be applied
+    // after the user has left the screen.
+    final container = ProviderScope.containerOf(context);
     try {
-      await ref
+      await container
           .read(apiClientProvider)
           .patch(
             '/businesses/${widget.business.id}',
             body: <String, Object?>{'operating_reserve_kobo': kobo},
           );
-      ref.invalidate(businessesProvider);
+      container.invalidate(businessesProvider);
       if (mounted) {
         setState(() {
           _controller.text = formatNairaPlain(kobo);

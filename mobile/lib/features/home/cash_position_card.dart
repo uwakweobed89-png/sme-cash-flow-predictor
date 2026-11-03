@@ -142,12 +142,15 @@ class _EmptyPositionState extends ConsumerState<_EmptyPosition> {
       _busy = true;
       _error = null;
     });
+    // The container outlives this widget, so the answer can still be applied
+    // after the user has left the screen.
+    final container = ProviderScope.containerOf(context);
     try {
-      final created = await ref
+      final created = await container
           .read(businessRepositoryProvider)
           .createDemoBusiness();
-      ref.read(selectedBusinessIdProvider.notifier).select(created.id);
-      ref.invalidate(businessesProvider);
+      container.read(selectedBusinessIdProvider.notifier).select(created.id);
+      container.invalidate(businessesProvider);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = demoBusinessErrorMessage(error));
     } on NetworkException {

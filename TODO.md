@@ -246,3 +246,6 @@ Test weaknesses to fix:
 - [ ] Phone build and a real sign-in; reviewer pass (Sonnet) over m6-flutter-app; rework of every page; push
 - [ ] Tabs rebuild and refetch on every switch; decide whether to keep their state
 - [ ] Settings: add a business, rename a business
+- [x] Fix: ref used after unmount when leaving a screen during a save (5 sites), 2026-11-03
+- [ ] Owner video of the pages: review against the prototype and note rework items
+- [ ] CORS on the Go API only if a browser build is wanted (allow-list, deploy; needs the owner's go-ahead)
