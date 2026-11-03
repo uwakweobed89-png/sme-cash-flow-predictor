@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03 (M6 Task 6; branch m6-flutter-app, not pushed or merged)
+- Home part 1: the cash position card (latest balance, a 90 day line chart with a spoken summary of the latest balance and date range, "No transactions yet" with the demo action, error with Retry) and an alert banner that shows the server's `summary` verbatim for an open alert only; tapping it switches to the Alerts tab. A failed alerts call hides the banner and leaves the rest of Home. Money becomes a double only in `plotValue`. Added `fl_chart`. The demo error wording is now a shared function.
+- Verified: `flutter analyze` clean, 195 tests pass; one mutation caught. Not verified on a phone or against the live API.
+
 ## 2026-11-02 (M6 Task 5 and the login flatten; branch m6-flutter-app, not pushed or merged)
 - Login flattened to match the onboarding: no phone-shaped panel, a pale yellow header edge to edge under the status bar with the Solvix mark and a marked greeting, the form on the paper, scrolls with the keyboard. The dot pattern is one shared widget. The owner was not impressed by the look; UI polish is deferred on purpose (essentials first). 581a9aa.
 - Task 5: business selection and demo bootstrap. `Business.fromJson` refuses a missing or mistyped field with a fixed message; `GET /businesses` list; the first business is selected by default and the choice is held in memory only (no persistence); with none, an empty state "No business yet" offers "Try the demo business" (`POST /demo/business`, empty body, 200 or 201). Fixed messages: 422 "You have reached the limit of 10 businesses.", 429 "Try again in N seconds." from `Retry-After` (singular for 1, "in a moment" with no value), a lost connection, and a generic one that never shows server text. The button is off while a call runs. The shell waits for the list before showing the tabs; Home shows the business name as a placeholder.

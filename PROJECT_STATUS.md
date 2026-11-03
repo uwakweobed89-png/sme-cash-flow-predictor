@@ -272,3 +272,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT done before merge: the separate reviewer pass (hostile review and security pass) required by the standing rules; the `mobile` CI job has never run; nothing is pushed.
 - Next action: Task 6 (Home: cash position and alert banner), then 7 and 8. Before that, if the owner can: faster network for the Gradle download, then run the app on the Redmi and try a real sign-in with the test user and the demo business. Keep `mobile/env.json` out of chat and git.
 
+
+## M6 Task 6 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Built test-first: Home with the cash position card (latest balance, 90 day line chart with a spoken summary, empty state with the demo action, error with Retry) and the open-alert banner (server `summary` verbatim, tap switches to the Alerts tab). Added fl_chart (already owner-approved). Verified here: `flutter analyze` clean, 195 tests pass; one mutation (acknowledged alert shown as a banner) was caught.
+- NOT verified: anything on the phone (Gradle download still unfinished, about 70 MB of the distribution in the cache; the owner chose to finish the code first and build later); real API calls from the app; the shell wiring (banner tap to Alerts tab) has no test of its own; a failed alerts call hides the banner silently by design; the line chart was only seen in tests, not drawn on a screen.
+- Next action: Task 7 (cash flow and categories), Task 8 (forecast), then the phone build and a real sign-in, then the reviewer pass.

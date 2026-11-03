@@ -57,28 +57,12 @@ class _NoBusinessViewState extends ConsumerState<NoBusinessView> {
       ref.read(selectedBusinessIdProvider.notifier).select(business.id);
       ref.invalidate(businessesProvider);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = _messageFor(error));
+      if (mounted) setState(() => _error = demoBusinessErrorMessage(error));
     } on NetworkException {
       if (mounted) setState(() => _error = NetworkException.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  /// Fixed wording only: nothing from the server body is shown.
-  String _messageFor(ApiException error) {
-    if (error.status == 422) {
-      return 'You have reached the limit of $_businessCap businesses.';
-    }
-    if (error.isRateLimited) {
-      final wait = error.retryAfter;
-      if (wait == null) return 'Try again in a moment.';
-      final seconds = (wait.inMilliseconds / 1000).ceil().clamp(1, 3600);
-      return seconds == 1
-          ? 'Try again in 1 second.'
-          : 'Try again in $seconds seconds.';
-    }
-    return 'Could not create the demo business. Try again.';
   }
 
   @override
@@ -152,4 +136,20 @@ class _NoBusinessViewState extends ConsumerState<NoBusinessView> {
       ),
     );
   }
+}
+
+/// Fixed wording only: nothing from the server body is shown.
+String demoBusinessErrorMessage(ApiException error) {
+  if (error.status == 422) {
+    return 'You have reached the limit of $_businessCap businesses.';
+  }
+  if (error.isRateLimited) {
+    final wait = error.retryAfter;
+    if (wait == null) return 'Try again in a moment.';
+    final seconds = (wait.inMilliseconds / 1000).ceil().clamp(1, 3600);
+    return seconds == 1
+        ? 'Try again in 1 second.'
+        : 'Try again in $seconds seconds.';
+  }
+  return 'Could not create the demo business. Try again.';
 }

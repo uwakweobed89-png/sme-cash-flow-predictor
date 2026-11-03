@@ -229,3 +229,7 @@ Test weaknesses to fix:
 - [ ] Reviewer pass (separate agent, Sonnet not Opus) over the m6-flutter-app branch before any merge
 - [ ] Settings screen: a way to switch business (selection exists in memory only, no picker yet)
 
+## M6 after Task 6 (2026-11-03)
+- [x] Task 6 Home part 1 (cash position and alert banner)
+- [ ] Test the shell wiring: banner tap switches to the Alerts tab
+- [ ] Tasks 7 and 8, then the phone build (finish the Gradle download) and a real sign-in
