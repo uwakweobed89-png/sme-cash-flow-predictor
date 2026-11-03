@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
+import 'package:solvix/features/alerts/alerts_screen.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
 import 'package:solvix/features/business/business_gate.dart';
@@ -109,6 +110,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                   )
                 : _index == _forecastIndex
                 ? ForecastScreen(business: business)
+                : _index == _alertsIndex
+                ? AlertsScreen(business: business)
                 : Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

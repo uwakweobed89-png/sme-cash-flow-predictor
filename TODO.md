@@ -237,3 +237,5 @@ Test weaknesses to fix:
 - [x] Task 8 forecast screen, 2026-11-03
 - [ ] Alerts screen (list, acknowledge with expected_severity), transactions screen, settings (switch business, reserve), then phone build
 - [ ] Shell tests: Home banner tap opens Alerts, Forecast tab shows the forecast
+- [x] Alerts screen and shell tests, 2026-11-03
+- [ ] Transactions screen, settings (business switcher, reserve)

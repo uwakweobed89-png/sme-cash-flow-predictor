@@ -53,31 +53,45 @@ class CashPosition {
   bool get isEmpty => state == 'empty';
 }
 
-/// The part of an alert the Home banner needs.
+/// The part of an alert the Home banner and the Alerts screen need.
 class AlertSummary {
   const AlertSummary({
     required this.id,
     required this.status,
+    required this.severity,
     required this.text,
   });
 
   factory AlertSummary.fromJson(Json json) {
     final id = json['id'];
     final status = json['status'];
+    final severity = json['severity'];
     final summary = json['summary'];
-    if (id is! String || status is! String || summary is! String) {
+    if (id is! String ||
+        status is! String ||
+        (severity != 'warning' && severity != 'critical') ||
+        summary is! String) {
       throw _badResponse();
     }
-    return AlertSummary(id: id, status: status, text: summary);
+    return AlertSummary(
+      id: id,
+      status: status,
+      severity: severity as String,
+      text: summary,
+    );
   }
 
   final String id;
   final String status;
 
+  /// `warning` or `critical`: the value sent back when acknowledging.
+  final String severity;
+
   /// The server's `summary`, shown as sent.
   final String text;
 
   bool get isOpen => status == 'open';
+  bool get isAcknowledged => status == 'acknowledged';
 }
 
 /// One week or month of cash flow. Amounts are kobo; [outflowKobo] is a
