@@ -292,3 +292,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Alerts screen and the three shell tests built (see CHANGELOG). `flutter analyze` clean, 227 tests pass.
 - NOT verified: phone, live API, a real viewer token, acknowledge against the real server (409 `severity_changed` reads `error.code` only, not `details.alert`).
 - Next action: transactions screen, settings (business switcher, reserve), then the phone build and a real sign-in, the reviewer pass, then the rework.
+
+## M6 transactions screen done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Read-only Transactions tab built (see CHANGELOG). `flutter analyze` clean, 236 tests pass.
+- NOT verified: phone, live API (the `amount` field is assumed to be an integer in kobo, from Go source and earlier Neon output), a large list's scroll behaviour (the list is a plain ListView with all loaded rows built).
+- Next action: Settings (business switcher, reserve, sign out), then the phone build and a real sign-in, the reviewer pass (Sonnet), then the rework.

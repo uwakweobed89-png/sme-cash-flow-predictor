@@ -239,3 +239,6 @@ Test weaknesses to fix:
 - [ ] Shell tests: Home banner tap opens Alerts, Forecast tab shows the forecast
 - [x] Alerts screen and shell tests, 2026-11-03
 - [ ] Transactions screen, settings (business switcher, reserve)
+- [x] Transactions screen (read only), 2026-11-03
+- [ ] Settings screen: business switcher, operating reserve (owner/admin only), sign out
+- [ ] Transactions: lazy list for long histories; filter by account

@@ -34,6 +34,20 @@ Future<Object?> answer(RecordedCall call) async {
       ],
     };
   }
+  if (path == '/businesses/b1/transactions') {
+    return <String, Object?>{
+      'items': <Object?>[
+        <String, Object?>{
+          'id': 't1',
+          'posted_on': '2026-11-02',
+          'amount': -50000,
+          'narration': 'Shell test purchase',
+          'category': 'other',
+        },
+      ],
+      'next_cursor': null,
+    };
+  }
   if (path.endsWith('/charts/forecast')) {
     return <String, Object?>{
       'state': 'no_forecast',
@@ -106,5 +120,16 @@ void main() {
     }
 
     expect(find.text('Acknowledge'), findsOneWidget);
+  });
+
+  testWidgets('the Transactions tab lists transactions', (tester) async {
+    await pumpShell(tester);
+
+    await tester.tap(find.text('Transactions').last);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+
+    expect(find.text('Shell test purchase'), findsOneWidget);
   });
 }
