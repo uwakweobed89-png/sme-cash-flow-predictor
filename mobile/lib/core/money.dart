@@ -51,3 +51,8 @@ String formatNairaPlain(int kobo) {
   final fraction = kobo.remainder(100).toString().padLeft(2, '0');
   return '$whole.$fraction';
 }
+
+/// Like [formatNaira], but a gain starts with a plus: `+₦1,500.00`. Zero has
+/// no sign and a loss keeps its minus.
+String formatNairaSigned(int kobo) =>
+    kobo > 0 ? '+${formatNaira(kobo)}' : formatNaira(kobo);

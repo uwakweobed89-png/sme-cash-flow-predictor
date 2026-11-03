@@ -7,9 +7,14 @@ import 'package:solvix/core/money.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/forecast/day_explorer.dart';
 import 'package:solvix/features/forecast/experimental_badge.dart';
+import 'package:solvix/features/forecast/forecast_math.dart';
 import 'package:solvix/features/forecast/forecast_models.dart';
 import 'package:solvix/features/forecast/forecast_providers.dart';
+import 'package:solvix/features/forecast/horizon_selector.dart';
+import 'package:solvix/features/forecast/kpi_tiles.dart';
+import 'package:solvix/features/forecast/runway_banner.dart';
 import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
@@ -68,28 +73,45 @@ class ForecastScreen extends ConsumerWidget {
             ],
           ),
           SizedBox(height: spacing.s2),
-          SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              for (final days in forecastHorizons)
-                ButtonSegment<int>(value: days, label: Text('$days days')),
-            ],
-            selected: <int>{horizon},
-            onSelectionChanged: (value) =>
-                ref.read(forecastHorizonProvider.notifier).select(value.first),
-          ),
+          if (chart.value case final data?) ...[
+            RunwayBanner(chart: data, horizon: horizon),
+            SizedBox(height: spacing.s2),
+          ],
+          KpiTiles(business: business, horizon: horizon),
           SizedBox(height: spacing.s2),
           HardCard(
-            child: AsyncView<ForecastChart>(
-              value: chart,
-              onRetry: () => ref.invalidate(forecastChartProvider(key)),
-              ready: (data) => data.hasForecast
-                  ? _ForecastBody(
-                      business: business,
-                      horizon: horizon,
-                      chart: data,
-                    )
-                  : _NoForecast(business: business, horizon: horizon),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Forecast horizon',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w900),
+                ),
+                Text(
+                  'Choose how far ahead to look',
+                  style: TextStyle(color: _tokens.slate, fontSize: 14),
+                ),
+                SizedBox(height: spacing.s1),
+                HorizonSelector(
+                  selected: horizon,
+                  onSelected: (days) =>
+                      ref.read(forecastHorizonProvider.notifier).select(days),
+                ),
+                SizedBox(height: spacing.s2),
+                AsyncView<ForecastChart>(
+                  value: chart,
+                  onRetry: () => ref.invalidate(forecastChartProvider(key)),
+                  ready: (data) => data.hasForecast
+                      ? _ForecastBody(
+                          business: business,
+                          horizon: horizon,
+                          chart: data,
+                        )
+                      : _NoForecast(business: business, horizon: horizon),
+                ),
+              ],
             ),
           ),
         ],
@@ -133,7 +155,7 @@ class _NoForecast extends StatelessWidget {
   }
 }
 
-class _ForecastBody extends StatelessWidget {
+class _ForecastBody extends StatefulWidget {
   const _ForecastBody({
     required this.business,
     required this.horizon,
@@ -145,9 +167,33 @@ class _ForecastBody extends StatelessWidget {
   final ForecastChart chart;
 
   @override
+  State<_ForecastBody> createState() => _ForecastBodyState();
+}
+
+class _ForecastBodyState extends State<_ForecastBody> {
+  /// The day the user picked, or null to start on the dip.
+  int? _picked;
+
+  @override
+  void didUpdateWidget(_ForecastBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_samePoints(oldWidget.chart, widget.chart)) _picked = null;
+  }
+
+  bool _samePoints(ForecastChart a, ForecastChart b) =>
+      a.forecast.length == b.forecast.length &&
+      a.forecast.first.day == b.forecast.first.day &&
+      a.forecast.last.medianKobo == b.forecast.last.medianKobo;
+
+  int get _selected {
+    final points = widget.chart.forecast;
+    return (_picked ?? dipIndex(points)).clamp(0, points.length - 1);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    final breach = chart.firstBreachDay;
+    final chart = widget.chart;
     final last = chart.forecast.last;
     final summary =
         'Forecast chart, experimental. On ${formatDay(last.day)} the middle '
@@ -167,6 +213,12 @@ class _ForecastBody extends StatelessWidget {
           ),
           SizedBox(height: spacing.s1),
         ],
+        DayExplorer(
+          chart: chart,
+          selected: _selected,
+          onSelected: (index) => setState(() => _picked = index),
+        ),
+        SizedBox(height: spacing.s2),
         Semantics(
           label: summary,
           image: true,
@@ -174,7 +226,7 @@ class _ForecastBody extends StatelessWidget {
           child: SizedBox(
             key: const Key('forecast-chart'),
             height: _chartHeight,
-            child: LineChart(_chartData(chart)),
+            child: LineChart(_chartData(chart, _selected)),
           ),
         ),
         SizedBox(height: spacing.s1),
@@ -182,21 +234,11 @@ class _ForecastBody extends StatelessWidget {
           'Operating reserve ${formatNaira(chart.reserveKobo)}',
           style: TextStyle(color: _tokens.slate, fontSize: 14),
         ),
-        if (breach != null) ...[
-          SizedBox(height: spacing.hairline),
-          Text(
-            'The band drops below your reserve on ${formatDay(breach)}.',
-            style: TextStyle(
-              color: _tokens.alertText,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
         if (chart.staleDays > 0) ...[
           SizedBox(height: spacing.s2),
           _ForecastAction(
-            business: business,
-            horizon: horizon,
+            business: widget.business,
+            horizon: widget.horizon,
             label: 'Update forecast',
           ),
         ],
@@ -204,7 +246,7 @@ class _ForecastBody extends StatelessWidget {
     );
   }
 
-  LineChartData _chartData(ForecastChart chart) {
+  LineChartData _chartData(ForecastChart chart, int selected) {
     final actualCount = chart.actual.length;
     List<FlSpot> forecastSpots(int Function(ForecastPoint) pick) => [
       for (var index = 0; index < chart.forecast.length; index++)
@@ -229,6 +271,14 @@ class _ForecastBody extends StatelessWidget {
       borderData: FlBorderData(show: false),
       lineTouchData: const LineTouchData(enabled: false),
       extraLinesData: ExtraLinesData(
+        verticalLines: [
+          VerticalLine(
+            x: (actualCount + selected).toDouble(),
+            color: _tokens.ink,
+            strokeWidth: 1,
+            dashArray: const [4, 4],
+          ),
+        ],
         horizontalLines: [
           HorizontalLine(
             y: plotValue(chart.reserveKobo),

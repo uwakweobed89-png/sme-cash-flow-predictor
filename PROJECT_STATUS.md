@@ -331,3 +331,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Shell, tab bar, header card, Top button, Simulate placeholder and a basic More built and tested (see CHANGELOG). 315 tests pass.
 - NOT verified: how it looks (never drawn on a screen, only widget tests), a phone, the live API with the new shell. The Edge window you have open still runs the old build.
 - Next action: Task 4 (Forecast tab: runway banner, KPI tiles, view bar, horizon card).
+
+## M7 Task 4 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Forecast tab rebuilt: runway banner, KPI tiles, horizon card with day card, markers and scrubber (see CHANGELOG). 340 tests pass.
+- NOT verified: how it looks (widget tests only), a phone, the live API, the scrubber's feel with real finger drags, tap-on-chart (not built). The page was only checked at 360 and 400 dp wide.
+- Next action: Task 5 (Trajectory/Calendar toggle and the calendar view).

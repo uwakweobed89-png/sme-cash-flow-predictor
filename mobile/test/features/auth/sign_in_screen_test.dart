@@ -106,13 +106,7 @@ void main() {
   testWidgets('signed in shows the five tabs', (tester) async {
     await pumpApp(tester, FakeAuthRepository(userId: 'user-1'), okApi());
     await tester.pumpAndSettle();
-    for (final label in [
-      'Home',
-      'Forecast',
-      'Simulate',
-      'Alerts',
-      'More',
-    ]) {
+    for (final label in ['Home', 'Forecast', 'Simulate', 'Alerts', 'More']) {
       expect(find.text(label), findsWidgets);
     }
   });

@@ -18,6 +18,7 @@ class HardCard extends StatelessWidget {
     required this.child,
     this.size = HardShadowSize.card,
     this.padding,
+    this.fill,
     super.key,
   });
 
@@ -25,12 +26,15 @@ class HardCard extends StatelessWidget {
   final HardShadowSize size;
   final EdgeInsetsGeometry? padding;
 
+  /// Overrides the white fill, for example with a pale tint.
+  final Color? fill;
+
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       key: const Key('hard-surface'),
       decoration: BoxDecoration(
-        color: _tokens.card,
+        color: fill ?? _tokens.card,
         borderRadius: BorderRadius.circular(_tokens.radiusCard),
         border: Border.all(color: _tokens.ink, width: _tokens.outline),
         boxShadow: _tokens.shadows.hard(_tokens.ink, _offsetFor(size)),

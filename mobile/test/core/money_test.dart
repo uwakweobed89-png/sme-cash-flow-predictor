@@ -65,4 +65,15 @@ void main() {
       });
     }
   });
+
+  group('formatNairaSigned', () {
+    test(
+      'adds a plus to gains, keeps the minus on losses, and none on zero',
+      () {
+        expect(formatNairaSigned(150000), '+₦1,500.00');
+        expect(formatNairaSigned(-150000), '-₦1,500.00');
+        expect(formatNairaSigned(0), '₦0.00');
+      },
+    );
+  });
 }

@@ -256,3 +256,5 @@ Test weaknesses to fix:
 - [ ] M7 Tasks 2 to 9 (docs/superpowers/plans/2026-11-03-m7-design-rework.md)
 - [x] M7 Task 2 shared soft-style widgets
 - [x] M7 Task 3 shell, tab bar, header card, Top button
+- [x] M7 Task 4 Forecast tab (banner, KPI tiles, horizon card)
+- [ ] Forecast: tap the chart to pick a day (not built)

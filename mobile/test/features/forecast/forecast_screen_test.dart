@@ -85,6 +85,10 @@ class Backend {
 }
 
 Future<void> pumpForecast(WidgetTester tester, Backend backend) async {
+  // A tall window so every part of the page is on screen and can be tapped.
+  tester.view.physicalSize = const Size(400, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
@@ -165,12 +169,16 @@ void main() {
       Backend(chart: forecastJson(breach: '2026-11-10')),
     );
     expect(
-      find.text('The band drops below your reserve on 10 Nov 2026.'),
+      find.text(
+        'The forecast band drops below your reserve of ₦1,000.00 on '
+        '10 Nov 2026.',
+      ),
       findsOneWidget,
     );
 
     await pumpForecast(tester, Backend());
     expect(find.textContaining('drops below'), findsNothing);
+    expect(find.text('Runway protected'), findsOneWidget);
   });
 
   testWidgets('no forecast offers Create forecast, which posts then reloads', (
@@ -248,10 +256,10 @@ void main() {
     final backend = Backend();
     await pumpForecast(tester, backend);
 
-    for (final label in ['7 days', '14 days', '30 days', '90 days']) {
+    for (final label in ['7D', '14D', '30D', '90D']) {
       expect(find.text(label), findsOneWidget);
     }
-    await tester.tap(find.text('7 days'));
+    await tester.tap(find.text('7D'));
     await settle(tester);
 
     expect(backend.api.calls.last.query, <String, String>{'horizon_days': '7'});
