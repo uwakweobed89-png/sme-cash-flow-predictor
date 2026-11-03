@@ -260,3 +260,6 @@ Test weaknesses to fix:
 - [ ] Forecast: tap the chart to pick a day (not built)
 - [x] M7 Task 5 calendar view
 - [ ] Check calendar tile width on a real phone (about 40 dp at 360 dp wide)
+- [x] M7 Task 6 Alerts tab
+- [ ] M7 Task 7 More menu, Task 8 Home and polish, Task 9 verification
+- [ ] Push m6-flutter-app (all of M6 and M7 so far is local) with the owner's go-ahead

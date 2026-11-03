@@ -53,13 +53,21 @@ class CashPosition {
   bool get isEmpty => state == 'empty';
 }
 
-/// The part of an alert the Home banner and the Alerts screen need.
+/// An alert as the Home banner and the Alerts screen need it. The figures
+/// (first day, reserve, band low, middle estimate, run id) are optional: if
+/// the server leaves one out, the screens leave it out too.
 class AlertSummary {
   const AlertSummary({
     required this.id,
     required this.status,
     required this.severity,
     required this.text,
+    this.kind,
+    this.firstBreachDay,
+    this.reserveKobo,
+    this.lowerKobo,
+    this.medianKobo,
+    this.forecastRunId,
   });
 
   factory AlertSummary.fromJson(Json json) {
@@ -67,17 +75,43 @@ class AlertSummary {
     final status = json['status'];
     final severity = json['severity'];
     final summary = json['summary'];
+    final kind = json['kind'];
+    final breach = json['first_breach_day'];
+    final reserve = json['reserve_kobo'];
+    final lower = json['lower_kobo'];
+    final median = json['median_kobo'];
+    final run = json['forecast_run_id'];
     if (id is! String ||
         status is! String ||
         (severity != 'warning' && severity != 'critical') ||
-        summary is! String) {
+        summary is! String ||
+        (kind != null && kind is! String) ||
+        (breach != null && breach is! String) ||
+        (reserve != null && reserve is! int) ||
+        (lower != null && lower is! int) ||
+        (median != null && median is! int) ||
+        (run != null && run is! String)) {
       throw _badResponse();
+    }
+    DateTime? breachDay;
+    if (breach is String) {
+      try {
+        breachDay = parseApiDay(breach);
+      } on FormatException {
+        throw _badResponse();
+      }
     }
     return AlertSummary(
       id: id,
       status: status,
       severity: severity as String,
       text: summary,
+      kind: kind as String?,
+      firstBreachDay: breachDay,
+      reserveKobo: reserve as int?,
+      lowerKobo: lower as int?,
+      medianKobo: median as int?,
+      forecastRunId: run as String?,
     );
   }
 
@@ -90,8 +124,27 @@ class AlertSummary {
   /// The server's `summary`, shown as sent.
   final String text;
 
+  /// Only `low_balance` exists today.
+  final String? kind;
+  final DateTime? firstBreachDay;
+  final int? reserveKobo;
+
+  /// The forecast band's low and the middle estimate on the first breach day.
+  final int? lowerKobo;
+  final int? medianKobo;
+  final String? forecastRunId;
+
   bool get isOpen => status == 'open';
   bool get isAcknowledged => status == 'acknowledged';
+
+  /// How far the band's low is under the reserve on the first breach day,
+  /// when both figures are known.
+  int? get shortfallKobo {
+    final reserve = reserveKobo;
+    final lower = lowerKobo;
+    if (reserve == null || lower == null) return null;
+    return reserve - lower;
+  }
 }
 
 /// One week or month of cash flow. Amounts are kobo; [outflowKobo] is a

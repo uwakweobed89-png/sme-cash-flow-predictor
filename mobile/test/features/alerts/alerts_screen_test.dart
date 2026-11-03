@@ -205,7 +205,7 @@ void main() {
   testWidgets('no alerts shows a calm empty state', (tester) async {
     await pumpAlerts(tester, Backend());
 
-    expect(find.text('No alerts'), findsOneWidget);
+    expect(find.text('All clear'), findsOneWidget);
     expect(find.text('Acknowledge'), findsNothing);
   });
 

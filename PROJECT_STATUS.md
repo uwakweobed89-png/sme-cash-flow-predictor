@@ -341,3 +341,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Trajectory/Calendar switch and the calendar built (see CHANGELOG). 370 tests pass.
 - NOT verified: how it looks, a phone, the live API, finger accuracy on 40 dp wide tiles.
 - Next action: Task 6 (Alerts tab: reserve sentinel card, filter, alert rows and detail sheet).
+
+## M7 Task 6 done, session end (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Alerts tab rebuilt (see CHANGELOG). 382 tests pass, `flutter analyze` clean.
+- M7 progress: Tasks 1 to 6 done (tokens, soft widgets, shell, Forecast tab, calendar, Alerts). Remaining: Task 7 (More menu), Task 8 (Home tab and polish), Task 9 (verification: Edge run, video comparison, Sonnet reviewer pass).
+- NOT verified: anything visual (widget tests only), the phone (Gradle download still unfinished), the new screens against the live API (the Edge window was started before M7 and was closed at session end), a real viewer or admin token. The plan, the walkthrough and the roadmap are in docs/superpowers/plans/ and docs/design/.
+- Next action: Task 7 (grouped More menu: business settings, transactions, sign out), then Task 8, then run the app in Edge again (same `--disable-web-security` throwaway profile, needs the owner's approval again) to look at the result with the owner. Nothing is pushed: local commits since the last push include all of M6 and M7.
