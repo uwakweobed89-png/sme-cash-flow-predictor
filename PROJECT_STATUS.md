@@ -277,3 +277,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Built test-first: Home with the cash position card (latest balance, 90 day line chart with a spoken summary, empty state with the demo action, error with Retry) and the open-alert banner (server `summary` verbatim, tap switches to the Alerts tab). Added fl_chart (already owner-approved). Verified here: `flutter analyze` clean, 195 tests pass; one mutation (acknowledged alert shown as a banner) was caught.
 - NOT verified: anything on the phone (Gradle download still unfinished, about 70 MB of the distribution in the cache; the owner chose to finish the code first and build later); real API calls from the app; the shell wiring (banner tap to Alerts tab) has no test of its own; a failed alerts call hides the banner silently by design; the line chart was only seen in tests, not drawn on a screen.
 - Next action: Task 7 (cash flow and categories), Task 8 (forecast), then the phone build and a real sign-in, then the reviewer pass.
+
+## M6 Task 7 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Home now has the cash flow and category sections (see CHANGELOG). `flutter analyze` clean, 205 tests pass, two mutations caught. Owner direction: finish all screens working, then phone test, then rework every page's look.
+- NOT verified: phone, live API, the charts drawn on a real screen, the shell tap to the Alerts tab (no test). Gradle download still unfinished.
+- Next action: Task 8 (forecast screen), then alerts, transactions and settings screens, then the phone build, then the reviewer pass.
+

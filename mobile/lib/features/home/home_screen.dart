@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/home/cash_flow_section.dart';
 import 'package:solvix/features/home/cash_position_card.dart';
+import 'package:solvix/features/home/categories_section.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
 
@@ -30,6 +32,8 @@ class HomeScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(alertsProvider(business.id));
         ref.invalidate(cashPositionProvider(business.id));
+        ref.invalidate(cashFlowProvider(business.id));
+        ref.invalidate(categoriesProvider(business.id));
         await ref
             .read(cashPositionProvider(business.id).future)
             .catchError(
@@ -50,6 +54,10 @@ class HomeScreen extends ConsumerWidget {
             SizedBox(height: spacing.s2),
           ],
           CashPositionCard(business: business),
+          SizedBox(height: spacing.s2),
+          CashFlowSection(business: business),
+          SizedBox(height: spacing.s2),
+          CategoriesSection(business: business),
         ],
       ),
     );

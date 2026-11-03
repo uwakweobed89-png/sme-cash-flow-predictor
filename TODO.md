@@ -233,3 +233,4 @@ Test weaknesses to fix:
 - [x] Task 6 Home part 1 (cash position and alert banner)
 - [ ] Test the shell wiring: banner tap switches to the Alerts tab
 - [ ] Tasks 7 and 8, then the phone build (finish the Gradle download) and a real sign-in
+- [x] Task 7 Home part 2 (cash flow and categories), 2026-11-03

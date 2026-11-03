@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03 (M6 Task 7; branch m6-flutter-app, not pushed or merged)
+- Home part 2: a weekly cash flow section (12 weeks, money in and out bars, latest week in text with a spoken summary) and a "where money went" section (30 days, outflow, up to six categories plus Other, each with amount, percent and a share bar). Shares go through integer math (`4250` reads `42.5%`, `5` reads `0.05%`); category names read as words (`airtime_data` reads `Airtime data`); long names ellipsize on one line. Each section has its own loading, empty, error with Retry. Pull to refresh reloads all of Home.
+- Verified: `flutter analyze` clean, 205 tests pass; mutations caught: percent formatting, name ellipsis. Not verified on a phone or against the live API; bar colours and layout were only exercised in tests.
+
 ## 2026-11-03 (M6 Task 6; branch m6-flutter-app, not pushed or merged)
 - Home part 1: the cash position card (latest balance, a 90 day line chart with a spoken summary of the latest balance and date range, "No transactions yet" with the demo action, error with Retry) and an alert banner that shows the server's `summary` verbatim for an open alert only; tapping it switches to the Alerts tab. A failed alerts call hides the banner and leaves the rest of Home. Money becomes a double only in `plotValue`. Added `fl_chart`. The demo error wording is now a shared function.
 - Verified: `flutter analyze` clean, 195 tests pass; one mutation caught. Not verified on a phone or against the live API.

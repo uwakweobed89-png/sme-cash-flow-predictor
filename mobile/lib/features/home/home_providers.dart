@@ -49,3 +49,42 @@ final alertsProvider = FutureProvider.family<List<AlertSummary>, String>((
       })
       .toList(growable: false);
 }, retry: (retryCount, error) => null);
+
+const String _flowPeriod = 'week';
+const String _flowPeriods = '12';
+const String _categoryDays = '30';
+const String _categoryDirection = 'out';
+
+/// Weekly cash flow for the last 12 weeks.
+final cashFlowProvider = FutureProvider.family<CashFlow, String>((
+  ref,
+  businessId,
+) async {
+  final json = await ref
+      .watch(apiClientProvider)
+      .getObject(
+        '/businesses/$businessId/charts/cash-flow',
+        query: const <String, String>{
+          'period': _flowPeriod,
+          'periods': _flowPeriods,
+        },
+      );
+  return CashFlow.fromJson(json);
+}, retry: (retryCount, error) => null);
+
+/// Where money went in the last 30 days.
+final categoriesProvider = FutureProvider.family<Categories, String>((
+  ref,
+  businessId,
+) async {
+  final json = await ref
+      .watch(apiClientProvider)
+      .getObject(
+        '/businesses/$businessId/charts/categories',
+        query: const <String, String>{
+          'days': _categoryDays,
+          'direction': _categoryDirection,
+        },
+      );
+  return Categories.fromJson(json);
+}, retry: (retryCount, error) => null);

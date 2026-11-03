@@ -71,6 +71,25 @@ class Backend {
       if (error is Exception) throw error;
       return <String, Object?>{'alerts': alerts};
     }
+    if (call.method == 'GET' &&
+        call.path == '/businesses/b1/charts/cash-flow') {
+      return <String, Object?>{
+        'state': 'empty',
+        'currency': 'NGN',
+        'period': 'week',
+        'periods': <Object?>[],
+      };
+    }
+    if (call.method == 'GET' &&
+        call.path == '/businesses/b1/charts/categories') {
+      return <String, Object?>{
+        'state': 'empty',
+        'currency': 'NGN',
+        'direction': 'out',
+        'days': 30,
+        'items': <Object?>[],
+      };
+    }
     if (call.method == 'POST' && call.path == '/demo/business') {
       return <String, Object?>{
         'id': 'd1',
