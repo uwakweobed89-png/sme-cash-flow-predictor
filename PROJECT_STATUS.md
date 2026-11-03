@@ -317,3 +317,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Owner chose to build ALL four prototype-only features for real: alert settings and push, Simulate, invoices and receivables, AI (Sparky chat and weekly digest). Draft roadmap: docs/superpowers/plans/2026-11-03-prototype-parity-roadmap.md (M7 design rework on real data, M8 alert settings and push, M9 scheduled items then Simulate, M10 invoices, M11 AI). Nothing built yet.
 - Flagged for the owner: push depends on the Render free tier sleeping the worker; push needs a Firebase project and a secret on Render; AI needs an LLM provider chosen after reading its data terms; factoring offers are not built (financial advice); the prototype's "98% Strategic Conviction" and invented root causes will not be shown.
 - Next action: owner reviews the roadmap and answers the three M7 questions (Home content, header identity, money labels), then I write the detailed M7 plan.
+
+## M7 started (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Owner answered yes to all three M7 questions (keep Home sections, business name and initial in the header, last week's actual in/out for the tiles) and said go ahead. Detailed plan written: docs/superpowers/plans/2026-11-03-m7-design-rework.md. Task 1 (tokens) done and tested.
+- NOT verified: the new colours against the real prototype beyond approximate frame sampling; nothing visual has been built yet.
+- Next action: Task 2 (shared soft-style widgets), then Task 3 (shell and tab bar).

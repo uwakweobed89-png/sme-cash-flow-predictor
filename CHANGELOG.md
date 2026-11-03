@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-03 (M7 Task 1, tokens; branch m6-flutter-app, not pushed or merged)
+- Added design tokens for the prototype's second half: `purple`, `purpleTint` (AI and Simulate), `amber`, `amberTint` (warnings), `mintTint`, `blueTint` (pale panels), `hairlineBorder` (soft surfaces), `slateLight` (hints). Values are approximations from the owner's video (compressed frames), chosen so text pairs pass 4.5:1; `amber` is a darker brown than the prototype's amber because the lighter one failed contrast on its tint. 16 new contrast tests.
+- Detailed plan for the design rework: docs/superpowers/plans/2026-11-03-m7-design-rework.md (Tasks 1 to 9).
+- Verified: `flutter analyze` clean, all tests pass.
+
 ## 2026-11-03 (M6 fix found in the first live Edge run; branch m6-flutter-app, not pushed or merged)
 - Fix: leaving a screen (for example switching tabs) while a save was in flight threw "Using ref when a widget is about to or has been unmounted is unsafe" when the answer arrived. Found in the Edge run log after the owner pressed "Create forecast" against the live API. The same pattern was in the alerts acknowledge, the reserve save, the Home demo button and the no-business demo button. All five now use the provider container taken before the call, so the answer still reloads the data after the user has left. New test file test/leaving_during_call_test.dart (one test per site; the first three were seen failing before the fix).
 - Verified: `flutter analyze` clean, 271 tests pass. Not mutation-checked beyond seeing the three failures before the fix.

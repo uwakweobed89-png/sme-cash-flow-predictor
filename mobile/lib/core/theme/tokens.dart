@@ -84,6 +84,14 @@ class AppTokens {
     required this.skyStrong,
     required this.leaf,
     required this.leafStrong,
+    required this.purple,
+    required this.purpleTint,
+    required this.amber,
+    required this.amberTint,
+    required this.mintTint,
+    required this.blueTint,
+    required this.hairlineBorder,
+    required this.slateLight,
   });
 
   static const AppTokens light = AppTokens(
@@ -106,6 +114,14 @@ class AppTokens {
     skyStrong: Color(0xFF60A5FA),
     leaf: Color(0xFF86EFAC),
     leafStrong: Color(0xFF4ADE80),
+    purple: Color(0xFF8E00ED),
+    purpleTint: Color(0xFFF3E8FF),
+    amber: Color(0xFF92400E),
+    amberTint: Color(0xFFFEF3C7),
+    mintTint: Color(0xFFE5FDEF),
+    blueTint: Color(0xFFE0ECFF),
+    hairlineBorder: Color(0xFFE2E8F0),
+    slateLight: Color(0xFF64748B),
   );
 
   final Color paper;
@@ -135,6 +151,25 @@ class AppTokens {
   final Color skyStrong;
   final Color leaf;
   final Color leafStrong;
+
+  /// The accent for AI and simulation surfaces, readable as text on paper
+  /// and on cards. [purpleTint] is its pale fill.
+  final Color purple;
+  final Color purpleTint;
+
+  /// Warning text and its pale fill.
+  final Color amber;
+  final Color amberTint;
+
+  /// Pale fills for good and informational panels.
+  final Color mintTint;
+  final Color blueTint;
+
+  /// The thin border of soft surfaces. Not for text.
+  final Color hairlineBorder;
+
+  /// A quieter text colour for hints and placeholders.
+  final Color slateLight;
 
   AppSpacing get spacing => const AppSpacing();
   AppType get type => const AppType();

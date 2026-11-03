@@ -252,3 +252,5 @@ Test weaknesses to fix:
 - [x] Owner decision (2026-11-03): build all four prototype-only features for real (see the parity roadmap); factoring excluded pending your say
 - [ ] Owner reviews docs/superpowers/plans/2026-11-03-prototype-parity-roadmap.md and answers the three M7 questions
 - [ ] Plan and build the design rework from docs/design/prototype-video-walkthrough.md (nav, header card, KPI tiles, forecast horizon card, calendar matrix, alerts sentinel and detail sheet, More menu)
+- [x] M7 Task 1 tokens
+- [ ] M7 Tasks 2 to 9 (docs/superpowers/plans/2026-11-03-m7-design-rework.md)

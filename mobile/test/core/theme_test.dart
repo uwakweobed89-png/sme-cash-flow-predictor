@@ -38,6 +38,21 @@ void main() {
       'ink on leaf fill': (tokens.ink, tokens.leaf),
       'ink on leaf hover fill': (tokens.ink, tokens.leafStrong),
       'slate on tan (disabled label)': (tokens.slate, tokens.tan),
+      'purple on card': (tokens.purple, tokens.card),
+      'purple on paper': (tokens.purple, tokens.paper),
+      'purple on purple tint': (tokens.purple, tokens.purpleTint),
+      'card on purple (button label)': (tokens.card, tokens.purple),
+      'ink on purple tint': (tokens.ink, tokens.purpleTint),
+      'amber on card': (tokens.amber, tokens.card),
+      'amber on paper': (tokens.amber, tokens.paper),
+      'amber on amber tint': (tokens.amber, tokens.amberTint),
+      'ink on amber tint': (tokens.ink, tokens.amberTint),
+      'emerald on mint tint': (tokens.emerald, tokens.mintTint),
+      'ink on mint tint': (tokens.ink, tokens.mintTint),
+      'ink on blue tint': (tokens.ink, tokens.blueTint),
+      'alert text on pink tint': (tokens.alertText, tokens.pinkTint),
+      'slate light on card': (tokens.slateLight, tokens.card),
+      'slate light on paper': (tokens.slateLight, tokens.paper),
     };
 
     pairs.forEach((name, pair) {
