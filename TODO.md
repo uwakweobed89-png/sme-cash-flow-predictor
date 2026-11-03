@@ -242,3 +242,7 @@ Test weaknesses to fix:
 - [x] Transactions screen (read only), 2026-11-03
 - [ ] Settings screen: business switcher, operating reserve (owner/admin only), sign out
 - [ ] Transactions: lazy list for long histories; filter by account
+- [x] Settings screen (business switcher, reserve, sign out), 2026-11-03; all five tabs built
+- [ ] Phone build and a real sign-in; reviewer pass (Sonnet) over m6-flutter-app; rework of every page; push
+- [ ] Tabs rebuild and refetch on every switch; decide whether to keep their state
+- [ ] Settings: add a business, rename a business

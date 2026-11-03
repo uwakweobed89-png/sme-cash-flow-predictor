@@ -297,3 +297,9 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Read-only Transactions tab built (see CHANGELOG). `flutter analyze` clean, 236 tests pass.
 - NOT verified: phone, live API (the `amount` field is assumed to be an integer in kobo, from Go source and earlier Neon output), a large list's scroll behaviour (the list is a plain ListView with all loaded rows built).
 - Next action: Settings (business switcher, reserve, sign out), then the phone build and a real sign-in, the reviewer pass (Sonnet), then the rework.
+
+## M6 settings done, all tabs built (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Settings tab built (see CHANGELOG); Home, Forecast, Alerts, Transactions and Settings all have screens. `flutter analyze` clean, 266 tests pass.
+- NOT verified: anything on the phone (Gradle download unfinished), any call against the live API from the app, owner/admin/viewer tokens, the reserve save against the real server.
+- Not built: create account, forgot password, CSV import, account filter, a way to create more businesses, the biometric button.
+- Next action (owner order): phone build and a real sign-in with the test user; the reviewer pass (separate Sonnet agent) over the m6-flutter-app branch; then the rework of every page; then push with the owner's go-ahead.

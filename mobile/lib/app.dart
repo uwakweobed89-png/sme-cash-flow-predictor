@@ -8,6 +8,7 @@ import 'package:solvix/features/auth/sign_in_screen.dart';
 import 'package:solvix/features/business/business_gate.dart';
 import 'package:solvix/features/forecast/forecast_screen.dart';
 import 'package:solvix/features/home/home_screen.dart';
+import 'package:solvix/features/settings/settings_screen.dart';
 import 'package:solvix/features/transactions/transactions_screen.dart';
 import 'package:solvix/features/intro/onboarding_screen.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
@@ -83,8 +84,7 @@ const int _forecastIndex = 1;
 const int _alertsIndex = 2;
 const int _transactionsIndex = 3;
 
-/// Bottom navigation. Each tab is a placeholder until its task lands. The
-/// shell calls GET /me once so a dead session is caught at once.
+/// Bottom navigation. The shell calls GET /me once so a dead session is caught at once.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -98,36 +98,22 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
-    final current = _destinations[_index];
     return Scaffold(
       body: SafeArea(
         child: AsyncView<Object?>(
           value: me,
           onRetry: () => ref.invalidate(meProvider),
           ready: (_) => BusinessGate(
-            builder: (context, business) => _index == _homeIndex
-                ? HomeScreen(
-                    business: business,
-                    onOpenAlerts: () => setState(() => _index = _alertsIndex),
-                  )
-                : _index == _forecastIndex
-                ? ForecastScreen(business: business)
-                : _index == _alertsIndex
-                ? AlertsScreen(business: business)
-                : _index == _transactionsIndex
-                ? TransactionsScreen(business: business)
-                : Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(current.label),
-                        Text(
-                          business.name,
-                          style: TextStyle(color: AppTokens.light.slate),
-                        ),
-                      ],
-                    ),
-                  ),
+            builder: (context, business) => switch (_index) {
+              _homeIndex => HomeScreen(
+                business: business,
+                onOpenAlerts: () => setState(() => _index = _alertsIndex),
+              ),
+              _forecastIndex => ForecastScreen(business: business),
+              _alertsIndex => AlertsScreen(business: business),
+              _transactionsIndex => TransactionsScreen(business: business),
+              _ => SettingsScreen(business: business),
+            },
           ),
         ),
       ),

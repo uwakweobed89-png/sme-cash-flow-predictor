@@ -132,4 +132,18 @@ void main() {
 
     expect(find.text('Shell test purchase'), findsOneWidget);
   });
+
+  testWidgets('the Settings tab shows the reserve and sign out', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+
+    await tester.tap(find.text('Settings').last);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+
+    expect(find.text('Operating reserve'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
+  });
 }

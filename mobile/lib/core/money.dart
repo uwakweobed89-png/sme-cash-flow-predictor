@@ -22,3 +22,32 @@ String _groupThousands(String digits) {
   }
   return buffer.toString();
 }
+
+const int _maxWholeNaira = 100000000000;
+const int _maxKobo = 10000000000000;
+final RegExp _nairaText = RegExp(r'^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$');
+
+/// Reads naira text such as `1,500.50` into kobo with integer math, or
+/// returns null when the text is not an amount the API accepts: no sign, at
+/// most two decimals, proper thousands commas, and no more than
+/// 100,000,000,000 naira. A leading `₦` is allowed.
+int? parseNairaToKobo(String text) {
+  var cleaned = text.trim();
+  if (cleaned.startsWith('₦')) cleaned = cleaned.substring(1).trim();
+  final match = _nairaText.firstMatch(cleaned);
+  if (match == null) return null;
+  final digits = match.group(1)!.replaceAll(',', '');
+  if (digits.length > _maxWholeNaira.toString().length) return null;
+  final whole = int.tryParse(digits);
+  if (whole == null || whole > _maxWholeNaira) return null;
+  final fraction = (match.group(2) ?? '').padRight(2, '0');
+  final kobo = whole * 100 + (fraction.isEmpty ? 0 : int.parse(fraction));
+  return kobo > _maxKobo ? null : kobo;
+}
+
+/// Kobo as plain naira for an input box: `100000` becomes `1000.00`.
+String formatNairaPlain(int kobo) {
+  final whole = kobo ~/ 100;
+  final fraction = kobo.remainder(100).toString().padLeft(2, '0');
+  return '$whole.$fraction';
+}

@@ -27,4 +27,42 @@ void main() {
       expect(formatNaira(-9007199254740991), startsWith('-₦'));
     });
   });
+
+  group('parseNairaToKobo', () {
+    final accepted = <String, int>{
+      '0': 0,
+      '1000': 100000,
+      '1,000': 100000,
+      '1,000.5': 100050,
+      '₦12.34': 1234,
+      ' 12 ': 1200,
+      '1,234,567.89': 123456789,
+      '100000000000': 10000000000000,
+      '100000000000.00': 10000000000000,
+    };
+    accepted.forEach((text, kobo) {
+      test('"$text" is $kobo kobo', () {
+        expect(parseNairaToKobo(text), kobo);
+      });
+    });
+
+    for (final text in <String>[
+      '',
+      ' ',
+      '-5',
+      '1.234',
+      'abc',
+      '.5',
+      '5.',
+      '1,00',
+      '1,2345',
+      '1e3',
+      '100000000000.01',
+      '99999999999999999999',
+    ]) {
+      test('"$text" is refused', () {
+        expect(parseNairaToKobo(text), isNull);
+      });
+    }
+  });
 }
