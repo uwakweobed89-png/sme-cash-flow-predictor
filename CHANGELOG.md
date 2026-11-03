@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03 (M7 Task 2, soft-style widgets; branch m6-flutter-app, not pushed or merged)
+- New shared widgets in the prototype's quieter style: `SoftCard` (white, thin light border, soft shadow), `ToneChip` (green, amber, red, purple, blue, grey, yellow; optional icon; one line with an ellipsis; each tone's text passes 4.5:1 on its fill), `SectionLabel` (small grey capitals, announced as a heading), `AppSwitch` (green when on, black outline, disabled without a handler, spoken label), and `showAppSheet` (drag handle, rounded top, title and close button, scrolls when taller than 90 percent of the screen). The hard modal from the plan is left for M8 and M11, where it is first needed.
+- Verified: `flutter analyze` clean, all tests pass; mutation caught: a chip tone with a text colour that fails contrast.
+
 ## 2026-11-03 (M7 Task 1, tokens; branch m6-flutter-app, not pushed or merged)
 - Added design tokens for the prototype's second half: `purple`, `purpleTint` (AI and Simulate), `amber`, `amberTint` (warnings), `mintTint`, `blueTint` (pale panels), `hairlineBorder` (soft surfaces), `slateLight` (hints). Values are approximations from the owner's video (compressed frames), chosen so text pairs pass 4.5:1; `amber` is a darker brown than the prototype's amber because the lighter one failed contrast on its tint. 16 new contrast tests.
 - Detailed plan for the design rework: docs/superpowers/plans/2026-11-03-m7-design-rework.md (Tasks 1 to 9).

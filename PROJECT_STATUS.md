@@ -322,3 +322,7 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Owner answered yes to all three M7 questions (keep Home sections, business name and initial in the header, last week's actual in/out for the tiles) and said go ahead. Detailed plan written: docs/superpowers/plans/2026-11-03-m7-design-rework.md. Task 1 (tokens) done and tested.
 - NOT verified: the new colours against the real prototype beyond approximate frame sampling; nothing visual has been built yet.
 - Next action: Task 2 (shared soft-style widgets), then Task 3 (shell and tab bar).
+
+## M7 Task 2 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Shared soft-style widgets built and tested (see CHANGELOG). Not seen on a screen yet; they are only exercised in widget tests.
+- Next action: Task 3 (shell, yellow pill tab bar with alert badge, header card, floating Top button, Simulate placeholder).
