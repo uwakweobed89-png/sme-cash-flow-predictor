@@ -249,3 +249,5 @@ Test weaknesses to fix:
 - [x] Fix: ref used after unmount when leaving a screen during a save (5 sites), 2026-11-03
 - [ ] Owner video of the pages: review against the prototype and note rework items
 - [ ] CORS on the Go API only if a browser build is wanted (allow-list, deploy; needs the owner's go-ahead)
+- [ ] Owner decision: prototype-only features (Simulate, Sparky AI, digest, push sentinel, invoices, factoring) skip, UI-only labelled preview, or build backend
+- [ ] Plan and build the design rework from docs/design/prototype-video-walkthrough.md (nav, header card, KPI tiles, forecast horizon card, calendar matrix, alerts sentinel and detail sheet, More menu)

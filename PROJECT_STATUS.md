@@ -308,3 +308,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - The app ran in Edge against the live API (API_BASE_URL from env.json) with web security disabled for this test only, in a throwaway browser profile, because the Go API has no CORS support (preflight OPTIONS returned 404 with no Access-Control headers). The owner signed in and reported that "Try the demo business" worked. I did not see the screens; I read only the run log.
 - Found and fixed: the unmounted-ref error (see CHANGELOG). Other findings from the owner's walk are not yet reported; the owner will send a video of the pages.
 - NOT verified: the Forecast, Alerts, Transactions and Settings tabs against live data, 403 cases, the phone. A browser build still needs CORS on the API (not added; backend change that needs a deploy).
+
+## Owner's prototype video analysed (2026-11-03)
+- Owner sent a 2:36 silent screen recording of the AI Studio prototype and asked for the whole design to be implemented. I read 33 frames and wrote docs/design/prototype-video-walkthrough.md (screens, visual language, a table of what the real API can and cannot feed). Colours are sampled from compressed frames, approximate. The video did not show Home, splash, onboarding, login, the pages behind the More rows, or the Trajectory chart.
+- Much of the prototype has no backend (Simulate, Sparky AI, digest, push sentinel, invoices, factoring, root causes). Nothing was implemented yet; waiting on the owner's choice on those features and a go-ahead on the plan.
+
