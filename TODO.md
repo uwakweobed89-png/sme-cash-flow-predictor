@@ -234,3 +234,6 @@ Test weaknesses to fix:
 - [ ] Test the shell wiring: banner tap switches to the Alerts tab
 - [ ] Tasks 7 and 8, then the phone build (finish the Gradle download) and a real sign-in
 - [x] Task 7 Home part 2 (cash flow and categories), 2026-11-03
+- [x] Task 8 forecast screen, 2026-11-03
+- [ ] Alerts screen (list, acknowledge with expected_severity), transactions screen, settings (switch business, reserve), then phone build
+- [ ] Shell tests: Home banner tap opens Alerts, Forecast tab shows the forecast

@@ -5,6 +5,7 @@ import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
 import 'package:solvix/features/business/business_gate.dart';
+import 'package:solvix/features/forecast/forecast_screen.dart';
 import 'package:solvix/features/home/home_screen.dart';
 import 'package:solvix/features/intro/onboarding_screen.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
@@ -76,6 +77,7 @@ const List<_Destination> _destinations = <_Destination>[
 ];
 
 const int _homeIndex = 0;
+const int _forecastIndex = 1;
 const int _alertsIndex = 2;
 
 /// Bottom navigation. Each tab is a placeholder until its task lands. The
@@ -105,6 +107,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     business: business,
                     onOpenAlerts: () => setState(() => _index = _alertsIndex),
                   )
+                : _index == _forecastIndex
+                ? ForecastScreen(business: business)
                 : Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

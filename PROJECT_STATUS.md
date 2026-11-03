@@ -283,3 +283,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - NOT verified: phone, live API, the charts drawn on a real screen, the shell tap to the Alerts tab (no test). Gradle download still unfinished.
 - Next action: Task 8 (forecast screen), then alerts, transactions and settings screens, then the phone build, then the reviewer pass.
 
+## M6 Task 8 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Forecast screen built and wired into the Forecast tab (see CHANGELOG). `flutter analyze` clean, 215 tests pass, three mutations caught.
+- NOT verified: phone, live API, the band chart drawn on a screen, the viewer 403 against a real viewer token, the shell tabs (no shell test for Home banner tap or the Forecast tab). The 403 disable is learned only after a failed attempt, since the app does not know the user's role.
+- Next action: alerts, transactions and settings screens, then the phone build and a real sign-in, then the reviewer pass (Sonnet), then the rework of every page.
+
