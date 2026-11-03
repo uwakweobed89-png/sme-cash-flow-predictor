@@ -258,3 +258,5 @@ Test weaknesses to fix:
 - [x] M7 Task 3 shell, tab bar, header card, Top button
 - [x] M7 Task 4 Forecast tab (banner, KPI tiles, horizon card)
 - [ ] Forecast: tap the chart to pick a day (not built)
+- [x] M7 Task 5 calendar view
+- [ ] Check calendar tile width on a real phone (about 40 dp at 360 dp wide)

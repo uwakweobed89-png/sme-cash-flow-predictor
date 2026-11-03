@@ -36,3 +36,18 @@ final forecastChartProvider =
           );
       return ForecastChart.fromJson(json);
     }, retry: (retryCount, error) => null);
+
+/// Which view of the forecast is open.
+enum ForecastView { trajectory, calendar }
+
+/// The open view. Held in memory only.
+class ForecastViewChoice extends Notifier<ForecastView> {
+  @override
+  ForecastView build() => ForecastView.trajectory;
+
+  void select(ForecastView view) => state = view;
+}
+
+final forecastViewProvider = NotifierProvider<ForecastViewChoice, ForecastView>(
+  ForecastViewChoice.new,
+);

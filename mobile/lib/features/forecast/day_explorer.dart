@@ -41,7 +41,7 @@ class DayExplorer extends StatelessWidget {
           ),
         ),
         SizedBox(height: spacing.s1),
-        _DayCard(chart: chart, index: selected),
+        ForecastDayCard(chart: chart, index: selected),
         SizedBox(height: spacing.s2),
         Wrap(
           spacing: spacing.s1,
@@ -117,8 +117,10 @@ class DayExplorer extends StatelessWidget {
   }
 }
 
-class _DayCard extends StatelessWidget {
-  const _DayCard({required this.chart, required this.index});
+/// The card for one forecast day: date, reserve status, the middle estimate,
+/// the band and the change from the day before.
+class ForecastDayCard extends StatelessWidget {
+  const ForecastDayCard({required this.chart, required this.index, super.key});
 
   final ForecastChart chart;
   final int index;

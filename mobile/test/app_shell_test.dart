@@ -108,6 +108,9 @@ void main() {
   });
 
   testWidgets('the Forecast tab shows the forecast screen', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpShell(tester);
     await openTab(tester, 'forecast');
 

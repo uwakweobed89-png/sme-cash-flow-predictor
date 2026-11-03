@@ -76,4 +76,36 @@ void main() {
       },
     );
   });
+
+  group('formatNairaCompact', () {
+    final table = <int, String>{
+      0: '₦0',
+      50: '₦0',
+      -50: '₦0',
+      30000: '₦300',
+      99900: '₦999',
+      100000: '₦1k',
+      450000: '₦4.5k',
+      4590000: '₦45.9k',
+      -150000: '-₦1.5k',
+      1500000: '₦15k',
+      100000000: '₦1M',
+      4825000000: '₦48.2M',
+      -4825000000: '-₦48.2M',
+      100000000000: '₦1B',
+      10000000000000: '₦100B',
+    };
+    table.forEach((kobo, expected) {
+      test('$kobo kobo is $expected', () {
+        expect(formatNairaCompact(kobo), expected);
+      });
+    });
+
+    test('a signed gain starts with a plus, zero and losses do not', () {
+      expect(formatNairaCompactSigned(1500000), '+₦15k');
+      expect(formatNairaCompactSigned(-1500000), '-₦15k');
+      expect(formatNairaCompactSigned(0), '₦0');
+      expect(formatNairaCompactSigned(50), '₦0');
+    });
+  });
 }

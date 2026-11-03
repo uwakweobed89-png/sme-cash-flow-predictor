@@ -336,3 +336,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Forecast tab rebuilt: runway banner, KPI tiles, horizon card with day card, markers and scrubber (see CHANGELOG). 340 tests pass.
 - NOT verified: how it looks (widget tests only), a phone, the live API, the scrubber's feel with real finger drags, tap-on-chart (not built). The page was only checked at 360 and 400 dp wide.
 - Next action: Task 5 (Trajectory/Calendar toggle and the calendar view).
+
+## M7 Task 5 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Trajectory/Calendar switch and the calendar built (see CHANGELOG). 370 tests pass.
+- NOT verified: how it looks, a phone, the live API, finger accuracy on 40 dp wide tiles.
+- Next action: Task 6 (Alerts tab: reserve sentinel card, filter, alert rows and detail sheet).

@@ -7,6 +7,7 @@ import 'package:solvix/core/money.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/forecast/calendar_view.dart';
 import 'package:solvix/features/forecast/day_explorer.dart';
 import 'package:solvix/features/forecast/experimental_badge.dart';
 import 'package:solvix/features/forecast/forecast_math.dart';
@@ -15,6 +16,7 @@ import 'package:solvix/features/forecast/forecast_providers.dart';
 import 'package:solvix/features/forecast/horizon_selector.dart';
 import 'package:solvix/features/forecast/kpi_tiles.dart';
 import 'package:solvix/features/forecast/runway_banner.dart';
+import 'package:solvix/features/forecast/view_toggle.dart';
 import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
@@ -38,6 +40,7 @@ class ForecastScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final spacing = _tokens.spacing;
     final horizon = ref.watch(forecastHorizonProvider);
+    final view = ref.watch(forecastViewProvider);
     final key = (businessId: business.id, horizon: horizon);
     final chart = ref.watch(forecastChartProvider(key));
     return RefreshIndicator(
@@ -79,6 +82,12 @@ class ForecastScreen extends ConsumerWidget {
           ],
           KpiTiles(business: business, horizon: horizon),
           SizedBox(height: spacing.s2),
+          ViewToggle(
+            selected: view,
+            onSelected: (next) =>
+                ref.read(forecastViewProvider.notifier).select(next),
+          ),
+          SizedBox(height: spacing.s2),
           HardCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,11 +113,13 @@ class ForecastScreen extends ConsumerWidget {
                   value: chart,
                   onRetry: () => ref.invalidate(forecastChartProvider(key)),
                   ready: (data) => data.hasForecast
-                      ? _ForecastBody(
-                          business: business,
-                          horizon: horizon,
-                          chart: data,
-                        )
+                      ? view == ForecastView.calendar
+                            ? CalendarView(chart: data)
+                            : _ForecastBody(
+                                business: business,
+                                horizon: horizon,
+                                chart: data,
+                              )
                       : _NoForecast(business: business, horizon: horizon),
                 ),
               ],

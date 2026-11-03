@@ -56,3 +56,34 @@ String formatNairaPlain(int kobo) {
 /// no sign and a loss keeps its minus.
 String formatNairaSigned(int kobo) =>
     kobo > 0 ? '+${formatNaira(kobo)}' : formatNaira(kobo);
+
+/// A short form for small spaces such as calendar tiles: `₦450k`, `₦48.2M`,
+/// `-₦1.5k`. Integer math only, and it truncates (never rounds up) to one
+/// decimal, so a shortened figure is never larger than the real one. Amounts
+/// under one naira read `₦0`.
+String formatNairaCompact(int kobo) => _compact(kobo, plus: false);
+
+/// Like [formatNairaCompact], but a gain starts with a plus.
+String formatNairaCompactSigned(int kobo) => _compact(kobo, plus: true);
+
+String _compact(int kobo, {required bool plus}) {
+  final naira = kobo.abs() ~/ 100;
+  final String text;
+  if (naira >= 1000000000) {
+    text = _scaled(naira, 1000000000, 'B');
+  } else if (naira >= 1000000) {
+    text = _scaled(naira, 1000000, 'M');
+  } else if (naira >= 1000) {
+    text = _scaled(naira, 1000, 'k');
+  } else {
+    text = '$naira';
+  }
+  final sign = naira == 0 ? '' : (kobo < 0 ? '-' : (plus ? '+' : ''));
+  return '$sign₦$text';
+}
+
+String _scaled(int naira, int divisor, String suffix) {
+  final whole = naira ~/ divisor;
+  final tenth = (naira % divisor) ~/ (divisor ~/ 10);
+  return tenth == 0 ? '$whole$suffix' : '$whole.$tenth$suffix';
+}
