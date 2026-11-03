@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solvix/app.dart';
@@ -87,6 +88,13 @@ Future<void> pumpShell(WidgetTester tester) async {
   }
 }
 
+Future<void> openTab(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(Key('tab-$key')));
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+  }
+}
+
 void main() {
   testWidgets('the banner on Home opens the Alerts tab', (tester) async {
     await pumpShell(tester);
@@ -101,11 +109,7 @@ void main() {
 
   testWidgets('the Forecast tab shows the forecast screen', (tester) async {
     await pumpShell(tester);
-
-    await tester.tap(find.text('Forecast').last);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump();
-    }
+    await openTab(tester, 'forecast');
 
     expect(find.text('Experimental'), findsOneWidget);
     expect(find.text('No forecast yet'), findsOneWidget);
@@ -113,37 +117,90 @@ void main() {
 
   testWidgets('the Alerts tab lists the alert', (tester) async {
     await pumpShell(tester);
-
-    await tester.tap(find.text('Alerts').last);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump();
-    }
+    await openTab(tester, 'alerts');
 
     expect(find.text('Acknowledge'), findsOneWidget);
   });
 
-  testWidgets('the Transactions tab lists transactions', (tester) async {
-    await pumpShell(tester);
-
-    await tester.tap(find.text('Transactions').last);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump();
-    }
-
-    expect(find.text('Shell test purchase'), findsOneWidget);
-  });
-
-  testWidgets('the Settings tab shows the reserve and sign out', (
+  testWidgets('the Alerts tab and the bell both show the open count', (
     tester,
   ) async {
     await pumpShell(tester);
 
-    await tester.tap(find.text('Settings').last);
+    expect(find.byKey(const Key('tab-badge')), findsOneWidget);
+    expect(find.byKey(const Key('bell-badge')), findsOneWidget);
+  });
+
+  testWidgets('the header shows the business on the main tabs', (tester) async {
+    await pumpShell(tester);
+    for (final key in ['home', 'forecast', 'simulate', 'alerts', 'more']) {
+      await openTab(tester, key);
+      expect(find.text('Corner shop'), findsOneWidget, reason: key);
+    }
+  });
+
+  testWidgets('the Simulate tab says it is coming, with no scenarios', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+    await openTab(tester, 'simulate');
+
+    expect(find.text('Simulate is coming'), findsOneWidget);
+    expect(find.textContaining('Scenario'), findsNothing);
+  });
+
+  testWidgets('More opens Transactions and Settings', (tester) async {
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+
+    await tester.tap(find.text('Transactions'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Shell test purchase'), findsOneWidget);
+
+    await tester.pageBack();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Settings'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Operating reserve'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('the gear in the header opens More', (tester) async {
+    await pumpShell(tester);
+
+    await tester.tap(find.byKey(const Key('header-gear')));
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
 
-    expect(find.text('Operating reserve'), findsOneWidget);
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Transactions'), findsOneWidget);
+  });
+
+  testWidgets('the Top button appears after scrolling and returns to top', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    expect(find.byKey(const Key('top-button')), findsNothing);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('top-button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('top-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('top-button')), findsNothing);
+    expect(find.text('Corner shop'), findsOneWidget);
   });
 }

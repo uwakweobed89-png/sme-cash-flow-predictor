@@ -10,6 +10,7 @@ import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/forecast/experimental_badge.dart';
 import 'package:solvix/features/forecast/forecast_models.dart';
 import 'package:solvix/features/forecast/forecast_providers.dart';
+import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
 import 'package:solvix/shared/hard_widgets.dart';
@@ -53,6 +54,7 @@ class ForecastScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.all(spacing.s2),
         children: [
+          ShellHeader(business: business),
           Row(
             children: [
               Expanded(

@@ -118,9 +118,10 @@ void main() {
     await pumpForecast(tester, backend);
 
     expect(find.byType(ExperimentalBadge), findsOneWidget);
-    expect(backend.api.calls.first.query, <String, String>{
-      'horizon_days': '30',
-    });
+    final chartCall = backend.api.calls.firstWhere(
+      (call) => call.path == '/businesses/b1/charts/forecast',
+    );
+    expect(chartCall.query, <String, String>{'horizon_days': '30'});
     final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.data.betweenBarsData, isNotEmpty);
     final reserve = chart.data.extraLinesData.horizontalLines;

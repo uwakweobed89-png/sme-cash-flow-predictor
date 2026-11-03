@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-03 (M7 Task 3, shell; branch m6-flutter-app, not pushed or merged)
+- New tabs: Home, Forecast, Simulate, Alerts, More. The bar has the selected tab as a yellow pill (black outline, hard shadow) and a red count on Alerts (up to 9, then `9+`, hidden at 0 or while alerts load or fail). Tabs are buttons with a selected state, keyboard focusable, and read as "Alerts, 3 open".
+- Header card as the first item of Home, Forecast, Simulate, Alerts and More (it scrolls away): the business's first letter in a yellow tile, the name (two lines at most), a "Demo" chip for the demo business, a bell with the open-alert count (opens Alerts) and a gear (opens More); both buttons are 48 dp. Left out on purpose because the app has no profile data: user name, avatar photo, plan chip, "Telemetry", and the green online dot.
+- A "Top" button appears after scrolling 300 dp and scrolls the page back to the top (jumps when the system asks for reduced motion).
+- Simulate says "Simulate is coming" with no scenarios or numbers. More lists Transactions and Settings, which open as pages that follow the selected business (until Task 7 builds the real More menu). The old Transactions and Settings tabs are gone from the bar.
+- The shell moved from `lib/app.dart` to `lib/features/shell/`. Tab choice is now a Riverpod provider so the header and pages can switch tabs.
+- Verified: `flutter analyze` clean, 315 tests pass; mutations caught: badge cap, counting acknowledged alerts, the bell opening the wrong tab, the Top threshold. Not seen on a screen or on a phone.
+
 ## 2026-11-03 (M7 Task 2, soft-style widgets; branch m6-flutter-app, not pushed or merged)
 - New shared widgets in the prototype's quieter style: `SoftCard` (white, thin light border, soft shadow), `ToneChip` (green, amber, red, purple, blue, grey, yellow; optional icon; one line with an ellipsis; each tone's text passes 4.5:1 on its fill), `SectionLabel` (small grey capitals, announced as a heading), `AppSwitch` (green when on, black outline, disabled without a handler, spoken label), and `showAppSheet` (drag handle, rounded top, title and close button, scrolls when taller than 90 percent of the screen). The hard modal from the plan is left for M8 and M11, where it is first needed.
 - Verified: `flutter analyze` clean, all tests pass; mutation caught: a chip tone with a text colour that fails contrast.

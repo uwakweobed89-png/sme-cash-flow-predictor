@@ -7,6 +7,7 @@ import 'package:solvix/features/home/cash_position_card.dart';
 import 'package:solvix/features/home/categories_section.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
+import 'package:solvix/features/shell/shell_header.dart';
 
 const AppTokens _tokens = AppTokens.light;
 
@@ -43,12 +44,7 @@ class HomeScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.all(spacing.s2),
         children: [
-          Text(
-            business.name,
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          SizedBox(height: spacing.s2),
+          ShellHeader(business: business),
           if (open != null) ...[
             _AlertBanner(alert: open, onTap: onOpenAlerts),
             SizedBox(height: spacing.s2),

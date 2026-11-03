@@ -2,18 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
-import 'package:solvix/features/alerts/alerts_screen.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
-import 'package:solvix/features/business/business_gate.dart';
-import 'package:solvix/features/forecast/forecast_screen.dart';
-import 'package:solvix/features/home/home_screen.dart';
-import 'package:solvix/features/settings/settings_screen.dart';
-import 'package:solvix/features/transactions/transactions_screen.dart';
 import 'package:solvix/features/intro/onboarding_screen.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
 import 'package:solvix/features/intro/splash_screen.dart';
-import 'package:solvix/shared/async_view.dart';
+import 'package:solvix/features/shell/app_shell.dart';
 
 enum _Stage { splash, onboarding, app }
 
@@ -60,74 +54,6 @@ class _SolvixAppState extends ConsumerState<SolvixApp> {
           SignedIn() => const AppShell(),
         },
       },
-    );
-  }
-}
-
-class _Destination {
-  const _Destination(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-const List<_Destination> _destinations = <_Destination>[
-  _Destination('Home', Icons.home_outlined),
-  _Destination('Forecast', Icons.show_chart),
-  _Destination('Alerts', Icons.notifications_none),
-  _Destination('Transactions', Icons.receipt_long_outlined),
-  _Destination('Settings', Icons.settings_outlined),
-];
-
-const int _homeIndex = 0;
-const int _forecastIndex = 1;
-const int _alertsIndex = 2;
-const int _transactionsIndex = 3;
-
-/// Bottom navigation. The shell calls GET /me once so a dead session is caught at once.
-class AppShell extends ConsumerStatefulWidget {
-  const AppShell({super.key});
-
-  @override
-  ConsumerState<AppShell> createState() => _AppShellState();
-}
-
-class _AppShellState extends ConsumerState<AppShell> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final me = ref.watch(meProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: AsyncView<Object?>(
-          value: me,
-          onRetry: () => ref.invalidate(meProvider),
-          ready: (_) => BusinessGate(
-            builder: (context, business) => switch (_index) {
-              _homeIndex => HomeScreen(
-                business: business,
-                onOpenAlerts: () => setState(() => _index = _alertsIndex),
-              ),
-              _forecastIndex => ForecastScreen(business: business),
-              _alertsIndex => AlertsScreen(business: business),
-              _transactionsIndex => TransactionsScreen(business: business),
-              _ => SettingsScreen(business: business),
-            },
-          ),
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
-        destinations: [
-          for (final destination in _destinations)
-            NavigationDestination(
-              icon: Icon(destination.icon),
-              label: destination.label,
-            ),
-        ],
-      ),
     );
   }
 }

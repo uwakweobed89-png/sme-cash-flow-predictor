@@ -326,3 +326,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## M7 Task 2 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
 - Shared soft-style widgets built and tested (see CHANGELOG). Not seen on a screen yet; they are only exercised in widget tests.
 - Next action: Task 3 (shell, yellow pill tab bar with alert badge, header card, floating Top button, Simulate placeholder).
+
+## M7 Task 3 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Shell, tab bar, header card, Top button, Simulate placeholder and a basic More built and tested (see CHANGELOG). 315 tests pass.
+- NOT verified: how it looks (never drawn on a screen, only widget tests), a phone, the live API with the new shell. The Edge window you have open still runs the old build.
+- Next action: Task 4 (Forecast tab: runway banner, KPI tiles, view bar, horizon card).

@@ -6,6 +6,7 @@ import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
+import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/hard_widgets.dart';
 
@@ -33,6 +34,7 @@ class AlertsScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.all(spacing.s2),
         children: [
+          ShellHeader(business: business),
           Text(
             'Alerts',
             style: Theme.of(context).textTheme.headlineSmall

@@ -109,9 +109,9 @@ void main() {
     for (final label in [
       'Home',
       'Forecast',
+      'Simulate',
       'Alerts',
-      'Transactions',
-      'Settings',
+      'More',
     ]) {
       expect(find.text(label), findsWidgets);
     }
