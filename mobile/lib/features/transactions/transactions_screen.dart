@@ -10,6 +10,8 @@ import 'package:solvix/features/home/home_formats.dart';
 import 'package:solvix/features/transactions/transaction_models.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/soft_card.dart';
+import 'package:solvix/shared/tone_chip.dart';
 
 const AppTokens _tokens = AppTokens.light;
 const String _pageSize = '25';
@@ -99,10 +101,33 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       child: ListView(
         padding: EdgeInsets.all(spacing.s2),
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Transactions',
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w900),
+                ),
+              ),
+              if (_items.isNotEmpty)
+                ToneChip(
+                  label: _cursor == null
+                      ? '${_items.length} records'
+                      : '${_items.length} loaded',
+                  tone: ChipTone.blue,
+                ),
+            ],
+          ),
+          SizedBox(height: spacing.hairline),
           Text(
-            'Transactions',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w900),
+            'Your ledger, built from the statements you import',
+            style: TextStyle(color: _tokens.slate),
+          ),
+          SizedBox(height: spacing.hairline),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: ToneChip(label: 'Read only', tone: ChipTone.grey),
           ),
           SizedBox(height: spacing.s2),
           AsyncView<List<Transaction>>(
@@ -113,13 +138,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ready: (_) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                HardCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final item in _items) _TransactionRow(item: item),
+                Column(
+                  children: [
+                    for (final item in _items) ...[
+                      SoftCard(
+                        padding: EdgeInsets.zero,
+                        child: _TransactionRow(item: item),
+                      ),
+                      SizedBox(height: spacing.s1),
                     ],
-                  ),
+                  ],
                 ),
                 if (_moreError != null) ...[
                   SizedBox(height: spacing.s1),
@@ -191,6 +219,24 @@ class _TransactionRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: moneyOut ? _tokens.pinkTint : _tokens.mintTint,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  moneyOut ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 18,
+                  color: moneyOut ? _tokens.alertText : _tokens.emerald,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: spacing.s1),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +267,7 @@ class _TransactionRow extends StatelessWidget {
             style: TextStyle(
               fontFamily: _tokens.type.figureFamily,
               fontWeight: FontWeight.w800,
-              color: moneyOut ? _tokens.ink : _tokens.emerald,
+              color: moneyOut ? _tokens.alertText : _tokens.emerald,
             ),
           ),
         ],

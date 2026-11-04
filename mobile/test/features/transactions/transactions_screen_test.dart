@@ -91,6 +91,32 @@ void main() {
     expect(find.text('Load more'), findsNothing);
   });
 
+  testWidgets('rows show a direction tile and the page says it is read only', (
+    tester,
+  ) async {
+    final api = FakeApiClient(
+      (call) async => page([tx('t1', -50000), tx('t2', 1250075)]),
+    );
+    await pumpTransactions(tester, api);
+
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(find.text('Read only'), findsOneWidget);
+    expect(find.text('2 records'), findsOneWidget);
+    expect(find.byType(HardCard), findsNothing);
+  });
+
+  testWidgets('with more pages the count says how many are loaded', (
+    tester,
+  ) async {
+    final api = FakeApiClient(
+      (call) async => page([tx('t1', -50000)], next: 'c1'),
+    );
+    await pumpTransactions(tester, api);
+
+    expect(find.text('1 loaded'), findsOneWidget);
+  });
+
   testWidgets('Load more fetches the next page by cursor and appends it', (
     tester,
   ) async {
