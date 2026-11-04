@@ -164,7 +164,7 @@ void main() {
     }
     expect(find.text('Shell test purchase'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.text('Back to More'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -173,6 +173,46 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Operating reserve'), findsOneWidget);
+  });
+
+  testWidgets('More is titled System & Data and grouped like the prototype', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+
+    expect(find.text('System & Data'), findsOneWidget);
+    expect(find.text('FINANCIAL DATA'), findsOneWidget);
+    expect(find.text('BUSINESS & GOVERNANCE'), findsOneWidget);
+    expect(find.text('ACCOUNT & PREFERENCES'), findsOneWidget);
+    expect(
+      find.text('Operating reserve floor (₦0.00) and business switcher'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a More page keeps the header and has a Back to More pill', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+    await tester.tap(find.text('Transactions'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Back to More'), findsOneWidget);
+    expect(find.text('Corner shop'), findsOneWidget);
+    expect(find.text('Shell test purchase'), findsOneWidget);
+
+    await tester.tap(find.text('Back to More'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('System & Data'), findsOneWidget);
   });
 
   testWidgets('More has a Sign out row that ends the session', (tester) async {
@@ -191,7 +231,7 @@ void main() {
     }
     await openTab(tester, 'more');
 
-    expect(find.text('BUSINESS AND ACCOUNT'), findsOneWidget);
+    expect(find.text('ACCOUNT & PREFERENCES'), findsOneWidget);
     await tester.tap(find.text('Sign out'));
     for (var i = 0; i < 4; i++) {
       await tester.pump();

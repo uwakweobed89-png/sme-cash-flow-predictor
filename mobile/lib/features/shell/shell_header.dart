@@ -84,20 +84,25 @@ class ShellHeader extends ConsumerWidget {
               icon: Icons.notifications_none,
               label: open > 0 ? 'Alerts, $open open' : 'Alerts',
               badge: open,
-              onTap: () =>
-                  ref.read(shellTabProvider.notifier).select(tabAlerts),
+              onTap: () => _goToTab(context, ref, tabAlerts),
             ),
             _RoundButton(
               key: const Key('header-gear'),
               icon: Icons.settings_outlined,
               label: 'Settings and more',
-              onTap: () => ref.read(shellTabProvider.notifier).select(tabMore),
+              onTap: () => _goToTab(context, ref, tabMore),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Switches tab, first closing any page opened from More so the tab shows.
+void _goToTab(BuildContext context, WidgetRef ref, int tab) {
+  Navigator.of(context).popUntil((route) => route.isFirst);
+  ref.read(shellTabProvider.notifier).select(tab);
 }
 
 class _Initial extends StatelessWidget {

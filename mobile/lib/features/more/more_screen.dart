@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:solvix/core/money.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
@@ -25,33 +26,53 @@ class MoreScreen extends ConsumerWidget {
       padding: EdgeInsets.all(spacing.s2),
       children: [
         ShellHeader(business: business),
-        const SectionLabel('Business and account'),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: spacing.s1),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'System & Data',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 28),
+              ),
+              SizedBox(height: spacing.hairline),
+              Text(
+                'Your records and business configuration',
+                style: TextStyle(color: _tokens.slate),
+              ),
+            ],
+          ),
+        ),
+        const SectionLabel('Financial data'),
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: _MoreRow(
+            icon: Icons.receipt_long_outlined,
+            title: 'Transactions',
+            subtitle: 'Every transaction, newest first. Read only.',
+            onTap: () => _open(
+              context,
+              (current) => TransactionsScreen(business: current),
+            ),
+          ),
+        ),
+        const SectionLabel('Business & governance'),
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: _MoreRow(
+            icon: Icons.settings_outlined,
+            title: 'Business settings',
+            subtitle:
+                'Operating reserve floor (${formatNaira(business.operatingReserveKobo)}) and business switcher',
+            onTap: () =>
+                _open(context, (current) => SettingsScreen(business: current)),
+          ),
+        ),
+        const SectionLabel('Account & preferences'),
         SoftCard(
           padding: EdgeInsets.zero,
           child: Column(
             children: [
-              _MoreRow(
-                icon: Icons.receipt_long_outlined,
-                title: 'Transactions',
-                subtitle: 'Every transaction, newest first',
-                onTap: () => _open(
-                  context,
-                  'Transactions',
-                  (current) => TransactionsScreen(business: current),
-                ),
-              ),
-              Divider(height: 1, color: _tokens.hairlineBorder),
-              _MoreRow(
-                icon: Icons.settings_outlined,
-                title: 'Business settings',
-                subtitle: 'Switch business and set the operating reserve',
-                onTap: () => _open(
-                  context,
-                  'Settings',
-                  (current) => SettingsScreen(business: current),
-                ),
-              ),
-              Divider(height: 1, color: _tokens.hairlineBorder),
               _MoreRow(
                 icon: Icons.logout,
                 title: 'Sign out',
@@ -68,19 +89,76 @@ class MoreScreen extends ConsumerWidget {
 
   /// Pushes a page that follows the selected business, so switching business
   /// inside Settings updates the page you are on.
-  void _open(
-    BuildContext context,
-    String title,
-    Widget Function(Business current) build,
-  ) {
+  void _open(BuildContext context, Widget Function(Business current) build) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(title)),
           body: SafeArea(
             child: Consumer(
-              builder: (context, ref, _) =>
-                  build(ref.watch(selectedBusinessProvider) ?? business),
+              builder: (context, ref, _) {
+                final current = ref.watch(selectedBusinessProvider) ?? business;
+                return Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        _tokens.spacing.s2,
+                        _tokens.spacing.s2,
+                        _tokens.spacing.s2,
+                        0,
+                      ),
+                      child: ShellHeader(business: current),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: _tokens.spacing.s2),
+                        child: const _BackPill(),
+                      ),
+                    ),
+                    Expanded(child: build(current)),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The white "Back to More" pill under the header of a More page.
+class _BackPill extends StatelessWidget {
+  const _BackPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    return Semantics(
+      button: true,
+      label: 'Back to More',
+      excludeSemantics: true,
+      child: Material(
+        color: _tokens.card,
+        shape: StadiumBorder(side: BorderSide(color: _tokens.hairlineBorder)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => Navigator.of(context).pop(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: spacing.s2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.arrow_back, size: 18, color: _tokens.ink),
+                  SizedBox(width: spacing.s1),
+                  const Text(
+                    'Back to More',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
