@@ -156,6 +156,9 @@ void main() {
   });
 
   testWidgets('More opens Transactions and Settings', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpShell(tester);
     await openTab(tester, 'more');
 

@@ -7,6 +7,7 @@ import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/business/business_providers.dart';
 import 'package:solvix/features/connections/connections_screen.dart';
 import 'package:solvix/features/settings/settings_screen.dart';
+import 'package:solvix/features/team/team_screen.dart';
 import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/features/transactions/transactions_screen.dart';
 import 'package:solvix/shared/section_label.dart';
@@ -73,13 +74,27 @@ class MoreScreen extends ConsumerWidget {
         const SectionLabel('Business & governance'),
         SoftCard(
           padding: EdgeInsets.zero,
-          child: _MoreRow(
-            icon: Icons.settings_outlined,
-            title: 'Business settings',
-            subtitle:
-                'Operating reserve floor (${formatNaira(business.operatingReserveKobo)}) and business switcher',
-            onTap: () =>
-                _open(context, (current) => SettingsScreen(business: current)),
+          child: Column(
+            children: [
+              _MoreRow(
+                icon: Icons.group_outlined,
+                title: 'Team & permissions',
+                subtitle: 'Who can see this business, and their roles',
+                onTap: () =>
+                    _open(context, (current) => TeamScreen(business: current)),
+              ),
+              Divider(height: 1, color: _tokens.hairlineBorder),
+              _MoreRow(
+                icon: Icons.settings_outlined,
+                title: 'Business settings',
+                subtitle:
+                    'Operating reserve floor (${formatNaira(business.operatingReserveKobo)}) and business switcher',
+                onTap: () => _open(
+                  context,
+                  (current) => SettingsScreen(business: current),
+                ),
+              ),
+            ],
           ),
         ),
         const SectionLabel('Account & preferences'),
