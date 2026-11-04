@@ -166,12 +166,36 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Business settings'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Operating reserve'), findsOneWidget);
-    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('More has a Sign out row that ends the session', (tester) async {
+    final auth = FakeAuthRepository(userId: 'u1');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          baseApiClientProvider.overrideWithValue(FakeApiClient(answer)),
+        ],
+        child: const SolvixApp(showIntro: false),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    await openTab(tester, 'more');
+
+    expect(find.text('BUSINESS AND ACCOUNT'), findsOneWidget);
+    await tester.tap(find.text('Sign out'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+
+    expect(auth.signOutCalls, 1);
   });
 
   testWidgets('the gear in the header opens More', (tester) async {
@@ -182,7 +206,7 @@ void main() {
       await tester.pump();
     }
 
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Business settings'), findsOneWidget);
     expect(find.text('Transactions'), findsOneWidget);
   });
 

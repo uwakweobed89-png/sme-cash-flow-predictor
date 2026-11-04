@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/tokens.dart';
+import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/business/business_providers.dart';
 import 'package:solvix/features/settings/settings_screen.dart';
@@ -42,13 +43,21 @@ class MoreScreen extends ConsumerWidget {
               Divider(height: 1, color: _tokens.hairlineBorder),
               _MoreRow(
                 icon: Icons.settings_outlined,
-                title: 'Settings',
-                subtitle: 'Business, operating reserve and sign out',
+                title: 'Business settings',
+                subtitle: 'Switch business and set the operating reserve',
                 onTap: () => _open(
                   context,
                   'Settings',
                   (current) => SettingsScreen(business: current),
                 ),
+              ),
+              Divider(height: 1, color: _tokens.hairlineBorder),
+              _MoreRow(
+                icon: Icons.logout,
+                title: 'Sign out',
+                subtitle: 'End this session on this device',
+                color: _tokens.alertText,
+                onTap: () => ref.read(sessionProvider.notifier).signOut(),
               ),
             ],
           ),
@@ -86,12 +95,14 @@ class _MoreRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.color,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +123,7 @@ class _MoreRow extends StatelessWidget {
               child: SizedBox(
                 width: 40,
                 height: 40,
-                child: Icon(icon, size: 20, color: _tokens.ink),
+                child: Icon(icon, size: 20, color: color ?? _tokens.ink),
               ),
             ),
             SizedBox(width: spacing.s2),
@@ -122,7 +133,10 @@ class _MoreRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
                   ),
                   Text(
                     subtitle,
