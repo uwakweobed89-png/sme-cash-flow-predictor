@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-04 (video rebuild; branch m6-flutter-app, not pushed or merged)
+- More is now System & Data with groups, a Back to More frame, and pages: Transactions (direction tiles), Charts (cash position, money in and out, spending), Provider connections (Sync now), Team and permissions (read only), Business settings, Sign out. Header shows the signed-in email.
+- Forecast: previous and next day arrows, calendar legend, Rising days (was Inflow days), Start (D1) (was Today), stale forecast banner reads Runway not current.
+- Fixes: sign-out clears cached user data and closes pushed pages; compact money rounds losses up; amber mark when the alerts check fails.
+
 ## 2026-11-04 (M7 Task 8 part 3, polish finished; branch m6-flutter-app, not pushed or merged)
 - Charts (cash position, cash flow, forecast) use zero animation when the device asks to reduce motion (lib/shared/motion.dart). The splash accepts Enter, numpad Enter and Space. AsyncView error shows an icon and is a live region. Tests added for each (red first).
 - Walkthrough re-read, gaps: More has one group only (rows for Invoices, Digest, Connections, Team, Audit Log, Profile, Push Sentinel are left out because no backend or app screen exists); Business Settings subtitle does not show the reserve (prototype does); no Ask Sparky pill (feature not built). Onboarding dots are mouse and touch only (no keyboard).
