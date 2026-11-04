@@ -5,6 +5,7 @@ import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/business/business_providers.dart';
+import 'package:solvix/features/connections/connections_screen.dart';
 import 'package:solvix/features/settings/settings_screen.dart';
 import 'package:solvix/features/shell/shell_header.dart';
 import 'package:solvix/features/transactions/transactions_screen.dart';
@@ -53,6 +54,19 @@ class MoreScreen extends ConsumerWidget {
             onTap: () => _open(
               context,
               (current) => TransactionsScreen(business: current),
+            ),
+          ),
+        ),
+        const SectionLabel('Integrations & open banking'),
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: _MoreRow(
+            icon: Icons.link,
+            title: 'Provider connections',
+            subtitle: 'Linked bank and accounting feeds, with Sync now',
+            onTap: () => _open(
+              context,
+              (current) => ConnectionsScreen(business: current),
             ),
           ),
         ),

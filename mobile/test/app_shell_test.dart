@@ -37,6 +37,7 @@ Future<Object?> answer(RecordedCall call) async {
       ],
     };
   }
+  if (path == '/businesses/b1/connections') return <Object?>[];
   if (path == '/businesses/b1/transactions') {
     return <String, Object?>{
       'items': <Object?>[
@@ -186,12 +187,30 @@ void main() {
 
     expect(find.text('System & Data'), findsOneWidget);
     expect(find.text('FINANCIAL DATA'), findsOneWidget);
+    expect(find.text('INTEGRATIONS & OPEN BANKING'), findsOneWidget);
     expect(find.text('BUSINESS & GOVERNANCE'), findsOneWidget);
     expect(find.text('ACCOUNT & PREFERENCES'), findsOneWidget);
     expect(
       find.text('Operating reserve floor (₦0.00) and business switcher'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('More opens Provider connections with the header kept', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+    await tester.tap(find.text('Provider connections'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Back to More'), findsOneWidget);
+    expect(find.text('No connections yet'), findsOneWidget);
   });
 
   testWidgets('a More page keeps the header and has a Back to More pill', (
@@ -216,6 +235,9 @@ void main() {
   });
 
   testWidgets('More has a Sign out row that ends the session', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final auth = FakeAuthRepository(userId: 'u1');
     await tester.pumpWidget(
       ProviderScope(
@@ -313,6 +335,9 @@ void main() {
   });
 
   testWidgets('signing out clears the previous data and tab', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     var businessName = 'Corner shop';
     final auth = FakeAuthRepository(userId: 'u1');
     await tester.pumpWidget(
