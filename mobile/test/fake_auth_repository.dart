@@ -5,9 +5,10 @@ import 'package:solvix/features/auth/auth_repository.dart';
 /// An [AuthRepository] for tests. Set [signInError] to make sign-in fail,
 /// [refreshResult] to control refresh, and [signInGate] to hold sign-in open.
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({this.userId});
+  FakeAuthRepository({this.userId, this.email});
 
   String? userId;
+  String? email;
   Object? signInError;
   bool refreshResult = false;
   Completer<void>? signInGate;
@@ -18,6 +19,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   String? get currentUserId => userId;
+
+  @override
+  String? get currentUserEmail => email;
 
   @override
   Stream<String?> get userIdChanges => _changes.stream;

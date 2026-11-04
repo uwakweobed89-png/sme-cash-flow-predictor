@@ -43,7 +43,7 @@ Future<ProviderContainer> pumpHeader(
       key: UniqueKey(),
       overrides: [
         authRepositoryProvider.overrideWithValue(
-          FakeAuthRepository(userId: 'u1'),
+          FakeAuthRepository(userId: 'u1', email: 'sarah@example.com'),
         ),
         baseApiClientProvider.overrideWithValue(api),
       ],
@@ -66,6 +66,39 @@ Future<ProviderContainer> pumpHeader(
 }
 
 void main() {
+  testWidgets('shows who is signed in under the business name', (tester) async {
+    await pumpHeader(tester, business());
+
+    expect(find.text('sarah@example.com'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_user_outlined), findsOneWidget);
+  });
+
+  testWidgets('shows no identity line when the email is not known', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(userId: 'u1'),
+          ),
+          baseApiClientProvider.overrideWithValue(
+            FakeApiClient(
+              (call) async => <String, Object?>{'alerts': <Object?>[]},
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(AppTokens.light),
+          home: Scaffold(body: ShellHeader(business: business())),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(Icons.verified_user_outlined), findsNothing);
+  });
+
   testWidgets('shows the business name and its first letter', (tester) async {
     await pumpHeader(tester, business(name: 'amaka stores'));
 

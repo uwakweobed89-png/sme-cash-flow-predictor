@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/tokens.dart';
+import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/shell/count_badge.dart';
 import 'package:solvix/features/shell/shell_providers.dart';
@@ -12,7 +13,8 @@ const double _buttonSize = 48;
 
 /// The card at the top of each main tab: the business, the alert bell and
 /// the way to More. It is the first item of the page, so it scrolls away.
-/// There is no user name, avatar photo or plan: the app has no profile data.
+/// The identity line shows the signed-in email; there is no user name,
+/// avatar photo or plan because the app has no profile data.
 class ShellHeader extends ConsumerWidget {
   const ShellHeader({required this.business, super.key});
 
@@ -22,6 +24,7 @@ class ShellHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final spacing = _tokens.spacing;
     final open = ref.watch(openAlertCountProvider(business.id));
+    final email = ref.read(authRepositoryProvider).currentUserEmail;
     return Padding(
       padding: EdgeInsets.only(bottom: spacing.s2),
       child: HardCard(
@@ -46,6 +49,31 @@ class ShellHeader extends ConsumerWidget {
                   if (business.isDemo) ...[
                     SizedBox(height: spacing.hairline),
                     const ToneChip(label: 'Demo', tone: ChipTone.yellow),
+                  ],
+                  if (email != null && email.isNotEmpty) ...[
+                    SizedBox(height: spacing.hairline),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 14,
+                          color: _tokens.emerald,
+                        ),
+                        SizedBox(width: spacing.hairline),
+                        Expanded(
+                          child: Text(
+                            email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _tokens.emerald,
+                              fontSize: _tokens.type.caption,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ],
               ),

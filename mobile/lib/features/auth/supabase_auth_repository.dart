@@ -12,6 +12,9 @@ class SupabaseAuthRepository implements AuthRepository {
   String? get currentUserId => _auth.currentUser?.id;
 
   @override
+  String? get currentUserEmail => _auth.currentUser?.email;
+
+  @override
   Stream<String?> get userIdChanges =>
       _auth.onAuthStateChange.map((state) => state.session?.user.id);
 

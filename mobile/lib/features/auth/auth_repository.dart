@@ -19,6 +19,9 @@ abstract interface class AuthRepository {
   /// The signed-in user's id, or null when signed out.
   String? get currentUserId;
 
+  /// The signed-in user's email, or null when signed out or not known.
+  String? get currentUserEmail;
+
   /// Emits the user id on sign-in and null on sign-out.
   Stream<String?> get userIdChanges;
 
