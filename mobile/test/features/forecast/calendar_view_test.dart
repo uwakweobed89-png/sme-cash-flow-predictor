@@ -126,7 +126,7 @@ void main() {
       [false, true, true, false, false],
     );
 
-    await tester.tap(find.text('Inflow days (2)'));
+    await tester.tap(find.text('Rising days (2)'));
     await tester.pump();
     expect(
       [
@@ -151,6 +151,23 @@ void main() {
     await openCalendar(tester);
 
     expect(inTile('cal-stat-below', '1 day'), findsOneWidget);
+  });
+
+  testWidgets('a legend explains the tile colours', (tester) async {
+    await pump(tester, Backend());
+    await openCalendar(tester);
+
+    expect(find.byKey(const Key('calendar-legend')), findsOneWidget);
+    for (final label in ['Balance rose', 'Below reserve', 'Selected']) {
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('calendar-legend')),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
+    }
   });
 
   testWidgets('a flat day is not an inflow day', (tester) async {

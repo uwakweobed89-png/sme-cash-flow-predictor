@@ -48,7 +48,7 @@ class DayExplorer extends StatelessWidget {
           runSpacing: spacing.s1,
           children: [
             _Marker(
-              label: 'Today (D1)',
+              label: 'Start (D1)',
               selected: selected == 0,
               onTap: () => onSelected(0),
             ),
@@ -67,24 +67,26 @@ class DayExplorer extends StatelessWidget {
         ),
         if (points.length > 1) ...[
           SizedBox(height: spacing.s1),
-          Semantics(
-            label: 'Forecast day',
-            value: 'Day ${selected + 1} of ${points.length}',
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: _tokens.ink,
-                inactiveTrackColor: _tokens.hairlineBorder,
-                thumbColor: _tokens.sapphire,
-                overlayColor: _tokens.sapphire.withValues(alpha: 0.15),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('day-prev'),
+                tooltip: 'Previous day',
+                onPressed: selected > 0 ? () => onSelected(selected - 1) : null,
+                icon: const Icon(Icons.chevron_left),
               ),
-              child: Slider(
-                min: 0,
-                max: last.toDouble(),
-                divisions: last,
-                value: selected.toDouble(),
-                onChanged: (value) => onSelected(value.round()),
+              Expanded(
+                child: _scrubber(context, selected, last, points.length),
               ),
-            ),
+              IconButton(
+                key: const Key('day-next'),
+                tooltip: 'Next day',
+                onPressed: selected < last
+                    ? () => onSelected(selected + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
           ),
           Row(
             children: [
@@ -113,6 +115,28 @@ class DayExplorer extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _scrubber(BuildContext context, int selected, int last, int count) {
+    return Semantics(
+      label: 'Forecast day',
+      value: 'Day ${selected + 1} of $count',
+      child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          activeTrackColor: _tokens.ink,
+          inactiveTrackColor: _tokens.hairlineBorder,
+          thumbColor: _tokens.sapphire,
+          overlayColor: _tokens.sapphire.withValues(alpha: 0.15),
+        ),
+        child: Slider(
+          min: 0,
+          max: last.toDouble(),
+          divisions: last,
+          value: selected.toDouble(),
+          onChanged: (value) => onSelected(value.round()),
+        ),
+      ),
     );
   }
 }

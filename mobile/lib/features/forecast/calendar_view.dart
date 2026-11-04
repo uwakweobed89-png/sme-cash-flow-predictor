@@ -134,7 +134,7 @@ class _CalendarViewState extends State<CalendarView> {
             Expanded(
               child: _Stat(
                 id: 'inflow',
-                label: 'Inflow days',
+                label: 'Rising days',
                 value: _daysText(inflowCount),
                 fill: _tokens.mintTint,
               ),
@@ -157,13 +157,15 @@ class _CalendarViewState extends State<CalendarView> {
               onTap: () => setState(() => _filter = _Filter.below),
             ),
             _FilterChip(
-              label: 'Inflow days ($inflowCount)',
+              label: 'Rising days ($inflowCount)',
               selected: _filter == _Filter.inflow,
               onTap: () => setState(() => _filter = _Filter.inflow),
             ),
           ],
         ),
-        SizedBox(height: spacing.s2),
+        SizedBox(height: spacing.s1),
+        const _Legend(),
+        SizedBox(height: spacing.s1),
         if (shown.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: spacing.s2),
@@ -257,6 +259,43 @@ class _Stat extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What the tile colours mean.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    Widget item(Color fill, Color border, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: border),
+            ),
+            child: const SizedBox(width: 14, height: 14),
+          ),
+        ),
+        SizedBox(width: spacing.hairline),
+        Text(label, style: TextStyle(color: _tokens.slate, fontSize: 12)),
+      ],
+    );
+    return Wrap(
+      key: const Key('calendar-legend'),
+      spacing: spacing.s2,
+      runSpacing: spacing.hairline,
+      children: [
+        item(_tokens.mintTint, _tokens.emerald, 'Balance rose'),
+        item(_tokens.pinkTint, _tokens.alertText, 'Below reserve'),
+        item(_tokens.yellowSoft, _tokens.ink, 'Selected'),
+      ],
     );
   }
 }

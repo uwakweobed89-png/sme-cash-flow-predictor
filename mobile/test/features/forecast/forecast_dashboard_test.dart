@@ -323,12 +323,37 @@ void main() {
       expect(inTile('day-card', 'Above reserve'), findsOneWidget);
     });
 
+    testWidgets('the arrows step one day and stop at the ends', (tester) async {
+      await pump(tester, Backend());
+
+      await tester.tap(find.text('Start (D1)'));
+      await tester.pump();
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('day-prev'))).onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byKey(const Key('day-next')));
+      await tester.pump();
+      expect(find.text('Day 2 · 4 Nov 2026'), findsOneWidget);
+
+      await tester.tap(find.text('End (D5)'));
+      await tester.pump();
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('day-next'))).onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('day-prev')));
+      await tester.pump();
+      expect(find.text('Day 4 · 6 Nov 2026'), findsOneWidget);
+    });
+
     testWidgets('the markers jump to the first, dip and last day', (
       tester,
     ) async {
       await pump(tester, Backend());
 
-      await tester.tap(find.text('Today (D1)'));
+      await tester.tap(find.text('Start (D1)'));
       await tester.pump();
       expect(find.text('Day 1 · 3 Nov 2026'), findsOneWidget);
       expect(inTile('day-card', '-₦300.00'), findsOneWidget);
