@@ -154,6 +154,20 @@ void main() {
     expect(find.byKey(const Key('bell-badge')), findsNothing);
   });
 
+  testWidgets('a failed alerts check shows a warning mark on the bell', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpHeader(tester, business(), alertsError: const NetworkException());
+
+    expect(find.byKey(const Key('bell-unknown')), findsOneWidget);
+    expect(find.bySemanticsLabel('Alerts, could not check'), findsOneWidget);
+
+    await pumpHeader(tester, business(), alerts: [alert('open')]);
+    expect(find.byKey(const Key('bell-unknown')), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets('the bell opens Alerts and the gear opens More', (tester) async {
     final container = await pumpHeader(tester, business());
 

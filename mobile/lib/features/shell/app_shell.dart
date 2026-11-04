@@ -81,6 +81,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final alertCount = business == null
         ? 0
         : ref.watch(openAlertCountProvider(business.id));
+    final alertsUnknown =
+        business != null && ref.watch(alertsCheckFailedProvider(business.id));
     ref.listen<int>(shellTabProvider, (previous, next) {
       setState(() => _showTop = false);
     });
@@ -120,6 +122,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       bottomNavigationBar: ShellTabBar(
         selectedIndex: tab,
         alertCount: alertCount,
+        alertsUnknown: alertsUnknown,
         onSelected: (index) =>
             ref.read(shellTabProvider.notifier).select(index),
       ),

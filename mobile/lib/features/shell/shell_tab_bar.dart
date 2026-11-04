@@ -29,11 +29,15 @@ class ShellTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.alertCount,
     required this.onSelected,
+    this.alertsUnknown = false,
     super.key,
   });
 
   final int selectedIndex;
   final int alertCount;
+
+  /// The alerts could not be checked; Alerts shows a warning mark.
+  final bool alertsUnknown;
   final ValueChanged<int> onSelected;
 
   @override
@@ -61,6 +65,7 @@ class ShellTabBar extends StatelessWidget {
                     spec: _tabs[index],
                     selected: index == selectedIndex,
                     count: index == _alertsTab ? alertCount : 0,
+                    unknown: index == _alertsTab && alertsUnknown,
                     onTap: () => onSelected(index),
                   ),
                 ),
@@ -77,18 +82,24 @@ class _TabItem extends StatelessWidget {
     required this.spec,
     required this.selected,
     required this.count,
+    required this.unknown,
     required this.onTap,
   });
 
   final _TabSpec spec;
   final bool selected;
   final int count;
+  final bool unknown;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
-    final spoken = count > 0 ? '${spec.label}, $count open' : spec.label;
+    final spoken = count > 0
+        ? '${spec.label}, $count open'
+        : unknown
+        ? '${spec.label}, could not check'
+        : spec.label;
     final content = ExcludeSemantics(
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: spacing.hairline),
@@ -107,6 +118,12 @@ class _TabItem extends StatelessWidget {
                       key: const Key('tab-badge'),
                       count: count,
                     ),
+                  )
+                else if (unknown)
+                  const Positioned(
+                    top: -6,
+                    right: -12,
+                    child: UnknownBadge(key: Key('tab-unknown')),
                   ),
               ],
             ),

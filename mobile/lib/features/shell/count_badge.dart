@@ -33,3 +33,34 @@ class CountBadge extends StatelessWidget {
     );
   }
 }
+
+/// An amber "!" bubble: the app could not check for alerts, so it cannot say
+/// there are none.
+class UnknownBadge extends StatelessWidget {
+  const UnknownBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _tokens.amber,
+        shape: BoxShape.circle,
+        border: Border.all(color: _tokens.card, width: 1.5),
+      ),
+      child: SizedBox(
+        width: 16,
+        height: 16,
+        child: Center(
+          child: Text(
+            '!',
+            style: TextStyle(
+              color: _tokens.card,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -17,6 +17,12 @@ class ShellTab extends Notifier<int> {
 
 final shellTabProvider = NotifierProvider<ShellTab, int>(ShellTab.new);
 
+/// True when the alerts list could not be loaded, so the shell cannot say
+/// whether anything is open.
+final alertsCheckFailedProvider = Provider.family<bool, String>(
+  (ref, businessId) => ref.watch(alertsProvider(businessId)).hasError,
+);
+
 /// How many alerts are open for a business. Zero while the list loads or if
 /// it fails, so a badge never shows a guess.
 final openAlertCountProvider = Provider.family<int, String>((ref, businessId) {

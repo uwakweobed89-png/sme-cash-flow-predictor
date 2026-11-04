@@ -24,6 +24,7 @@ class ShellHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final spacing = _tokens.spacing;
     final open = ref.watch(openAlertCountProvider(business.id));
+    final unknown = ref.watch(alertsCheckFailedProvider(business.id));
     final email = ref.read(authRepositoryProvider).currentUserEmail;
     return Padding(
       padding: EdgeInsets.only(bottom: spacing.s2),
@@ -82,8 +83,13 @@ class ShellHeader extends ConsumerWidget {
             _RoundButton(
               key: const Key('header-bell'),
               icon: Icons.notifications_none,
-              label: open > 0 ? 'Alerts, $open open' : 'Alerts',
+              label: open > 0
+                  ? 'Alerts, $open open'
+                  : unknown
+                  ? 'Alerts, could not check'
+                  : 'Alerts',
               badge: open,
+              unknown: unknown,
               onTap: () => _goToTab(context, ref, tabAlerts),
             ),
             _RoundButton(
@@ -144,12 +150,14 @@ class _RoundButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.badge = 0,
+    this.unknown = false,
     super.key,
   });
 
   final IconData icon;
   final String label;
   final int badge;
+  final bool unknown;
   final VoidCallback onTap;
 
   @override
@@ -191,6 +199,12 @@ class _RoundButton extends StatelessWidget {
                       key: const Key('bell-badge'),
                       count: badge,
                     ),
+                  ),
+                if (badge == 0 && unknown)
+                  const Positioned(
+                    top: 0,
+                    right: 0,
+                    child: UnknownBadge(key: Key('bell-unknown')),
                   ),
               ],
             ),

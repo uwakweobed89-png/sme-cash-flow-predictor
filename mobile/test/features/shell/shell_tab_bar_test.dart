@@ -8,6 +8,7 @@ Future<void> pumpBar(
   WidgetTester tester, {
   int selected = 0,
   int alerts = 0,
+  bool alertsUnknown = false,
   ValueChanged<int>? onSelected,
   Size? size,
 }) async {
@@ -23,6 +24,7 @@ Future<void> pumpBar(
         bottomNavigationBar: ShellTabBar(
           selectedIndex: selected,
           alertCount: alerts,
+          alertsUnknown: alertsUnknown,
           onSelected: onSelected ?? (_) {},
         ),
       ),
@@ -84,6 +86,20 @@ void main() {
     expect(find.text('9+'), findsOneWidget);
     await pumpBar(tester, alerts: 12);
     expect(find.text('9+'), findsOneWidget);
+  });
+
+  testWidgets('an unknown alert count shows a warning mark on Alerts', (
+    tester,
+  ) async {
+    await pumpBar(tester, alertsUnknown: true);
+    expect(find.byKey(const Key('tab-unknown')), findsOneWidget);
+
+    await pumpBar(tester, alerts: 3, alertsUnknown: true);
+    expect(find.byKey(const Key('tab-badge')), findsOneWidget);
+    expect(find.byKey(const Key('tab-unknown')), findsNothing);
+
+    await pumpBar(tester);
+    expect(find.byKey(const Key('tab-unknown')), findsNothing);
   });
 
   testWidgets('tabs are announced as buttons with a selected state', (
