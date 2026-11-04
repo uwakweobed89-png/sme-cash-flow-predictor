@@ -263,3 +263,4 @@ Test weaknesses to fix:
 - [x] M7 Task 6 Alerts tab
 - [ ] M7 Task 7 More menu, Task 8 Home and polish, Task 9 verification
 - [ ] Push m6-flutter-app (all of M6 and M7 so far is local) with the owner's go-ahead
+- [x] M7 Task 7 More menu (2026-11-04)

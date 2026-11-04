@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-04 (M7 Task 7, More menu; branch m6-flutter-app, not pushed or merged)
+- More: Settings row renamed Business settings; added a Sign out row in the alert colour. Tests updated in test/app_shell_test.dart.
+
 ## 2026-11-03 (M7 Task 6, Alerts tab; branch m6-flutter-app, not pushed or merged)
 - Alerts tab rebuilt: a reserve sentinel card ("Operating reserve sentinel", "Floor set at ₦X" from the business reserve, and a rule note that makes no promise: an alert is a prompt to look at the numbers), an All alerts (n) | Active (m) control with real counts (Active = open; resolved alerts are not returned by default), and one soft row per alert, open first, with a severity chip (Critical, Warning), an Acknowledged chip, the title "Balance below reserve", the first day and "Band low is ₦X under your reserve" (reserve minus the band low on that day; hidden when it is not positive or a figure is missing). The empty state is "All clear".
 - A row opens a bottom sheet "Alert details": the server's summary text unchanged, then First day below reserve, Band low that day, Middle estimate that day, Operating reserve, Short of the reserve by, and the linked Forecast run id (each shown only if the server sent it), and a note that alerts come from the experimental forecast. Open alerts have the same Acknowledge button as the row (shared widget `AlertAckAction`, same fixed wording for 409, 403, 404 and 429). The sheet reads the live list, so after a reload it shows the alert as it is now; acknowledging closes it.
