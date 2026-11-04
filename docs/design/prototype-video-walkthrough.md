@@ -5,13 +5,10 @@ Source: `Screen Recording 2026-11-03 153858.mp4`, 2:36, silent, 530x792 portrait
 This is the AI Studio prototype ("Vanguard Flow", demo company "Apex Precision Logistics", user "Sarah Jenkins"). It is richer than the backend: many screens show features with no API behind them. Section 5 sorts everything into what the real API can feed and what it cannot.
 
 ## 1. What was NOT in the video (do not assume)
+CORRECTED 2026-11-04 after a second pass that sampled a frame every 2 seconds (78 frames). The first pass used scene-change frames only and wrongly said the pages behind the More rows were absent. See section 8 for what the second pass found.
 - Splash, onboarding and login (the top switcher lists them: Dashboard, Splash, Onboard, Login).
-- The **Home** tab (the recording starts on **Forecast**; Home was never opened).
-- The Trajectory chart itself (the toggle is shown, the chart is below the visible area or off-frame).
-- Any page behind the More menu rows: Invoices & Receivables, Pre-Shaped Visualizations, Provider Connections, Business Settings, Team & Permissions, Audit Log, Executive Profile. Only the list rows were seen.
-- The first rows of the More list (cut off above "Invoices & Receivables"; frame 21 starts there).
-- The chat input row of the Sparky sheet (hidden behind the tab bar).
-- The part of the Forecast tab below the timeline scrubber.
+- The **Home** tab (the recording starts on Forecast; Home was never opened).
+- The Invoices & Receivables page top (only its invoice list was seen), the last Pre-Shaped Visualizations tabs (cut off at the edge), the alert detail sheet's lower half, the Push Sentinel Settings row's page.
 
 ## 2. Global frame and navigation
 - **Phone chrome** (status bar "9:41", 5G, 98%, dynamic island, home bar) is the prototype's device frame. The owner decided earlier: no phone frame in the app.
@@ -108,3 +105,20 @@ Hard modal opened from the floating pill or the header "Sparky AI" button. Yello
 
 ## 6. Reuse already in the app
 Tokens (paper, ink, yellow, mint, leaf, sky, pink tint, tan), hard shadow `HardCard` and `HardButton`, JetBrains Mono for figures, Plus Jakarta Sans for text, `AsyncView`, forecast/alerts/charts providers, naira formatting, business switching and reserve editing. Missing for this design: the purple accent, a soft surface style, the yellow pill bottom navigation with a badge, bottom-sheet and modal shells, the day-tile grid, the scrubber, chips and toggles in the prototype style, and the floating buttons.
+
+## 8. Second pass: what the 2-second sampling added (2026-11-04)
+- **Header on every page:** avatar photo with a green dot, business name, mint chip "Vanguard Flow", shield icon with the user name, "Telemetry", a yellow "Sparky AI" pill, a bell with a red count badge, a gear. A floating yellow "Ask Sparky AI" pill sits bottom left on every page, "Top" bottom right.
+- **More tab** is titled "System & Data" with the subtitle "Authoritative records, integrations, and business configuration". Groups: Financial Data (Transactions "6 canonical records, Read-only from provider", Invoices & Receivables, Pre-Shaped Visualizations LANE 3), AI & Executive Briefs (Weekly Executive Digest, Guardrailed), Integrations & Open Banking (Provider Connections "4 active"), Business & Governance (Business Settings with the reserve in its subtitle, Team & Permissions "4 members", Audit Log "4 append-only events"), Account & Preferences (Executive Profile, Push Sentinel Settings, crimson Sign Out). Every sub page opens in place with a white "Back to More" pill under the header.
+- **Transactions page:** title "Canonical Actuals", subtitle "Authoritative transaction ledger synced from connected accounts", a record count chip, a "Read-Only From Provider" chip. Rows: round direction tile (green down arrow for money in, pink up arrow for money out), title, "date, account, category", signed amount, "CLEARED".
+- **Invoices page:** rows with mono invoice id, customer, amount, status chip (19D OVERDUE pink, PENDING amber, 8D OVERDUE pink), due date, blue "Eligible for Factoring (85% advance)" tag or "Standard Collection".
+- **Pre-Shaped Visualizations:** a blue chart tile, title, "Rendered strictly from backend API datasets", a "Chart Rules Enforced" note, scrollable tabs (Forecast & Band, Inflow/Outflow Bars, Spend Categories, more), chart card with the endpoint path in mono, legend (Actual, Forecast, Reserve Floor), "Day 42 Projected Low" and "Configured Reserve Floor" figures.
+- **Provider Gateway:** rows with an initial tile, name, "provider, masked id, type", green "Connected" chip, "Synced 2 mins ago (428 items)", blue "Sync Now".
+- **Business Parameters:** "Minimum Operating Reserve Floor" number field with a naira prefix, currency chips NGN, USD, GBP, EUR (NGN selected, blue). Saving the reserve raised an alert (bell and Alerts tab badge 1).
+- **Team & Permissions:** "Members & Roles", "Invite Member" blue button, rows with initials tile, name, email, role chip.
+- **Audit Log:** "Append-Only Audit Log", rows with a green or crimson dot, action, ALLOWED or DENIED chip, actor with role, ISO timestamp, mono "Request id, Target".
+- **Executive Profile:** photo with a camera button, name with a verified tick, title chip, a green "signing power" chip, Upload Photo, Presets, delete; sections Executive Identity, Company & Entity, Tax & Banking (masked, copy and eye buttons), Security & Access (two-factor switch, last verified session).
+- **Forecast tab extras:** trajectory chart with a floor line and a dip marker; day card "Day 47, Oct 27" with a "Safe Solvency" chip, change today, in and out, confidence band, a "Scheduled Payroll" chip; pills Today (D1), Dip (D47), Day 60 with a scrubber and arrows ("Scrub timeline or tap graph"); calendar with blue and green dots, legend (Net Inflow, Below Reserve, Deficit/Dip, Active Focus) and a day detail card (closing balance, daily inflow, outflow, net delta, "Scheduled items & cash events"); a yellow "Sparky AI Business Co-Pilot" card at the bottom.
+- **Simulate:** five saved scenarios with grey toggles and a purple "New Scenario" button; the overlaid chart with dashed lines; a New Hypothetical Scenario sheet with a plain English parser, four adjustment types and number fields.
+- **Alerts:** "All Alerts (1)" and "Unread / Active" with a red count; a "Fix With AI" button; the alert row has a blue border when pressed; an "Alert Push" button on the sentinel card.
+- **Push Sentinel modal:** push permission card, two switches, threshold slider with quick amounts, lead time chips (7, 14, 30, 60 days), severity chips (Critical, Warning, Caution), chime and haptic switches, a test delivery card, Lockscreen Preview and History tabs.
+- **Sparky sheet:** KPI strip (Cash Bank, Runway, Dip Point, Safety Floor), status card with a "98% Strategic Conviction" chip, recommended moves with Applied or Execute, quick prompt chips, refresh button.
