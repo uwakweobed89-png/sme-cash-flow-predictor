@@ -271,4 +271,79 @@ void main() {
     expect(find.bySemanticsLabel('Loading'), findsWidgets);
     handle.dispose();
   });
+
+  testWidgets('signing out clears the previous data and tab', (tester) async {
+    var businessName = 'Corner shop';
+    final auth = FakeAuthRepository(userId: 'u1');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          baseApiClientProvider.overrideWithValue(
+            FakeApiClient((call) async {
+              if (call.path == '/businesses') {
+                return <Object?>[
+                  <String, Object?>{
+                    'id': 'b1',
+                    'name': businessName,
+                    'currency': 'NGN',
+                    'operating_reserve_kobo': 0,
+                  },
+                ];
+              }
+              return answer(call);
+            }),
+          ),
+        ],
+        child: const SolvixApp(showIntro: false),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    await openTab(tester, 'more');
+    expect(find.text('Corner shop'), findsWidgets);
+
+    await tester.tap(find.text('Sign out'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+    businessName = 'Second shop';
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'b@example.com',
+    );
+    await tester.enterText(find.byKey(const Key('password-field')), 'pw');
+    await tester.tap(find.byKey(const Key('sign-in-button')));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.text('Second shop'), findsWidgets);
+    expect(find.text('Corner shop'), findsNothing);
+    expect(find.byKey(const Key('tab-pill-home')), findsOneWidget);
+  });
+
+  testWidgets('a page opened from More closes when the session ends', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+    await tester.tap(find.text('Transactions'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Shell test purchase'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SolvixApp)),
+    );
+    await container.read(sessionProvider.notifier).expire();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byKey(const Key('email-field')), findsOneWidget);
+    expect(find.text('Shell test purchase'), findsNothing);
+  });
 }

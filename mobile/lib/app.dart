@@ -4,10 +4,14 @@ import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/auth/sign_in_screen.dart';
+import 'package:solvix/features/business/business_providers.dart';
+import 'package:solvix/features/forecast/forecast_providers.dart';
+import 'package:solvix/features/home/home_providers.dart';
 import 'package:solvix/features/intro/onboarding_screen.dart';
 import 'package:solvix/features/intro/onboarding_store.dart';
 import 'package:solvix/features/intro/splash_screen.dart';
 import 'package:solvix/features/shell/app_shell.dart';
+import 'package:solvix/features/shell/shell_providers.dart';
 
 enum _Stage { splash, onboarding, app }
 
@@ -40,10 +44,35 @@ class _SolvixAppState extends ConsumerState<SolvixApp> {
     setState(() => _stage = _Stage.app);
   }
 
+  /// Forgets everything that belongs to the last person: their businesses,
+  /// the business and tab they had open, and every cached chart and list.
+  /// Without this the next person to sign in would see the cached values.
+  void _forgetUserData() {
+    ref.invalidate(meProvider);
+    ref.invalidate(businessesProvider);
+    ref.invalidate(selectedBusinessIdProvider);
+    ref.invalidate(shellTabProvider);
+    ref.invalidate(forecastHorizonProvider);
+    ref.invalidate(forecastViewProvider);
+    ref.invalidate(forecastChartProvider);
+    ref.invalidate(cashPositionProvider);
+    ref.invalidate(cashFlowProvider);
+    ref.invalidate(categoriesProvider);
+    ref.invalidate(alertsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
+    ref.listen(sessionProvider, (previous, next) {
+      final previousUser = previous is SignedIn ? previous.userId : null;
+      final nextUser = next is SignedIn ? next.userId : null;
+      if (previousUser != nextUser) _forgetUserData();
+    });
     return MaterialApp(
+      // A new key closes any page pushed on top (Transactions, Settings) when
+      // the session starts or ends, so none is left over the sign-in screen.
+      key: ValueKey<String?>(session is SignedIn ? session.userId : null),
       title: 'Solvix',
       theme: buildTheme(AppTokens.light),
       home: switch (_stage) {
