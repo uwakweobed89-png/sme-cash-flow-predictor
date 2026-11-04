@@ -78,7 +78,7 @@ class _LoadingViewState extends State<_LoadingView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
+            const CircularProgressIndicator(semanticsLabel: 'Loading'),
             if (_slow) ...[
               SizedBox(height: spacing.s2),
               const Text(_wakingMessage, textAlign: TextAlign.center),

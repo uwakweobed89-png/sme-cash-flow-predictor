@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -229,5 +231,44 @@ void main() {
 
     expect(find.byKey(const Key('top-button')), findsNothing);
     expect(find.text('Corner shop'), findsOneWidget);
+  });
+
+  for (final width in [375.0, 768.0, 1440.0]) {
+    testWidgets(
+      'every tab lays out without overflow at ${width.toInt()} wide',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pumpShell(tester);
+        for (final key in ['home', 'forecast', 'simulate', 'alerts', 'more']) {
+          await openTab(tester, key);
+          expect(tester.takeException(), isNull, reason: '$key at $width');
+        }
+      },
+    );
+  }
+
+  testWidgets('loading shows a labelled spinner for screen readers', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(userId: 'u1'),
+          ),
+          baseApiClientProvider.overrideWithValue(
+            FakeApiClient((call) => Completer<Object?>().future),
+          ),
+        ],
+        child: const SolvixApp(showIntro: false),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Loading'), findsWidgets);
+    handle.dispose();
   });
 }
