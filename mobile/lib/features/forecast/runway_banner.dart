@@ -35,6 +35,16 @@ class RunwayBanner extends StatelessWidget {
             'Create a forecast below to see how your balance compares with '
                 'your reserve.',
           )
+        : breach == null && chart.staleDays > 0
+        ? (
+            _tokens.tan,
+            Icons.history,
+            'Runway not current',
+            'The last forecast, from ${chart.staleDays} '
+                '${chart.staleDays == 1 ? 'day' : 'days'} ago, kept the band '
+                'above your reserve of $reserve. Update the forecast for a '
+                'current view.',
+          )
         : breach == null
         ? (
             _tokens.mintTint,

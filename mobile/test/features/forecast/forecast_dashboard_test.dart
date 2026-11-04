@@ -24,13 +24,14 @@ Json chartJson({
   int horizon = 30,
   bool none = false,
   int reserve = 220000,
+  int stale = 0,
 }) => <String, Object?>{
   'state': none ? 'no_forecast' : 'ok',
   'currency': 'NGN',
   'experimental': true,
   'as_of': '2026-11-02',
   'horizon_days': horizon,
-  'stale_days': 0,
+  'stale_days': stale,
   'reserve_kobo': reserve,
   'first_breach_day': none ? null : breach,
   'actual': none
@@ -167,6 +168,28 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('an old forecast is not called protected', (tester) async {
+      await pump(tester, Backend(chart: chartJson(breach: null, stale: 3)));
+
+      expect(find.text('Runway protected'), findsNothing);
+      expect(find.text('Runway not current'), findsOneWidget);
+      expect(
+        find.text(
+          'The last forecast, from 3 days ago, kept the band above your '
+          'reserve of ₦2,200.00. Update the forecast for a current view.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an old forecast with a dip still names the dip', (
+      tester,
+    ) async {
+      await pump(tester, Backend(chart: chartJson(stale: 2)));
+
+      expect(find.text('Dip ahead'), findsOneWidget);
     });
 
     testWidgets('with no forecast it asks for one and promises nothing', (
