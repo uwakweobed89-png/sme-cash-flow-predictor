@@ -77,6 +77,11 @@ void main() {
     await pumpBar(tester, alerts: 3);
     expect(find.text('3'), findsOneWidget);
 
+    await pumpBar(tester, alerts: 9);
+    expect(find.text('9'), findsOneWidget);
+
+    await pumpBar(tester, alerts: 10);
+    expect(find.text('9+'), findsOneWidget);
     await pumpBar(tester, alerts: 12);
     expect(find.text('9+'), findsOneWidget);
   });
