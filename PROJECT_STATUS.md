@@ -357,3 +357,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Home restyled (soft cards, chip banner), test-first. `flutter analyze` clean, 385 tests pass. No mutation check run.
 - NOT done from Task 8: the polish pass (loading, empty and error states in the new style, 375/768/1440 widths, reduced motion, keyboard focus) and the walkthrough re-read. NOT verified: how Home looks, a phone, the live API.
 - Next action: the polish pass, then Task 9.
+
+## M7 Task 8 part 2 done, partly (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Added: loading spinner label, and width tests for all five tabs at 375, 768, 1440 (no exception thrown; this does not prove it looks right, and 1440 is only stretched). 389 tests pass, analyze clean.
+- NOT done: restyling the loading and error views (still plain text and the hard Retry button), a keyboard focus audit, a reduced-motion check beyond what exists, and the walkthrough re-read for missed items. Not seen on a screen.
+- Next action: Task 9 (Edge run with the owner, mutation checks, Sonnet reviewer pass).

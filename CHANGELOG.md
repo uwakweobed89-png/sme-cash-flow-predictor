@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-04 (M7 Task 8 part 2, polish; branch m6-flutter-app, not pushed or merged)
+- AsyncView spinner has the semantics label Loading. New shell tests: every tab lays out without an exception at 375, 768 and 1440 wide (test window, wide-screen layout not designed), and the spinner label.
+
 ## 2026-11-04 (M7 Task 8 part 1, Home restyle; branch m6-flutter-app, not pushed or merged)
 - Home: cash position, cash flow and categories sections use SoftCard; the alert banner is a SoftCard row with a Critical or Warning ToneChip (tinted pink or amber). Summary text still verbatim. Tests in test/features/home/home_screen_test.dart.
 

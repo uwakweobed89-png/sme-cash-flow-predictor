@@ -266,3 +266,5 @@ Test weaknesses to fix:
 - [x] M7 Task 7 More menu (2026-11-04)
 - [x] M7 Task 8 part 1 Home restyle (2026-11-04)
 - [ ] M7 Task 8 part 2: polish pass (states, 375/768/1440, reduced motion, focus) and walkthrough re-read
+- [x] M7 Task 8 part 2 (partial): spinner label, width tests
+- [ ] Restyle loading and error views, keyboard focus audit, reduced motion check, walkthrough re-read
