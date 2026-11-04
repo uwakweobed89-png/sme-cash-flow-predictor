@@ -8,8 +8,14 @@ import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/home/cash_flow_section.dart';
+import 'package:solvix/features/home/cash_position_card.dart';
+import 'package:solvix/features/home/categories_section.dart';
 import 'package:solvix/features/home/home_screen.dart';
 import 'package:solvix/shared/chart_summary.dart';
+import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/soft_card.dart';
+import 'package:solvix/shared/tone_chip.dart';
 
 import '../../fake_api_client.dart';
 import '../../fake_auth_repository.dart';
@@ -249,6 +255,49 @@ void main() {
     expect(banner, findsOneWidget);
     await tester.tap(banner);
     expect(opened, 1);
+  });
+
+  testWidgets('the alert banner is a soft row with a severity chip', (
+    tester,
+  ) async {
+    final backend = Backend(alerts: [alertJson('open')]);
+    await pumpHome(tester, backend);
+
+    expect(find.text('Critical'), findsOneWidget);
+    expect(find.byType(ToneChip), findsOneWidget);
+  });
+
+  testWidgets('Home sections use the soft surface, not the hard one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = Backend(alerts: [alertJson('open')]);
+    await pumpHome(tester, backend);
+
+    for (final section in [
+      CashPositionCard,
+      CashFlowSection,
+      CategoriesSection,
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byType(section),
+          matching: find.byType(SoftCard),
+        ),
+        findsOneWidget,
+        reason: '$section',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(section),
+          matching: find.byType(HardCard),
+        ),
+        findsNothing,
+        reason: '$section',
+      );
+    }
   });
 
   testWidgets('an acknowledged alert shows no banner', (tester) async {

@@ -7,7 +7,7 @@ import 'package:solvix/features/home/home_formats.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
 import 'package:solvix/shared/async_view.dart';
-import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/soft_card.dart';
 
 const AppTokens _tokens = AppTokens.light;
 const int _fullShareBps = 10000;
@@ -22,7 +22,7 @@ class CategoriesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesProvider(business.id));
-    return HardCard(
+    return SoftCard(
       child: AsyncView<Categories>(
         value: categories,
         onRetry: () => ref.invalidate(categoriesProvider(business.id)),

@@ -12,6 +12,7 @@ import 'package:solvix/features/home/home_providers.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
 import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/soft_card.dart';
 
 const AppTokens _tokens = AppTokens.light;
 const double _chartHeight = 160;
@@ -26,7 +27,7 @@ class CashPositionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final position = ref.watch(cashPositionProvider(business.id));
-    return HardCard(
+    return SoftCard(
       padding: EdgeInsets.all(_tokens.spacing.s2),
       child: AsyncView<CashPosition>(
         value: position,

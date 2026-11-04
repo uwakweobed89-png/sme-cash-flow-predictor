@@ -8,6 +8,8 @@ import 'package:solvix/features/home/categories_section.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
 import 'package:solvix/features/shell/shell_header.dart';
+import 'package:solvix/shared/soft_card.dart';
+import 'package:solvix/shared/tone_chip.dart';
 
 const AppTokens _tokens = AppTokens.light;
 
@@ -69,38 +71,36 @@ class _AlertBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
+    final critical = alert.severity == 'critical';
     return Semantics(
       button: true,
       label: 'Alert. ${alert.text} Opens Alerts.',
       excludeSemantics: true,
-      child: Material(
-        color: _tokens.pinkTint,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_tokens.radiusCard),
-          side: BorderSide(color: _tokens.ink, width: _tokens.outline),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(_tokens.radiusCard),
-          child: Padding(
-            padding: EdgeInsets.all(spacing.s2),
-            child: Row(
-              children: [
-                Icon(Icons.warning_amber_rounded, color: _tokens.alertText),
-                SizedBox(width: spacing.s1),
-                Expanded(
-                  child: Text(
-                    alert.text,
-                    style: TextStyle(
-                      color: _tokens.alertText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: _tokens.type.body,
-                    ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(_tokens.radiusCard + 4),
+        child: SoftCard(
+          fill: critical ? _tokens.pinkTint : _tokens.amberTint,
+          child: Row(
+            children: [
+              ToneChip(
+                label: critical ? 'Critical' : 'Warning',
+                tone: critical ? ChipTone.red : ChipTone.amber,
+                icon: Icons.warning_amber_rounded,
+              ),
+              SizedBox(width: spacing.s1),
+              Expanded(
+                child: Text(
+                  alert.text,
+                  style: TextStyle(
+                    color: critical ? _tokens.alertText : _tokens.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: _tokens.type.body,
                   ),
                 ),
-                Icon(Icons.chevron_right, color: _tokens.alertText),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right, color: _tokens.slate),
+            ],
           ),
         ),
       ),
