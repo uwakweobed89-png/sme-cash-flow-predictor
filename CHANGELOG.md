@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-04 (M7 Task 8 part 1, Home restyle; branch m6-flutter-app, not pushed or merged)
+- Home: cash position, cash flow and categories sections use SoftCard; the alert banner is a SoftCard row with a Critical or Warning ToneChip (tinted pink or amber). Summary text still verbatim. Tests in test/features/home/home_screen_test.dart.
+
 ## 2026-11-04 (M7 Task 7, More menu; branch m6-flutter-app, not pushed or merged)
 - More: Settings row renamed Business settings; added a Sign out row in the alert colour. Tests updated in test/app_shell_test.dart.
 

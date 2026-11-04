@@ -352,3 +352,8 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - More menu grouped: "Business settings" (opens Settings), Transactions, and a Sign out row in the alert colour. Test-first; `flutter analyze` clean, 383 tests pass. Mutation check of the sign-out row not run.
 - NOT verified: how it looks (widget tests only), phone, live API.
 - Next action: Task 8 (Home tab and polish), then Task 9 (Edge run with the owner, Sonnet reviewer pass).
+
+## M7 Task 8 part 1 done (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Home restyled (soft cards, chip banner), test-first. `flutter analyze` clean, 385 tests pass. No mutation check run.
+- NOT done from Task 8: the polish pass (loading, empty and error states in the new style, 375/768/1440 widths, reduced motion, keyboard focus) and the walkthrough re-read. NOT verified: how Home looks, a phone, the live API.
+- Next action: the polish pass, then Task 9.

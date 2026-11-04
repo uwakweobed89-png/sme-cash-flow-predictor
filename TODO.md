@@ -264,3 +264,5 @@ Test weaknesses to fix:
 - [ ] M7 Task 7 More menu, Task 8 Home and polish, Task 9 verification
 - [ ] Push m6-flutter-app (all of M6 and M7 so far is local) with the owner's go-ahead
 - [x] M7 Task 7 More menu (2026-11-04)
+- [x] M7 Task 8 part 1 Home restyle (2026-11-04)
+- [ ] M7 Task 8 part 2: polish pass (states, 375/768/1440, reduced motion, focus) and walkthrough re-read
