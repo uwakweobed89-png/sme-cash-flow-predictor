@@ -5,6 +5,7 @@ import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/business/business_providers.dart';
+import 'package:solvix/features/charts/charts_screen.dart';
 import 'package:solvix/features/connections/connections_screen.dart';
 import 'package:solvix/features/settings/settings_screen.dart';
 import 'package:solvix/features/team/team_screen.dart';
@@ -48,14 +49,28 @@ class MoreScreen extends ConsumerWidget {
         const SectionLabel('Financial data'),
         SoftCard(
           padding: EdgeInsets.zero,
-          child: _MoreRow(
-            icon: Icons.receipt_long_outlined,
-            title: 'Transactions',
-            subtitle: 'Every transaction, newest first. Read only.',
-            onTap: () => _open(
-              context,
-              (current) => TransactionsScreen(business: current),
-            ),
+          child: Column(
+            children: [
+              _MoreRow(
+                icon: Icons.receipt_long_outlined,
+                title: 'Transactions',
+                subtitle: 'Every transaction, newest first. Read only.',
+                onTap: () => _open(
+                  context,
+                  (current) => TransactionsScreen(business: current),
+                ),
+              ),
+              Divider(height: 1, color: _tokens.hairlineBorder),
+              _MoreRow(
+                icon: Icons.stacked_line_chart,
+                title: 'Charts',
+                subtitle: 'Cash position, money in and out, and spending',
+                onTap: () => _open(
+                  context,
+                  (current) => ChartsScreen(business: current),
+                ),
+              ),
+            ],
           ),
         ),
         const SectionLabel('Integrations & open banking'),
