@@ -9,6 +9,7 @@ import 'package:solvix/features/business/business_gate.dart';
 import 'package:solvix/features/business/business_providers.dart';
 import 'package:solvix/features/home/home_models.dart';
 import 'package:solvix/features/home/home_providers.dart';
+import 'package:solvix/shared/motion.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
 import 'package:solvix/shared/hard_widgets.dart';
@@ -87,6 +88,7 @@ class _PositionChart extends StatelessWidget {
             key: const Key('cash-position-chart'),
             height: _chartHeight,
             child: LineChart(
+              duration: chartAnimationDuration(context),
               LineChartData(
                 minY: _minY(points),
                 gridData: const FlGridData(show: false),

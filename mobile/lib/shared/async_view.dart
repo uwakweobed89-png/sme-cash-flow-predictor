@@ -104,7 +104,18 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(_errorMessage, textAlign: TextAlign.center),
+            ExcludeSemantics(
+              child: Icon(
+                Icons.error_outline,
+                color: AppTokens.light.alertText,
+                size: 32,
+              ),
+            ),
+            SizedBox(height: spacing.s1),
+            Semantics(
+              liveRegion: true,
+              child: const Text(_errorMessage, textAlign: TextAlign.center),
+            ),
             if (onRetry != null) ...[
               SizedBox(height: spacing.s2),
               HardButton(label: 'Retry', onPressed: onRetry),

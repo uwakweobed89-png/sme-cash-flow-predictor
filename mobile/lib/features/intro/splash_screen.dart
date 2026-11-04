@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/intro/splash_keyframes.dart';
 import 'package:solvix/features/intro/splash_pop_card.dart';
@@ -84,46 +85,59 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Semantics(
-        button: true,
-        label: 'Solvix. Tap anywhere to continue.',
-        onTap: _proceed,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          final activates =
+              event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                  event.logicalKey == LogicalKeyboardKey.space);
+          if (!activates) return KeyEventResult.ignored;
+          _proceed();
+          return KeyEventResult.handled;
+        },
+        child: Semantics(
+          button: true,
+          label: 'Solvix. Tap anywhere to continue.',
           onTap: _proceed,
-          child: DotGrid(
-            child: SafeArea(
-              child: Stack(
-                children: [
-                  const _Halos(),
-                  Center(
-                    child: AnimatedBuilder(
-                      animation: Listenable.merge([_pop, _float, _orbit]),
-                      builder: (context, _) => _Stage(
-                        seconds: _pop.value * _sequenceSeconds,
-                        float: _float.value,
-                        floating: _float.isAnimating,
-                        orbit: _orbit.value,
-                        orbiting: _orbit.isAnimating,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: _tokens.spacing.s3,
-                    child: Center(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _proceed,
+            child: DotGrid(
+              child: SafeArea(
+                child: Stack(
+                  children: [
+                    const _Halos(),
+                    Center(
                       child: AnimatedBuilder(
-                        animation: _float,
-                        builder: (context, _) => _Prompt(
-                          pulse: _float.isAnimating
-                              ? (math.sin(_float.value * 2 * math.pi) + 1) / 2
-                              : 1,
+                        animation: Listenable.merge([_pop, _float, _orbit]),
+                        builder: (context, _) => _Stage(
+                          seconds: _pop.value * _sequenceSeconds,
+                          float: _float.value,
+                          floating: _float.isAnimating,
+                          orbit: _orbit.value,
+                          orbiting: _orbit.isAnimating,
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: _tokens.spacing.s3,
+                      child: Center(
+                        child: AnimatedBuilder(
+                          animation: _float,
+                          builder: (context, _) => _Prompt(
+                            pulse: _float.isAnimating
+                                ? (math.sin(_float.value * 2 * math.pi) + 1) / 2
+                                : 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -18,6 +18,7 @@ import 'package:solvix/features/forecast/kpi_tiles.dart';
 import 'package:solvix/features/forecast/runway_banner.dart';
 import 'package:solvix/features/forecast/view_toggle.dart';
 import 'package:solvix/features/shell/shell_header.dart';
+import 'package:solvix/shared/motion.dart';
 import 'package:solvix/shared/async_view.dart';
 import 'package:solvix/shared/chart_summary.dart';
 import 'package:solvix/shared/hard_widgets.dart';
@@ -237,7 +238,10 @@ class _ForecastBodyState extends State<_ForecastBody> {
           child: SizedBox(
             key: const Key('forecast-chart'),
             height: _chartHeight,
-            child: LineChart(_chartData(chart, _selected)),
+            child: LineChart(
+              _chartData(chart, _selected),
+              duration: chartAnimationDuration(context),
+            ),
           ),
         ),
         SizedBox(height: spacing.s1),

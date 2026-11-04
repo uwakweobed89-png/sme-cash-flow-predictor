@@ -133,10 +133,7 @@ class _MoreRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: color),
                   ),
                   Text(
                     subtitle,

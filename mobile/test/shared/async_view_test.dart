@@ -47,6 +47,23 @@ void main() {
     expect(retried, 1);
   });
 
+  testWidgets('the error shows an icon and is announced when it appears', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(AsyncError<List<int>>('boom', StackTrace.empty), onRetry: () {}),
+    );
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Something went wrong. Try again.')),
+      matchesSemantics(
+        label: 'Something went wrong. Try again.',
+        isLiveRegion: true,
+        hasEnabledState: false,
+      ),
+    );
+  });
+
   testWidgets('shows the empty widget for empty data', (tester) async {
     await tester.pumpWidget(host(const AsyncData<List<int>>(<int>[])));
     expect(find.text('nothing here'), findsOneWidget);

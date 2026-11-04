@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solvix/app.dart';
@@ -388,6 +389,14 @@ void main() {
     final first = tester.getTopLeft(find.text('CASH FLOW'));
     await tester.pump(const Duration(seconds: 3));
     expect(tester.getTopLeft(find.text('CASH FLOW')), first);
+  });
+
+  testWidgets('the Enter key moves on from the splash', (tester) async {
+    await pumpApp(tester, store: FakeOnboardingStore());
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.text('See your cash position'), findsOneWidget);
   });
 
   testWidgets('two quick taps still land on onboarding once', (tester) async {

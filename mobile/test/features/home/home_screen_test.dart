@@ -300,6 +300,27 @@ void main() {
     }
   });
 
+  testWidgets('reduced motion turns the chart animation off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpHome(tester, Backend());
+
+    expect(
+      tester.widget<LineChart>(find.byType(LineChart)).duration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('the chart animates by default', (tester) async {
+    await pumpHome(tester, Backend());
+
+    expect(
+      tester.widget<LineChart>(find.byType(LineChart)).duration,
+      isNot(Duration.zero),
+    );
+  });
+
   testWidgets('an acknowledged alert shows no banner', (tester) async {
     final backend = Backend(alerts: [alertJson('acknowledged')]);
     await pumpHome(tester, backend);
