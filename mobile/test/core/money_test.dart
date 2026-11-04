@@ -81,7 +81,12 @@ void main() {
     final table = <int, String>{
       0: '₦0',
       50: '₦0',
-      -50: '₦0',
+      -50: '-₦1',
+      -199900: '-₦2k',
+      -199000: '-₦2k',
+      -99999: '-₦1k',
+      -4590000: '-₦45.9k',
+      -4590100: '-₦46k',
       30000: '₦300',
       99900: '₦999',
       100000: '₦1k',
@@ -91,7 +96,7 @@ void main() {
       1500000: '₦15k',
       100000000: '₦1M',
       4825000000: '₦48.2M',
-      -4825000000: '-₦48.2M',
+      -4825000000: '-₦48.3M',
       100000000000: '₦1B',
       10000000000000: '₦100B',
     };
@@ -99,6 +104,11 @@ void main() {
       test('$kobo kobo is $expected', () {
         expect(formatNairaCompact(kobo), expected);
       });
+    });
+
+    test('a loss is rounded up so a deficit is never understated', () {
+      expect(formatNairaCompact(-199900), '-₦2k');
+      expect(formatNairaCompact(199900), '₦1.9k');
     });
 
     test('a signed gain starts with a plus, zero and losses do not', () {
