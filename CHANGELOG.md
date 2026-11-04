@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-04 (M7 Task 8 part 3, polish finished; branch m6-flutter-app, not pushed or merged)
+- Charts (cash position, cash flow, forecast) use zero animation when the device asks to reduce motion (lib/shared/motion.dart). The splash accepts Enter, numpad Enter and Space. AsyncView error shows an icon and is a live region. Tests added for each (red first).
+- Walkthrough re-read, gaps: More has one group only (rows for Invoices, Digest, Connections, Team, Audit Log, Profile, Push Sentinel are left out because no backend or app screen exists); Business Settings subtitle does not show the reserve (prototype does); no Ask Sparky pill (feature not built). Onboarding dots are mouse and touch only (no keyboard).
+
 ## 2026-11-04 (M7 Task 8 part 2, polish; branch m6-flutter-app, not pushed or merged)
 - AsyncView spinner has the semantics label Loading. New shell tests: every tab lays out without an exception at 375, 768 and 1440 wide (test window, wide-screen layout not designed), and the spinner label.
 

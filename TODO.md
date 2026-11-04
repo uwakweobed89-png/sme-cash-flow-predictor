@@ -268,3 +268,6 @@ Test weaknesses to fix:
 - [ ] M7 Task 8 part 2: polish pass (states, 375/768/1440, reduced motion, focus) and walkthrough re-read
 - [x] M7 Task 8 part 2 (partial): spinner label, width tests
 - [ ] Restyle loading and error views, keyboard focus audit, reduced motion check, walkthrough re-read
+- [x] M7 Task 8 polish: reduced motion for charts, splash keys, error view (2026-11-04)
+- [ ] M7 reviewer findings (Sonnet, 2026-11-04): fix HIGH 1 to 3 and MEDIUM 4 to 9 test-first, log in docs/SECURITY_LOG.md; LOW: calendar tile size, Android back (PopScope), audit findsWidgets tests, onboarding dots keyboard access
+- [ ] Business Settings row subtitle should show the reserve; stop the Edge process and delete the solvix-edge-profile folder when the owner is done
