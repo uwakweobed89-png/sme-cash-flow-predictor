@@ -2,7 +2,6 @@
 package charts
 
 import (
-	"time"
 	"errors"
 	"log/slog"
 	"math"
@@ -10,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"

@@ -47,7 +47,7 @@ const firstDaySQL = `
 
 // positionSQL builds the window's daily balances in one statement (one snapshot). The balance before the
 // window is opening balances plus every earlier transaction; each day then adds that day's net flow. The
-// has_history column is true when any live account has a transaction up to asOf; a business without one is
+// timestamp (not timestamptz) casts keep the day list independent of the session time zone. The has_history column is true when any live account has a transaction up to asOf; a business without one is
 // reported empty rather than as a flat run of one value. sum()::bigint and the final cast error on overflow
 // instead of wrapping.
 const positionSQL = `
@@ -68,7 +68,7 @@ const positionSQL = `
 	SELECT d.day::date,
 	       (SELECT kobo FROM base) + sum(COALESCE(p.net, 0)) OVER (ORDER BY d.day),
 	       EXISTS (SELECT 1 FROM flows)
-	FROM generate_series($3::date, $2::date, interval '1 day') AS d(day)
+	FROM generate_series($3::date::timestamp, $2::date::timestamp, interval '1 day') AS d(day)
 	LEFT JOIN per_day p ON p.posted_on = d.day::date
 	ORDER BY d.day`
 

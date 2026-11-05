@@ -182,3 +182,91 @@ func TestCashPositionResponseCarriesFirstDayAsADate(t *testing.T) {
 		t.Fatalf("empty business: %d %s, want first_day null", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCashPositionRangeExcludesSoftDeletedAccounts(t *testing.T) {
+	e := newEnv(t)
+	live := e.account(t, e.biz, "Live", 100000)
+	gone := e.account(t, e.biz, "Gone", 500000)
+	e.tx(t, e.biz, live, "2022-03-10", 1000)
+	e.tx(t, e.biz, gone, "2022-03-11", 9999)
+	if _, err := e.pool.Exec(e.ctx, `UPDATE financial_accounts SET deleted_at = now() WHERE id = $1`, gone); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := e.svc.CashPositionRange(e.ctx, e.biz, day("2022-03-10"), day("2022-03-12"))
+	if err != nil || len(got.Points) != 3 {
+		t.Fatalf("range: %+v, %v; want 3 points", got, err)
+	}
+	for i, point := range got.Points {
+		if point.BalanceKobo != 101000 {
+			t.Errorf("point %d = %d, want 101000 (the deleted account's opening balance and transaction must not count)", i, point.BalanceKobo)
+		}
+	}
+}
+
+func TestCashPositionRangeCountsTransactionsOnTheFirstAndLastDay(t *testing.T) {
+	e := newEnv(t)
+	a := e.account(t, e.biz, "Main", 0)
+	e.tx(t, e.biz, a, "2022-03-01", 100) // before the window: carried into the opening balance
+	e.tx(t, e.biz, a, "2022-03-10", 10)  // on the first day of the window
+	e.tx(t, e.biz, a, "2022-03-12", 1)   // on the last day of the window
+	e.tx(t, e.biz, a, "2022-03-13", 1000) // after the window: must not count
+
+	got, err := e.svc.CashPositionRange(e.ctx, e.biz, day("2022-03-10"), day("2022-03-12"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{110, 110, 111}
+	if len(got.Points) != 3 {
+		t.Fatalf("points = %+v, want 3", got.Points)
+	}
+	for i, point := range got.Points {
+		if point.BalanceKobo != want[i] {
+			t.Errorf("point %d = %d, want %d", i, point.BalanceKobo, want[i])
+		}
+	}
+}
+
+func TestCashPositionRangeAcrossALeapDay(t *testing.T) {
+	e := newEnv(t)
+	a := e.account(t, e.biz, "Main", 50)
+	e.tx(t, e.biz, a, "2024-02-29", 7)
+
+	got, err := e.svc.CashPositionRange(e.ctx, e.biz, day("2024-02-28"), day("2024-03-01"))
+	if err != nil || len(got.Points) != 3 {
+		t.Fatalf("range: %+v, %v; want 3 points", got, err)
+	}
+	days := []string{"2024-02-28", "2024-02-29", "2024-03-01"}
+	balances := []int64{50, 57, 57}
+	for i, point := range got.Points {
+		if point.Day.Format("2006-01-02") != days[i] || point.BalanceKobo != balances[i] {
+			t.Errorf("point %d = %s %d, want %s %d", i, point.Day.Format("2006-01-02"), point.BalanceKobo, days[i], balances[i])
+		}
+	}
+}
+
+func TestCashPositionRangeResponseHasTheRequestedDays(t *testing.T) {
+	e := newEnv(t)
+	a := e.account(t, e.biz, "Main", 100)
+	e.tx(t, e.biz, a, "2026-10-26", 5)
+
+	rec := e.get(t, "/cash-position?from=2026-10-25&to=2026-10-27")
+	var body struct {
+		Data struct {
+			Points []struct {
+				Day         string `json:"day"`
+				BalanceKobo int64  `json:"balance_kobo"`
+			} `json:"points"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || len(body.Data.Points) != 3 {
+		t.Fatalf("response = %d %s, want 3 points", rec.Code, rec.Body.String())
+	}
+	wantDays := []string{"2026-10-25T00:00:00Z", "2026-10-26T00:00:00Z", "2026-10-27T00:00:00Z"}
+	wantBalances := []int64{100, 105, 105}
+	for i, point := range body.Data.Points {
+		if point.Day != wantDays[i] || point.BalanceKobo != wantBalances[i] {
+			t.Errorf("point %d = %s %d, want %s %d", i, point.Day, point.BalanceKobo, wantDays[i], wantBalances[i])
+		}
+	}
+}
