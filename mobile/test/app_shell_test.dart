@@ -493,7 +493,7 @@ void main() {
   testWidgets('Executive Profile follows the prototype page layout', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.physicalSize = const Size(400, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pumpShell(tester);
@@ -507,13 +507,45 @@ void main() {
     expect(find.text('Signing powers & legal registration'), findsOneWidget);
     expect(find.byKey(const Key('profile-back')), findsOneWidget);
     expect(find.text('Back to More'), findsNothing);
-    expect(find.text('EXECUTIVE IDENTITY'), findsOneWidget);
-    expect(find.text('COMPANY & ENTITY'), findsOneWidget);
-    expect(find.text('TAX & BANKING'), findsOneWidget);
-    expect(find.text('SECURITY & ACCESS'), findsOneWidget);
-    expect(find.text('Role: Owner'), findsOneWidget);
-    expect(find.text('NGN'), findsOneWidget);
-    expect(find.text('Not in the app yet'), findsNWidgets(2));
+    for (final control in [
+      'profile-edit',
+      'profile-download',
+      'profile-camera',
+      'profile-upload',
+      'profile-presets',
+      'profile-delete',
+    ]) {
+      expect(find.byKey(Key(control)), findsOneWidget, reason: control);
+    }
+    for (final heading in [
+      'EXECUTIVE IDENTITY',
+      'COMPANY & ENTITY',
+      'TAX & BANKING',
+      'SECURITY & ACCESS',
+    ]) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    for (final label in [
+      'FULL LEGAL NAME',
+      'CORPORATE TITLE',
+      'WORK EMAIL',
+      'DIRECT PHONE',
+      'SIGNING POWER & LIMIT',
+      'LEGAL NAME',
+      'TRADE NAME (DBA)',
+      'ENTITY STRUCTURE',
+      'INDUSTRY SECTOR',
+      'OFFICE ADDRESS',
+      'TAX ID / EIN',
+      'D-U-N-S NUMBER',
+      'PRIMARY BANK',
+      'TWO-FACTOR SIGN IN',
+      'LAST VERIFIED SESSION',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Role: Owner'), findsNWidgets(2));
+    expect(find.text('Corner shop'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('profile-back')));
     for (var i = 0; i < 6; i++) {
@@ -522,16 +554,60 @@ void main() {
     expect(find.text('System & Data'), findsOneWidget);
   });
 
+  for (final (key, message) in [
+    ('profile-edit', 'Editing the profile is not in the app yet.'),
+    ('profile-download', 'Downloading the profile is not in the app yet.'),
+    ('profile-camera', 'Changing the photo is not in the app yet.'),
+    ('profile-upload', 'Uploading a photo is not in the app yet.'),
+    ('profile-presets', 'Photo presets is not in the app yet.'),
+    ('profile-delete', 'Removing the photo is not in the app yet.'),
+  ]) {
+    testWidgets('the $key button says it is not in the app yet', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpShell(tester);
+      await openTab(tester, 'more');
+      await tester.tap(find.text('Executive Profile'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump();
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
+  testWidgets('the header card follows the prototype and Sparky is honest', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+
+    expect(find.text('Solvix'), findsOneWidget);
+    expect(find.text('Telemetry'), findsOneWidget);
+    expect(find.text('Sparky AI'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('header-sparky')));
+    await tester.pump();
+    expect(
+      find.textContaining('Sparky AI is not in the app yet'),
+      findsOneWidget,
+    );
+  });
+
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
 
-  Finder inSheet(String text) => find.descendant(
-    of: find.byType(BottomSheet),
-    matching: find.text(text),
-  );
+  Finder inSheet(String text) =>
+      find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
 
   Future<void> tallMore(WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 2400);

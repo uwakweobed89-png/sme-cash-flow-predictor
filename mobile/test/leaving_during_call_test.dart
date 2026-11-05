@@ -53,6 +53,10 @@ Future<void> leaveDuringCall(
   required String action,
   String? enterTextInto,
 }) async {
+  // A tall window, so the header card and the action are both built.
+  tester.view.physicalSize = const Size(400, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   final gate = Completer<void>();
   final api = FakeApiClient((call) => handler(call, gate));
   final show = ValueNotifier<bool>(true);
