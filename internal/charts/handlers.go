@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -91,13 +92,34 @@ func intInRange(raw string, present bool, def, low, high int) (int, bool) {
 }
 
 func (h *handlers) cashPosition(w http.ResponseWriter, r *http.Request) {
-	values, ok := queryValues(r.URL.Query(), "days")
+	values, ok := queryValues(r.URL.Query(), "days", "from", "to")
 	if !ok {
-		invalid(w, r, "Unknown or repeated query parameter. Use days only.")
+		invalid(w, r, "Unknown or repeated query parameter. Use days, or from and to.")
 		return
 	}
-	raw, present := values["days"]
-	days, ok := intInRange(raw, present, defaultPositionDays, MinPositionDays, MaxPositionDays)
+	rawFrom, hasFrom := values["from"]
+	rawTo, hasTo := values["to"]
+	rawDays, hasDays := values["days"]
+	if hasFrom || hasTo {
+		if hasFrom != hasTo || hasDays {
+			invalid(w, r, "Use from and to together, and not with days.")
+			return
+		}
+		from, errFrom := time.Parse(dateLayout, rawFrom)
+		to, errTo := time.Parse(dateLayout, rawTo)
+		if errFrom != nil || errTo != nil {
+			invalid(w, r, "from and to must be dates written YYYY-MM-DD.")
+			return
+		}
+		out, err := h.svc.CashPositionRange(r.Context(), h.businessID(r), from, to)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		httpx.WriteJSON(w, r, http.StatusOK, out)
+		return
+	}
+	days, ok := intInRange(rawDays, hasDays, defaultPositionDays, MinPositionDays, MaxPositionDays)
 	if !ok {
 		invalid(w, r, "days must be a whole number from 7 to 365.")
 		return

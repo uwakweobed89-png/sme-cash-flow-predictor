@@ -231,3 +231,163 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 ## m5b-alert-ack merged and pushed (2026-10-31)
 - Fast-forwarded into master and pushed (head 19f1d75) at the owner's request, before the owner's Neon check. The `ci` workflow succeeded for 19f1d75 (gh run 41217854016).
 - Live check afterwards (curl from this machine): `/healthz` 200 in 14.2s (likely a cold start) and `/readyz` 200. NOT confirmed: that Render redeployed 19f1d75 or that migration 00008 ran on Neon (check the Render Events tab and logs). Not run: `scripts/neon-check.sh`, a real-token ack on the live service.
+
+## m5b Neon check result (owner, 2026-10-31, reported as "15 of 15 passed")
+- Owner ran `scripts/neon-check.sh` against Neon after the m5b merge and reported 15 of 15 checks passed. I did not see the pasted output, so whether migration 00008 applied (boot log line) and which ack branch ran are NOT confirmed.
+- Expected caveat from TODO.md: the demo alert is already acknowledged, so the script probably took the idempotent ack path and did not exercise open to acknowledged or the 409 `severity_changed`.
+- Still NOT verified: that Render redeployed 19f1d75 (Events tab), a real-token ack on the live service, concurrency of ack against the evaluator, `-race`.
+- Next action: confirm the Render deploy and 00008 in its logs, then M6 prerequisites (owner installs Flutter, approves packages, app id, empty-state action).
+
+## m5b Neon check output seen (owner pasted, 2026-10-31)
+- Pasted output of scripts/neon-check.sh: queries POOLED, migrations DIRECT, boot 8s, goose "no migrations to run. current version: 8", 15 passed, 0 failed. Alert was already acknowledged, so the ack step took the idempotent path (open to acknowledged and the 409 are NOT exercised on Neon).
+- Inference, not observed: my local run applied nothing, so migration 00008 had already been applied to Neon before it. The only other process that migrates this database is the Render service, so Render most likely ran a build containing 00008 (19f1d75). Confirm in the Render Events tab.
+
+## Session end (2026-10-31, later)
+- Flutter 3.47.9 (stable, Dart 3.13.7) cloned to C:\src\flutter and added to the user PATH at the owner's request (observed: `flutter --version`, `flutter doctor`). Nothing is in the repo yet; no `mobile/` folder.
+- `flutter doctor`: Flutter OK. Android toolchain NOT ready: Android SDK 36 present, cmdline-tools missing, licenses not accepted. Chrome not found (optional, use web-server). Visual Studio incomplete (not needed). C: had 19.5 GB free afterwards.
+- Owner has an Android phone; USB debugging not yet enabled (unverified).
+- Neon check output seen: 15 of 15 passed, goose at version 8 (see the section above). Render redeploy of 19f1d75 inferred, not confirmed in the Events tab.
+- Next action: owner installs cmdline-tools in Android Studio SDK Manager, runs `flutter doctor --android-licenses`, enables USB debugging, pastes `flutter doctor`. Then answer the M6 owner decisions (package table, app id) and start Task 1. Local commits a673519 and 685a09c are NOT pushed.
+
+## M6 Flutter app, Tasks 1 to 3 (2026-11-02, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed: 5c3dd2e scaffold, 2b44906 tokens and theme, e6e34af fonts and Hard widgets, d864ae2 money, dates, API client. Verified 2026-11-02 on this machine: `flutter analyze` no issues, `flutter test` 75 passed. Mutation-checked: 4 of 5 (the fifth, dropping toUtc in parseApiDay, is an equivalent change).
+- Owner decisions: packages approved (supabase_flutter, flutter_secure_storage, fl_chart, http, flutter_riverpod), name Solvix, id com.example.solvix, CSV import deferred, design matches the prototype (splash, onboarding, login, dashboard are the reference pages; brand suggestion chip not ported; prototype folder untouched).
+- Android toolchain green; the owner's Redmi Note 14 Pro+ is detected by adb and flutter devices (observed). Nothing has been run on it yet.
+- NOT verified: fonts and the wght axis on a device; the `mobile` CI job (never run; flutter-action unpinned, no mobile/** path filter); anything against the live API from the app. Plan deviation: ApiClient returns Object? (see CHANGELOG).
+- Added scope not yet in the plan: splash, onboarding (copy must be reworded to avoid predict language; three onboard_* images to copy) and login ported from the prototype.
+- Next action: owner approves adding supabase_flutter, flutter_secure_storage, flutter_riverpod; verify supabase_flutter default session storage; Task 4 (sign-in and shell). Local docs commits a673519, 685a09c, d51aa03 are also unpushed.
+
+## M6 Flutter app, Task 4 and the intro screens (2026-11-02, later, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed (3e1572b to 7afbffd): sign-in and shell with secure session storage, prototype-style sign-in, splash, onboarding. Verified on this machine: `flutter analyze` clean, 148 tests pass. The app ran in Edge (`flutter run -d edge --dart-define-from-file=env.json`), where the owner looked at the splash and onboarding and gave feedback that is now built in.
+- Owner decisions: sign in only for now (no create account), biometric button present but disabled as a placeholder, splash waits for a tap, no phone-shaped frame, no brand chip, no pills, Skip is a button, the prototype's orbiting-coin and floating-cube ideas replace the blue frame, onboarding picture 3 replaced.
+- NOT verified: anything on the phone. The first Android build (Gradle 9.3.1 distribution) ran at about 35 KB/s on this network, the partial download was about 23 MB when measured, and the build was stopped. No APK exists. Also not verified: real sign-in against Supabase from the app (the owner has not confirmed it), the `flutter_secure_storage` path on Android, bundled fonts on a device, the `mobile` CI job (never run), animation feel (I only measured values in tests, I have not watched it), the tint blend while swiping, equal stage heights across slides with the real font (the test font is wider).
+- Not reproduced: the owner saw the splash go straight to login once. Stale preview windows from earlier runs were the likely cause; onboarding tests show the splash tap leads to onboarding on a first run.
+- Open: the login still has the prototype's phone-shaped panel (only onboarding was flattened); the splash and onboarding are not yet in the M6 plan document; onboarding copy and card text need owner sign-off; `com.example.solvix` must change before Play.
+- Next action: owner decides flatten login or go on to Task 5 (business selection and demo business). For the phone: get Gradle downloaded (faster network or hotspot; the partial file resumes) and run `flutter run --dart-define-from-file=env.json -d <device>` from `mobile/`. `mobile/env.json` is gitignored and holds the owner's Supabase key; never paste it into a file or chat.
+
+## M6 Task 5 done, login flattened, session end (2026-11-02, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed: Task 5 (business selection and demo bootstrap) and the flattened login (581a9aa and the Task 5 commit after it). Verified here: `flutter analyze` clean, 186 tests pass, three Task 5 mutations caught.
+- Owner direction: essentials first; the UI will be made presentable for users later (the owner was not impressed by the login look and said to come back to it). Do not spend time on visual polish until the owner reopens it.
+- NOT verified: anything on the phone (the Gradle download is still the blocker); a real sign-in and a real `GET /businesses` and `POST /demo/business` from the app against the live API (the app was only previewed in Edge and the owner has not confirmed sign-in); `flutter_secure_storage` on Android. Task 5 was tested against a fake API only.
+- NOT done before merge: the separate reviewer pass (hostile review and security pass) required by the standing rules; the `mobile` CI job has never run; nothing is pushed.
+- Next action: Task 6 (Home: cash position and alert banner), then 7 and 8. Before that, if the owner can: faster network for the Gradle download, then run the app on the Redmi and try a real sign-in with the test user and the demo business. Keep `mobile/env.json` out of chat and git.
+
+
+## M6 Task 6 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Built test-first: Home with the cash position card (latest balance, 90 day line chart with a spoken summary, empty state with the demo action, error with Retry) and the open-alert banner (server `summary` verbatim, tap switches to the Alerts tab). Added fl_chart (already owner-approved). Verified here: `flutter analyze` clean, 195 tests pass; one mutation (acknowledged alert shown as a banner) was caught.
+- NOT verified: anything on the phone (Gradle download still unfinished, about 70 MB of the distribution in the cache; the owner chose to finish the code first and build later); real API calls from the app; the shell wiring (banner tap to Alerts tab) has no test of its own; a failed alerts call hides the banner silently by design; the line chart was only seen in tests, not drawn on a screen.
+- Next action: Task 7 (cash flow and categories), Task 8 (forecast), then the phone build and a real sign-in, then the reviewer pass.
+
+## M6 Task 7 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Home now has the cash flow and category sections (see CHANGELOG). `flutter analyze` clean, 205 tests pass, two mutations caught. Owner direction: finish all screens working, then phone test, then rework every page's look.
+- NOT verified: phone, live API, the charts drawn on a real screen, the shell tap to the Alerts tab (no test). Gradle download still unfinished.
+- Next action: Task 8 (forecast screen), then alerts, transactions and settings screens, then the phone build, then the reviewer pass.
+
+## M6 Task 8 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Forecast screen built and wired into the Forecast tab (see CHANGELOG). `flutter analyze` clean, 215 tests pass, three mutations caught.
+- NOT verified: phone, live API, the band chart drawn on a screen, the viewer 403 against a real viewer token, the shell tabs (no shell test for Home banner tap or the Forecast tab). The 403 disable is learned only after a failed attempt, since the app does not know the user's role.
+- Next action: alerts, transactions and settings screens, then the phone build and a real sign-in, then the reviewer pass (Sonnet), then the rework of every page.
+
+## M6 alerts screen done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Alerts screen and the three shell tests built (see CHANGELOG). `flutter analyze` clean, 227 tests pass.
+- NOT verified: phone, live API, a real viewer token, acknowledge against the real server (409 `severity_changed` reads `error.code` only, not `details.alert`).
+- Next action: transactions screen, settings (business switcher, reserve), then the phone build and a real sign-in, the reviewer pass, then the rework.
+
+## M6 transactions screen done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Read-only Transactions tab built (see CHANGELOG). `flutter analyze` clean, 236 tests pass.
+- NOT verified: phone, live API (the `amount` field is assumed to be an integer in kobo, from Go source and earlier Neon output), a large list's scroll behaviour (the list is a plain ListView with all loaded rows built).
+- Next action: Settings (business switcher, reserve, sign out), then the phone build and a real sign-in, the reviewer pass (Sonnet), then the rework.
+
+## M6 settings done, all tabs built (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Settings tab built (see CHANGELOG); Home, Forecast, Alerts, Transactions and Settings all have screens. `flutter analyze` clean, 266 tests pass.
+- NOT verified: anything on the phone (Gradle download unfinished), any call against the live API from the app, owner/admin/viewer tokens, the reserve save against the real server.
+- Not built: create account, forgot password, CSV import, account filter, a way to create more businesses, the biometric button.
+- Next action (owner order): phone build and a real sign-in with the test user; the reviewer pass (separate Sonnet agent) over the m6-flutter-app branch; then the rework of every page; then push with the owner's go-ahead.
+
+## First live run in Edge (owner, 2026-11-03, observed by me from the run log and the owner's message)
+- The app ran in Edge against the live API (API_BASE_URL from env.json) with web security disabled for this test only, in a throwaway browser profile, because the Go API has no CORS support (preflight OPTIONS returned 404 with no Access-Control headers). The owner signed in and reported that "Try the demo business" worked. I did not see the screens; I read only the run log.
+- Found and fixed: the unmounted-ref error (see CHANGELOG). Other findings from the owner's walk are not yet reported; the owner will send a video of the pages.
+- NOT verified: the Forecast, Alerts, Transactions and Settings tabs against live data, 403 cases, the phone. A browser build still needs CORS on the API (not added; backend change that needs a deploy).
+
+## Owner's prototype video analysed (2026-11-03)
+- Owner sent a 2:36 silent screen recording of the AI Studio prototype and asked for the whole design to be implemented. I read 33 frames and wrote docs/design/prototype-video-walkthrough.md (screens, visual language, a table of what the real API can and cannot feed). Colours are sampled from compressed frames, approximate. The video did not show Home, splash, onboarding, login, the pages behind the More rows, or the Trajectory chart.
+- Much of the prototype has no backend (Simulate, Sparky AI, digest, push sentinel, invoices, factoring, root causes). Nothing was implemented yet; waiting on the owner's choice on those features and a go-ahead on the plan.
+
+## Prototype parity roadmap drafted (2026-11-03, awaiting owner review)
+- Owner chose to build ALL four prototype-only features for real: alert settings and push, Simulate, invoices and receivables, AI (Sparky chat and weekly digest). Draft roadmap: docs/superpowers/plans/2026-11-03-prototype-parity-roadmap.md (M7 design rework on real data, M8 alert settings and push, M9 scheduled items then Simulate, M10 invoices, M11 AI). Nothing built yet.
+- Flagged for the owner: push depends on the Render free tier sleeping the worker; push needs a Firebase project and a secret on Render; AI needs an LLM provider chosen after reading its data terms; factoring offers are not built (financial advice); the prototype's "98% Strategic Conviction" and invented root causes will not be shown.
+- Next action: owner reviews the roadmap and answers the three M7 questions (Home content, header identity, money labels), then I write the detailed M7 plan.
+
+## M7 started (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Owner answered yes to all three M7 questions (keep Home sections, business name and initial in the header, last week's actual in/out for the tiles) and said go ahead. Detailed plan written: docs/superpowers/plans/2026-11-03-m7-design-rework.md. Task 1 (tokens) done and tested.
+- NOT verified: the new colours against the real prototype beyond approximate frame sampling; nothing visual has been built yet.
+- Next action: Task 2 (shared soft-style widgets), then Task 3 (shell and tab bar).
+
+## M7 Task 2 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Shared soft-style widgets built and tested (see CHANGELOG). Not seen on a screen yet; they are only exercised in widget tests.
+- Next action: Task 3 (shell, yellow pill tab bar with alert badge, header card, floating Top button, Simulate placeholder).
+
+## M7 Task 3 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Shell, tab bar, header card, Top button, Simulate placeholder and a basic More built and tested (see CHANGELOG). 315 tests pass.
+- NOT verified: how it looks (never drawn on a screen, only widget tests), a phone, the live API with the new shell. The Edge window you have open still runs the old build.
+- Next action: Task 4 (Forecast tab: runway banner, KPI tiles, view bar, horizon card).
+
+## M7 Task 4 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Forecast tab rebuilt: runway banner, KPI tiles, horizon card with day card, markers and scrubber (see CHANGELOG). 340 tests pass.
+- NOT verified: how it looks (widget tests only), a phone, the live API, the scrubber's feel with real finger drags, tap-on-chart (not built). The page was only checked at 360 and 400 dp wide.
+- Next action: Task 5 (Trajectory/Calendar toggle and the calendar view).
+
+## M7 Task 5 done (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Trajectory/Calendar switch and the calendar built (see CHANGELOG). 370 tests pass.
+- NOT verified: how it looks, a phone, the live API, finger accuracy on 40 dp wide tiles.
+- Next action: Task 6 (Alerts tab: reserve sentinel card, filter, alert rows and detail sheet).
+
+## M7 Task 6 done, session end (2026-11-03, branch m6-flutter-app, NOT pushed or merged)
+- Alerts tab rebuilt (see CHANGELOG). 382 tests pass, `flutter analyze` clean.
+- M7 progress: Tasks 1 to 6 done (tokens, soft widgets, shell, Forecast tab, calendar, Alerts). Remaining: Task 7 (More menu), Task 8 (Home tab and polish), Task 9 (verification: Edge run, video comparison, Sonnet reviewer pass).
+- NOT verified: anything visual (widget tests only), the phone (Gradle download still unfinished), the new screens against the live API (the Edge window was started before M7 and was closed at session end), a real viewer or admin token. The plan, the walkthrough and the roadmap are in docs/superpowers/plans/ and docs/design/.
+- Next action: Task 7 (grouped More menu: business settings, transactions, sign out), then Task 8, then run the app in Edge again (same `--disable-web-security` throwaway profile, needs the owner's approval again) to look at the result with the owner. Nothing is pushed: local commits since the last push include all of M6 and M7.
+
+## M7 Task 7 done (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- More menu grouped: "Business settings" (opens Settings), Transactions, and a Sign out row in the alert colour. Test-first; `flutter analyze` clean, 383 tests pass. Mutation check of the sign-out row not run.
+- NOT verified: how it looks (widget tests only), phone, live API.
+- Next action: Task 8 (Home tab and polish), then Task 9 (Edge run with the owner, Sonnet reviewer pass).
+
+## M7 Task 8 part 1 done (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Home restyled (soft cards, chip banner), test-first. `flutter analyze` clean, 385 tests pass. No mutation check run.
+- NOT done from Task 8: the polish pass (loading, empty and error states in the new style, 375/768/1440 widths, reduced motion, keyboard focus) and the walkthrough re-read. NOT verified: how Home looks, a phone, the live API.
+- Next action: the polish pass, then Task 9.
+
+## M7 Task 8 part 2 done, partly (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Added: loading spinner label, and width tests for all five tabs at 375, 768, 1440 (no exception thrown; this does not prove it looks right, and 1440 is only stretched). 389 tests pass, analyze clean.
+- NOT done: restyling the loading and error views (still plain text and the hard Retry button), a keyboard focus audit, a reduced-motion check beyond what exists, and the walkthrough re-read for missed items. Not seen on a screen.
+- Next action: Task 9 (Edge run with the owner, mutation checks, Sonnet reviewer pass).
+
+## M7 Task 8 finished, Task 9 partly (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Polish done (see CHANGELOG). 393 tests pass, analyze clean. Mutation checks on runway, badge, shortfall, below-reserve and inflow rules ran; the badge cap survived and got a test.
+- Sonnet reviewer pass RAN (read-only, it ran nothing). Findings, none fixed yet: HIGH sign-out leaves cached providers (next user sees the previous user's data), stale forecast shown as current (banner and calendar), banner and calendar can disagree on breach; MEDIUM compact money understates negatives, "Inflow days" is really balance-rise days, "this week" and "All accounts" labels assume the last point is current, two different "lows", alert badge hides a failed alerts call, session expiry leaves a pushed page open, acknowledge catch is narrow and double-sendable, run id shown in the alert sheet; LOW calendar tiles under 48 dp, no Android back handling, weak findsWidgets tests. None verified by me yet.
+- Edge run started with the no-CORS flag and throwaway profile; owner has not reported back. NOT verified: how anything looks, the phone, the live API.
+- Next action: owner decides which reviewer findings to fix (recommended: sign-out cache, stale wording, negative compact money, Inflow days rename, badge on error, pushed pages on expiry); then push with the owner's go-ahead.
+
+## Video rebuild, steps 1 and 2 partly (2026-11-04, branch m6-flutter-app, NOT pushed or merged)
+- Owner was not happy; I re-watched the recording at 2 s sampling and corrected docs/design/prototype-video-walkthrough.md (section 8). The earlier claim that pages behind More were not in the video was wrong.
+- Done and committed, tests first: sign-out clears cached data and closes pushed pages; header shows the signed-in email; More rebuilt as "System & Data" with groups and a Back to More page frame; Transactions restyled with direction tiles; Provider connections page with Sync now; Team and permissions page (read only). 411 tests pass, analyze clean. Reviewer fixes done: findings 1 and 9 only.
+- NOT done: Sparky pills (no feature behind them), Pre-Shaped Visualizations page, Audit Log (no read route), Invoices, Digest, Executive Profile, Push Sentinel, currency chips; step 3 Forecast tab extras (day card chip, Today/Dip/End pills, calendar dots and legend, day detail card); step 4 Alerts extras; reviewer findings 2, 4, 5, 8. Nothing seen on a screen; Edge window may still be running.
+
+## Video rebuild update (2026-11-04, later; branch m6-flutter-app, NOT pushed or merged)
+- Added since the last note: Charts and Provider connections and Team pages under More; forecast arrows, calendar legend, honest labels; reviewer fixes 1, 2, 4, 5, 8, 9 done (see docs/SECURITY_LOG.md). 425 tests pass, analyze clean.
+- NOT done: pages with no backend (Invoices, Digest, Executive Profile, Push Sentinel, Audit Log, Simulate content, Sparky); calendar dots and day detail card with scheduled items (needs scheduled items, M9); Alerts Fix With AI and Alert Push buttons (no feature); remaining review findings listed in the security log. Nothing seen on a screen yet; Edge window may still be running (stop it, delete the solvix-edge-profile folder).
+
+## Home and More rebuilt from the new videos (2026-11-05, branch m6-flutter-app, NOT pushed or merged)
+- Done and committed (dff85ac, 834cbb0, a7c34f0, 41cfd48): Home, the More list and its pages and sheets, the header card, Executive Profile, Team page, Charts tabs. 456 tests pass, analyze clean. The owner confirmed the header and Executive Profile now match what they wanted. NOT verified: phone, the live API beyond the owner's Edge look, the reviewer pass (not run on any of today's code).
+- Owner decisions today: follow the videos back to back; buttons and fields the video shows but the app cannot back are shown and say they are not in the app yet (no fake data). The Sparky AI name will change later (the pill is a placeholder).
+- Still Coming soon: Audit Log (no read route), Invoices and Receivables (M10), Weekly Executive Digest (M11), Push Sentinel settings (M8). The owner rejected the first M8 plan; no M8 work started.
+- Not yet matched to a video: Provider Connections, Business Settings, Transactions, Audit Log, Invoices pages. Next action: the owner picks the next section to rebuild.
+- Edge testing: run `flutter run -d edge --web-port 5555 --dart-define-from-file=env.json` with the no-CORS flag and a throwaway profile; stop the dartvm process on port 5555 and close the Edge windows using solvix-edge-profile before relaunching. Stop it and delete the profile folder when done.
+
+## Forecast tab and calendar history (2026-11-05, branch m6-flutter-app, NOT pushed or merged)
+- Done: Forecast tab matched to the prototype video (df119ea) and the calendar month browser with the server change for any date range (21b2144 and the Flutter commit after it). 473 Flutter tests pass, analyze clean, Go charts tests pass (go build and go vet clean for the whole module). Mutation checks ran on the server span cap and the not after yesterday rule.
+- NOT verified: the new server route on Neon or Render (not deployed; the live app shows the forecast days and a "Past balances could not be loaded" note until the branch is merged and pushed), the query plan with years of data, a phone, the reviewer pass on any of today's code.
+- Decision pending: how to test live (push master and let Render deploy after CI, or run the API locally against Neon). Gmail tracking: nothing exists in the repo; it needs its own plan before code.
+- Next action: owner decides how to test the new route; then reviewer pass and push with the owner's go-ahead.
+

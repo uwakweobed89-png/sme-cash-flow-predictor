@@ -175,7 +175,7 @@ Test weaknesses to fix:
 
 ## From the M5 alerts re-review (2026-10-29)
 - [x] (2026-10-31, branch m5b-alert-ack, not merged) Acknowledge carries `expected_severity` and returns 409 `severity_changed`; reopen only above the acknowledged severity (plan: docs/superpowers/plans/2026-10-31-alert-ack-severity-and-sticky-ack.md)
-- [ ] m5b-alert-ack: reviewer pass, owner Neon check of migration 00008 (backfill of the acknowledged demo alert), then merge and push on the owner's go-ahead
+- [x] m5b-alert-ack: reviewer pass done, merged and pushed (19f1d75), owner Neon check 15 of 15 reported 2026-10-31 (00008 line in boot log not seen by me)
 - [ ] m5b reviewer (Sonnet, 2026-10-31, read-only, ran nothing): no blocking findings. Open: concurrency test for ack against EvaluateRun (hold the business lock in one tx, ack in another); `scripts/neon-check.sh` will likely hit the idempotent branch on Neon because the demo alert is already acknowledged (the backfill makes it so), so it does not exercise open to acknowledged or the 409; the script also depends on list order for `.[0]`; ack with an empty body or `{}` is now a 400 (breaking, no other known caller)
 - [ ] Resolve-boundary flapping (balance bouncing across the reserve opens a fresh alert each time) left out on purpose; revisit with real data
 - [ ] Concurrency tests: evaluator versus ack, evaluator versus evaluator, and the FOR NO KEY UPDATE lock
@@ -191,3 +191,93 @@ Test weaknesses to fix:
 - [ ] Measure Render cold start (no traffic for 15+ minutes, then run scripts/live-check.sh)
 - [ ] Verify Render's X-Forwarded-For behaviour before setting TRUST_PROXY=true
 - [ ] Boot-time cross-check that the verifier's issuer matches a token-free source (for example the JWKS or discovery document), so a wrong SUPABASE_URL fails at boot instead of rejecting every user
+
+## M6 setup (2026-10-31)
+- [x] Flutter SDK installed at C:\src\flutter (3.47.9)
+- [ ] Owner: Android cmdline-tools, `flutter doctor --android-licenses`, USB debugging on the phone, paste `flutter doctor`
+- [ ] Owner decisions: package table, Android app id and name, empty-state action, Task 2 token proposal
+- [ ] Confirm in the Render Events tab that 19f1d75 deployed
+- [ ] Push local docs commits (a673519, 685a09c) with the owner's go-ahead
+
+## M6 progress (2026-11-02)
+- [x] Tasks 1 to 3 (scaffold, tokens and theme, fonts and Hard widgets, money, dates, API client) on m6-flutter-app
+- [x] Owner decisions: packages, name Solvix, id com.example.solvix, CSV import deferred, prototype look
+- [ ] Add splash, onboarding and login tasks to the M6 plan; reword onboarding copy; copy the three onboard_* images
+- [ ] Task 4 onward (needs supabase_flutter, flutter_secure_storage, flutter_riverpod approval and a check of where supabase_flutter stores sessions)
+- [ ] mobile CI job: pin flutter-action to a SHA, add a mobile/** path filter, push the branch to see it run
+- [ ] Check how the bundled fonts and the wght axis render on the phone
+- [ ] Change application id from com.example.solvix before any Play release
+- [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
+
+## M6 progress (2026-11-02, later)
+- [x] Task 4 (sign-in and shell), splash, onboarding, sign-in look on m6-flutter-app
+- [ ] Owner: faster network or hotspot so Gradle finishes, then run the app on the Redmi and check fonts, secure session storage and a real sign-in
+- [ ] Owner: confirm sign-in works from the app (or send the error text); watch the splash and onboarding on the phone
+- [ ] Flatten the login's phone-shaped panel to match onboarding (owner has not decided)
+- [ ] Task 5 (business selection and demo business), then Tasks 6 to 8 per docs/superpowers/plans/2026-10-31-m6-flutter-app.md
+- [ ] Add splash, onboarding and login tasks to the M6 plan document
+- [ ] Owner sign-off on the onboarding copy and the splash card text
+- [ ] Mutation-check the splash coin no-squeeze test and the animation timing tests
+- [ ] Pin the mobile CI flutter-action to a SHA, add a mobile/** path filter, push the branch to see CI run
+- [ ] Push m6-flutter-app and the local docs commits with the owner's go-ahead
+
+## M6 after Task 5 (2026-11-02)
+- [x] Task 5 business selection and demo bootstrap; login flattened
+- [ ] Task 6 Home part 1 (cash position and alert banner), Task 7 Home part 2, Task 8 forecast screen, then alerts, transactions, settings
+- [ ] UI polish pass for users (deferred by the owner: onboarding, login and splash look), after the essentials work on a phone
+- [ ] Real-API check from the app: sign in, list businesses, create the demo business (needs the phone build or the Edge preview with the owner's test user)
+- [ ] Reviewer pass (separate agent, Sonnet not Opus) over the m6-flutter-app branch before any merge
+- [ ] Settings screen: a way to switch business (selection exists in memory only, no picker yet)
+
+## M6 after Task 6 (2026-11-03)
+- [x] Task 6 Home part 1 (cash position and alert banner)
+- [ ] Test the shell wiring: banner tap switches to the Alerts tab
+- [ ] Tasks 7 and 8, then the phone build (finish the Gradle download) and a real sign-in
+- [x] Task 7 Home part 2 (cash flow and categories), 2026-11-03
+- [x] Task 8 forecast screen, 2026-11-03
+- [ ] Alerts screen (list, acknowledge with expected_severity), transactions screen, settings (switch business, reserve), then phone build
+- [ ] Shell tests: Home banner tap opens Alerts, Forecast tab shows the forecast
+- [x] Alerts screen and shell tests, 2026-11-03
+- [ ] Transactions screen, settings (business switcher, reserve)
+- [x] Transactions screen (read only), 2026-11-03
+- [ ] Settings screen: business switcher, operating reserve (owner/admin only), sign out
+- [ ] Transactions: lazy list for long histories; filter by account
+- [x] Settings screen (business switcher, reserve, sign out), 2026-11-03; all five tabs built
+- [ ] Phone build and a real sign-in; reviewer pass (Sonnet) over m6-flutter-app; rework of every page; push
+- [ ] Tabs rebuild and refetch on every switch; decide whether to keep their state
+- [ ] Settings: add a business, rename a business
+- [x] Fix: ref used after unmount when leaving a screen during a save (5 sites), 2026-11-03
+- [ ] Owner video of the pages: review against the prototype and note rework items
+- [ ] CORS on the Go API only if a browser build is wanted (allow-list, deploy; needs the owner's go-ahead)
+- [x] Owner decision (2026-11-03): build all four prototype-only features for real (see the parity roadmap); factoring excluded pending your say
+- [ ] Owner reviews docs/superpowers/plans/2026-11-03-prototype-parity-roadmap.md and answers the three M7 questions
+- [ ] Plan and build the design rework from docs/design/prototype-video-walkthrough.md (nav, header card, KPI tiles, forecast horizon card, calendar matrix, alerts sentinel and detail sheet, More menu)
+- [x] M7 Task 1 tokens
+- [ ] M7 Tasks 2 to 9 (docs/superpowers/plans/2026-11-03-m7-design-rework.md)
+- [x] M7 Task 2 shared soft-style widgets
+- [x] M7 Task 3 shell, tab bar, header card, Top button
+- [x] M7 Task 4 Forecast tab (banner, KPI tiles, horizon card)
+- [ ] Forecast: tap the chart to pick a day (not built)
+- [x] M7 Task 5 calendar view
+- [ ] Check calendar tile width on a real phone (about 40 dp at 360 dp wide)
+- [x] M7 Task 6 Alerts tab
+- [ ] M7 Task 7 More menu, Task 8 Home and polish, Task 9 verification
+- [ ] Push m6-flutter-app (all of M6 and M7 so far is local) with the owner's go-ahead
+- [x] M7 Task 7 More menu (2026-11-04)
+- [x] M7 Task 8 part 1 Home restyle (2026-11-04)
+- [ ] M7 Task 8 part 2: polish pass (states, 375/768/1440, reduced motion, focus) and walkthrough re-read
+- [x] M7 Task 8 part 2 (partial): spinner label, width tests
+- [ ] Restyle loading and error views, keyboard focus audit, reduced motion check, walkthrough re-read
+- [x] M7 Task 8 polish: reduced motion for charts, splash keys, error view (2026-11-04)
+- [ ] M7 reviewer findings (Sonnet, 2026-11-04): fix HIGH 1 to 3 and MEDIUM 4 to 9 test-first, log in docs/SECURITY_LOG.md; LOW: calendar tile size, Android back (PopScope), audit findsWidgets tests, onboarding dots keyboard access
+- [ ] Business Settings row subtitle should show the reserve; stop the Edge process and delete the solvix-edge-profile folder when the owner is done
+- [x] Home, More, header card, Executive Profile, Team page and Charts tabs rebuilt from the 2026-11-05 videos (456 tests, committed)
+- [ ] Owner picks the next section to match to the videos (Provider Connections, Business Settings, Transactions, Audit Log, Invoices pages are not yet matched)
+- [ ] Reviewer pass (Sonnet, separate agent) over today's Home and More code before any merge
+- [ ] Rename the Sparky AI pill when the owner chooses the new name
+- [ ] Stop the Edge run and delete the solvix-edge-profile folder when the owner is done
+- [x] Forecast tab matched to the video; calendar month browser; cash-position from/to and first_day (2026-11-05)
+- [ ] Decide how to test the new cash-position range live (merge and push for a Render deploy, or run the API locally against Neon) and check the query plan with a few years of data
+- [ ] Calendar: scheduled-item dots and the Scheduled Payroll chip wait for M9 (scheduled items)
+- [ ] Plan Gmail transaction tracking before any code (Google sign-in permission, parsing, stored data, deletion, what the user sees); touches auth and personal data
+

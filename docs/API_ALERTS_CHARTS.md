@@ -57,9 +57,13 @@ Rate limit: 60 reads a minute per user (a burst of 20, then one a second), share
 | `no_forecast` | (forecast chart) No stored run exists for the horizon. |
 | `insufficient_history` | (accuracy chart) Fewer days of history than a backtest needs. |
 
-### `GET /charts/cash-position?days=90`
+### `GET /charts/cash-position?days=90` or `?from=2022-03-01&to=2022-03-31`
 
-`days`: whole number from 7 to 365, default 90. Response: `state`, `currency`, `points` (each `day`, `balance_kobo`, the end of day balance of all live accounts).
+Two ways to choose the window, never both (the server answers 400 `invalid_request` if they are mixed):
+- `days`: whole number from 7 to 365, default 90. The last `days` days ending yesterday UTC.
+- `from` and `to`: dates written `YYYY-MM-DD`, both required together. Every day from `from` to `to`, both included. `to` must not be after yesterday UTC, `from` must not be after `to` or before 2000-01-01, and the window covers at most 366 days. This is how a client reads any month or year of a business's history, however old.
+
+Response: `state`, `currency`, `points` (each `day`, `balance_kobo`, the end of day balance of all live accounts) and `first_day` (the date of the business's earliest transaction on a live account, or `null` when it has none, so a client knows how far back the history goes). A window that ends before the first transaction is `empty` but still names `first_day`. Days before the first transaction inside a window hold the opening balance.
 
 ### `GET /charts/cash-flow?period=week&periods=12`
 
