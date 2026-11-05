@@ -330,9 +330,12 @@ void main() {
 
       expect(find.text('Day 2 · 4 Nov 2026'), findsOneWidget);
       expect(inTile('day-card', '₦3,000.00'), findsOneWidget);
-      expect(inTile('day-card', 'Band ₦2,000.00 to ₦4,000.00'), findsOneWidget);
-      expect(inTile('day-card', '-₦1,500.00'), findsOneWidget);
-      expect(inTile('day-card', 'Below reserve'), findsOneWidget);
+      expect(
+        inTile('day-card', 'Confidence Band: ₦2,000.00 – ₦4,000.00'),
+        findsOneWidget,
+      );
+      expect(inTile('day-card', '-₦1,500.00 today'), findsOneWidget);
+      expect(inTile('day-card', 'Below Reserve'), findsOneWidget);
     });
 
     testWidgets('a day exactly at the reserve is not below it', (tester) async {
@@ -343,32 +346,21 @@ void main() {
         Backend(chart: chartJson(breach: null, reserve: 200000)),
       );
 
-      expect(inTile('day-card', 'Above reserve'), findsOneWidget);
+      expect(inTile('day-card', 'Safe Solvency'), findsOneWidget);
     });
 
-    testWidgets('the arrows step one day and stop at the ends', (tester) async {
+    testWidgets('the slider has no arrows, and the end marker is Day N', (
+      tester,
+    ) async {
       await pump(tester, Backend());
 
-      await tester.tap(find.text('Start (D1)'));
-      await tester.pump();
-      expect(
-        tester.widget<IconButton>(find.byKey(const Key('day-prev'))).onPressed,
-        isNull,
-      );
-
-      await tester.tap(find.byKey(const Key('day-next')));
-      await tester.pump();
-      expect(find.text('Day 2 · 4 Nov 2026'), findsOneWidget);
-
-      await tester.tap(find.text('End (D5)'));
-      await tester.pump();
-      expect(
-        tester.widget<IconButton>(find.byKey(const Key('day-next'))).onPressed,
-        isNull,
-      );
-      await tester.tap(find.byKey(const Key('day-prev')));
-      await tester.pump();
-      expect(find.text('Day 4 · 6 Nov 2026'), findsOneWidget);
+      expect(find.byKey(const Key('day-prev')), findsNothing);
+      expect(find.byKey(const Key('day-next')), findsNothing);
+      expect(find.text('End (D5)'), findsNothing);
+      expect(find.text('Day 5'), findsOneWidget);
+      expect(find.text('Day 1 (3 Nov 2026)'), findsOneWidget);
+      expect(find.text('Day 5 (7 Nov 2026)'), findsOneWidget);
+      expect(find.text('Scrub timeline to explore'), findsOneWidget);
     });
 
     testWidgets('the markers jump to the first, dip and last day', (
@@ -379,14 +371,14 @@ void main() {
       await tester.tap(find.text('Start (D1)'));
       await tester.pump();
       expect(find.text('Day 1 · 3 Nov 2026'), findsOneWidget);
-      expect(inTile('day-card', '-₦300.00'), findsOneWidget);
-      expect(inTile('day-card', 'Above reserve'), findsOneWidget);
+      expect(inTile('day-card', '-₦300.00 today'), findsOneWidget);
+      expect(inTile('day-card', 'Safe Solvency'), findsOneWidget);
 
-      await tester.tap(find.text('End (D5)'));
+      await tester.tap(find.text('Day 5'));
       await tester.pump();
       expect(find.text('Day 5 · 7 Nov 2026'), findsOneWidget);
       expect(inTile('day-card', '₦4,000.00'), findsOneWidget);
-      expect(inTile('day-card', '+₦900.00'), findsOneWidget);
+      expect(inTile('day-card', '+₦900.00 today'), findsOneWidget);
 
       await tester.tap(find.text('Dip (D2)'));
       await tester.pump();
@@ -404,10 +396,33 @@ void main() {
       expect(find.text('Day 5 · 7 Nov 2026'), findsOneWidget);
     });
 
-    testWidgets('the summary row names the lowest point', (tester) async {
+    testWidgets('the summary row names the window, the dip and the low', (
+      tester,
+    ) async {
       await pump(tester, Backend());
 
-      expect(find.textContaining('Lowest estimate ₦3,000.00'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('forecast-summary')))
+            .textSpan!
+            .toPlainText(),
+        '5 Days: captures Day 2 dip',
+      );
+      expect(find.text('Min:'), findsOneWidget);
+      expect(find.text('₦3k'), findsOneWidget);
+    });
+
+    testWidgets('History says forecast history is not in the app yet', (
+      tester,
+    ) async {
+      await pump(tester, Backend());
+
+      await tester.tap(find.byKey(const Key('forecast-history')));
+      await tester.pump();
+      expect(
+        find.text('Forecast history is not in the app yet.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with no forecast there is no day card or scrubber', (
