@@ -8,6 +8,8 @@ import 'package:solvix/features/business/business_providers.dart';
 import 'package:solvix/features/charts/charts_screen.dart';
 import 'package:solvix/features/connections/connections_screen.dart';
 import 'package:solvix/features/more/more_pages.dart';
+import 'package:solvix/features/more/more_sheets.dart';
+import 'package:solvix/features/more/sentinel_dialog.dart';
 import 'package:solvix/features/settings/settings_screen.dart';
 import 'package:solvix/features/team/team_screen.dart';
 import 'package:solvix/features/shell/shell_header.dart';
@@ -27,6 +29,7 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spacing = _tokens.spacing;
+    final email = ref.read(authRepositoryProvider).currentUserEmail;
     return ListView(
       padding: EdgeInsets.all(spacing.s2),
       children: [
@@ -67,7 +70,7 @@ class MoreScreen extends ConsumerWidget {
               _MoreRow(
                 icon: Icons.request_quote_outlined,
                 tint: _tokens.mintTint,
-                title: 'Invoices & receivables',
+                title: 'Invoices & Receivables',
                 subtitle: 'What customers owe and when it is due',
                 comingSoon: true,
                 onTap: () => _open(
@@ -85,8 +88,9 @@ class MoreScreen extends ConsumerWidget {
               _MoreRow(
                 icon: Icons.stacked_line_chart,
                 tint: _tokens.purpleTint,
-                title: 'Pre-shaped visualizations',
-                subtitle: 'Cash position, money in and out, and spending',
+                title: 'Pre-Shaped Visualizations',
+                tag: 'LANE 3',
+                subtitle: 'Forecast band, cash flow, categories, and accuracy metrics',
                 onTap: () => _open(
                   context,
                   (current) => ChartsScreen(business: current),
@@ -95,26 +99,16 @@ class MoreScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SectionLabel('AI & executive briefs'),
+        const SectionLabel('AI & executive briefs (Lane 2)'),
         SoftCard(
           padding: EdgeInsets.zero,
           child: _MoreRow(
             icon: Icons.auto_awesome_outlined,
             tint: _tokens.amberTint,
-            title: 'Weekly executive digest',
+            title: 'Weekly Executive Digest',
             subtitle: 'A written summary of the week and suggested moves',
             comingSoon: true,
-            onTap: () => _open(
-              context,
-              (current) => const ComingSoonScreen(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Weekly executive digest',
-                body:
-                    'The weekly digest is not in the app yet. It is planned '
-                    'as a short written summary of the week, built from your '
-                    'real numbers.',
-              ),
-            ),
+            onTap: () => showDigestSheet(context),
           ),
         ),
         const SectionLabel('Integrations & open banking'),
@@ -123,7 +117,7 @@ class MoreScreen extends ConsumerWidget {
           child: _MoreRow(
             icon: Icons.link,
             tint: _tokens.blueTint,
-            title: 'Provider connections',
+            title: 'Provider Connections',
             subtitle: 'Linked bank and accounting feeds, with Sync now',
             onTap: () => _open(
               context,
@@ -139,7 +133,7 @@ class MoreScreen extends ConsumerWidget {
               _MoreRow(
                 icon: Icons.settings_outlined,
                 tint: _tokens.blueTint,
-                title: 'Business settings',
+                title: 'Business Settings',
                 subtitle:
                     'Operating reserve floor (${formatNaira(business.operatingReserveKobo)}) and business switcher',
                 onTap: () => _open(
@@ -151,17 +145,21 @@ class MoreScreen extends ConsumerWidget {
               _MoreRow(
                 icon: Icons.group_outlined,
                 tint: _tokens.purpleTint,
-                title: 'Team & permissions',
-                subtitle: 'Who can see this business, and their roles',
-                onTap: () =>
-                    _open(context, (current) => TeamScreen(business: current)),
+                title: 'Team & Permissions',
+                subtitle: 'Who can see this business · Role matrix',
+                onTap: () => openFramedPage(
+                  context,
+                  business,
+                  (current) => TeamScreen(business: current),
+                  trailing: const InviteMemberButton(),
+                ),
               ),
               Divider(height: 1, color: _tokens.hairlineBorder),
               _MoreRow(
                 icon: Icons.shield_outlined,
                 tint: _tokens.amberTint,
-                title: 'Audit log',
-                subtitle: 'Security and financial events',
+                title: 'Audit Log',
+                subtitle: 'Append-only security & financial events',
                 comingSoon: true,
                 onTap: () => _open(
                   context,
@@ -185,36 +183,29 @@ class MoreScreen extends ConsumerWidget {
               _MoreRow(
                 icon: Icons.person_outline,
                 tint: _tokens.blueTint,
-                title: 'Executive profile',
-                subtitle: 'Who is signed in and which business is open',
-                onTap: () => _open(
+                title: 'Executive Profile',
+                subtitle: email ?? 'Signed in',
+                onTap: () => openFramedPage(
                   context,
+                  business,
                   (current) => ExecutiveProfileScreen(business: current),
+                  backLabel: null,
                 ),
               ),
               Divider(height: 1, color: _tokens.hairlineBorder),
               _MoreRow(
                 icon: Icons.notifications_none,
                 tint: _tokens.amberTint,
-                title: 'Push sentinel settings',
-                subtitle: 'Alerts on your phone when cash dips',
+                title: 'Push Sentinel Settings',
+                subtitle: 'Solvency breach thresholds',
                 comingSoon: true,
-                onTap: () => _open(
-                  context,
-                  (current) => const ComingSoonScreen(
-                    icon: Icons.notifications_none,
-                    title: 'Push sentinel settings',
-                    body:
-                        'Push alerts are not available yet. For now, open '
-                        'alerts show on Home and in the Alerts tab.',
-                  ),
-                ),
+                onTap: () => showSentinelDialog(context, business),
               ),
               Divider(height: 1, color: _tokens.hairlineBorder),
               _MoreRow(
                 icon: Icons.logout,
                 tint: _tokens.pinkTint,
-                title: 'Sign out',
+                title: 'Sign Out',
                 subtitle: 'End this session on this device',
                 color: _tokens.alertText,
                 onTap: () => ref.read(sessionProvider.notifier).signOut(),
@@ -237,7 +228,8 @@ void openFramedPage(
   BuildContext context,
   Business business,
   Widget Function(Business current) build, {
-  String backLabel = 'Back to More',
+  String? backLabel = 'Back to More',
+  Widget? trailing,
 }) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -257,13 +249,19 @@ void openFramedPage(
                     ),
                     child: ShellHeader(business: current),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: _tokens.spacing.s2),
-                      child: _BackPill(label: backLabel),
+                  if (backLabel != null)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: _tokens.spacing.s2,
+                      ),
+                      child: Row(
+                        children: [
+                          _BackPill(label: backLabel),
+                          const Spacer(),
+                          ?trailing,
+                        ],
+                      ),
                     ),
-                  ),
                   Expanded(child: build(current)),
                 ],
               );
@@ -325,12 +323,14 @@ class _MoreRow extends StatelessWidget {
     required this.onTap,
     required this.tint,
     this.comingSoon = false,
+    this.tag,
     this.color,
   });
 
   final IconData icon;
   final Color tint;
   final bool comingSoon;
+  final String? tag;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -375,6 +375,8 @@ class _MoreRow extends StatelessWidget {
                           color: color,
                         ),
                       ),
+                      if (tag != null)
+                        ToneChip(label: tag!, tone: ChipTone.purple),
                       if (comingSoon)
                         const ToneChip(
                           label: 'Coming soon',

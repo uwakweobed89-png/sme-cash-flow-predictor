@@ -64,12 +64,42 @@ void main() {
     expect(find.text('u-other-0002'), findsNothing);
   });
 
-  testWidgets('says the app cannot change roles or invite yet', (tester) async {
+  testWidgets('shows the Members & Roles card with the role matrix line', (
+    tester,
+  ) async {
     await pump(tester, FakeApiClient((call) async => [member('u1', 'owner')]));
+
+    expect(find.text('Members & Roles'), findsOneWidget);
+    expect(
+      find.text(
+        'Role-based authorization enforced by API matrix (Owner, Admin, '
+        'Accountant, Viewer)',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Invite Member says the app cannot invite or change roles yet', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(AppTokens.light),
+        home: const Scaffold(body: Center(child: InviteMemberButton())),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('invite-member')));
+    await tester.pumpAndSettle();
 
     expect(
       find.text('Inviting people and changing roles is not in the app yet.'),
       findsOneWidget,
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Inviting people and changing roles is not in the app yet.'),
+      findsNothing,
     );
   });
 

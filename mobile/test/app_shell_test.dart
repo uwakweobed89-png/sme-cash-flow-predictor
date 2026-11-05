@@ -37,6 +37,11 @@ Future<Object?> answer(RecordedCall call) async {
       ],
     };
   }
+  if (path == '/businesses/b1/members') {
+    return <Object?>[
+      <String, Object?>{'user_id': 'u1', 'role': 'owner'},
+    ];
+  }
   if (path == '/businesses/b1/connections') return <Object?>[];
   if (path == '/businesses/b1/transactions') {
     return <String, Object?>{
@@ -180,7 +185,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('Business settings'));
+    await tester.tap(find.text('Business Settings'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -215,7 +220,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpShell(tester);
     await openTab(tester, 'more');
-    await tester.tap(find.text('Provider connections'));
+    await tester.tap(find.text('Provider Connections'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -265,7 +270,7 @@ void main() {
     await openTab(tester, 'more');
 
     expect(find.text('ACCOUNT & PREFERENCES'), findsOneWidget);
-    await tester.tap(find.text('Sign out'));
+    await tester.tap(find.text('Sign Out'));
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
@@ -284,7 +289,7 @@ void main() {
       await tester.pump();
     }
 
-    expect(find.text('Business settings'), findsOneWidget);
+    expect(find.text('Business Settings'), findsOneWidget);
     expect(find.text('Transactions'), findsOneWidget);
   });
 
@@ -383,7 +388,7 @@ void main() {
     await openTab(tester, 'more');
     expect(find.text('Corner shop'), findsWidgets);
 
-    await tester.tap(find.text('Sign out'));
+    await tester.tap(find.text('Sign Out'));
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
@@ -438,20 +443,20 @@ void main() {
     const inOrder = [
       'FINANCIAL DATA',
       'Transactions',
-      'Invoices & receivables',
-      'Pre-shaped visualizations',
-      'AI & EXECUTIVE BRIEFS',
-      'Weekly executive digest',
+      'Invoices & Receivables',
+      'Pre-Shaped Visualizations',
+      'AI & EXECUTIVE BRIEFS (LANE 2)',
+      'Weekly Executive Digest',
       'INTEGRATIONS & OPEN BANKING',
-      'Provider connections',
+      'Provider Connections',
       'BUSINESS & GOVERNANCE',
-      'Business settings',
-      'Team & permissions',
-      'Audit log',
+      'Business Settings',
+      'Team & Permissions',
+      'Audit Log',
       'ACCOUNT & PREFERENCES',
-      'Executive profile',
-      'Push sentinel settings',
-      'Sign out',
+      'Executive Profile',
+      'Push Sentinel Settings',
+      'Sign Out',
     ];
     var previousY = -1.0;
     for (final label in inOrder) {
@@ -473,7 +478,7 @@ void main() {
     await openTab(tester, 'more');
 
     expect(find.text('Coming soon'), findsNWidgets(4));
-    await tester.tap(find.text('Audit log'));
+    await tester.tap(find.text('Audit Log'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -485,7 +490,7 @@ void main() {
     expect(find.text('Back to More'), findsOneWidget);
   });
 
-  testWidgets('Executive profile shows the signed-in email and business', (
+  testWidgets('Executive Profile follows the prototype page layout', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 2400);
@@ -493,13 +498,148 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpShell(tester);
     await openTab(tester, 'more');
-    await tester.tap(find.text('Executive profile'));
+    await tester.tap(find.text('Executive Profile'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(find.text('Signed in as'), findsOneWidget);
-    expect(find.text('Business'), findsOneWidget);
+    expect(find.text('Executive Profile'), findsOneWidget);
+    expect(find.text('Signing powers & legal registration'), findsOneWidget);
+    expect(find.byKey(const Key('profile-back')), findsOneWidget);
+    expect(find.text('Back to More'), findsNothing);
+    expect(find.text('EXECUTIVE IDENTITY'), findsOneWidget);
+    expect(find.text('COMPANY & ENTITY'), findsOneWidget);
+    expect(find.text('TAX & BANKING'), findsOneWidget);
+    expect(find.text('SECURITY & ACCESS'), findsOneWidget);
+    expect(find.text('Role: Owner'), findsOneWidget);
     expect(find.text('NGN'), findsOneWidget);
+    expect(find.text('Not in the app yet'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('profile-back')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('System & Data'), findsOneWidget);
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Finder inSheet(String text) => find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.text(text),
+  );
+
+  Future<void> tallMore(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+  }
+
+  testWidgets('tapping the header identity opens the profile sheet', (
+    tester,
+  ) async {
+    await tallMore(tester);
+    await tester.tap(find.byKey(const Key('header-profile')));
+    await settle(tester);
+
+    expect(find.text('Role & Authority:'), findsOneWidget);
+    expect(find.byKey(const Key('profile-sheet-role')), findsOneWidget);
+    expect(inSheet('Owner'), findsOneWidget);
+    expect(inSheet('Executive Profile'), findsOneWidget);
+    expect(inSheet('Notification Sentinel'), findsOneWidget);
+    expect(inSheet('Sign Out'), findsOneWidget);
+
+    await tester.tap(inSheet('Executive Profile'));
+    await settle(tester);
+    expect(find.text('Signing powers & legal registration'), findsOneWidget);
+  });
+
+  testWidgets('the profile sheet Sign Out ends the session', (tester) async {
+    await tallMore(tester);
+    await tester.tap(find.byKey(const Key('header-profile')));
+    await settle(tester);
+    await tester.tap(inSheet('Sign Out'));
+    await settle(tester);
+
+    expect(find.byKey(const Key('email-field')), findsOneWidget);
+  });
+
+  testWidgets('Push sentinel opens the three tab dialog and saves honestly', (
+    tester,
+  ) async {
+    await tallMore(tester);
+    await tester.tap(find.text('Push Sentinel Settings'));
+    await settle(tester);
+
+    expect(find.text('DANGER ZONE PUSH SENTINEL'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Lockscreen Preview'), findsOneWidget);
+    expect(find.text('History (0)'), findsOneWidget);
+    expect(find.text('Push permission: not available yet'), findsOneWidget);
+    expect(find.text('Danger Zone Push Alerts'), findsOneWidget);
+    expect(find.text('Notify When App is Minimized'), findsOneWidget);
+    expect(find.text('Notification Lead Time Window'), findsOneWidget);
+    expect(find.text('30 Days Out'), findsOneWidget);
+
+    await tester.tap(find.text('14 Days'));
+    await tester.pump();
+    expect(find.text('14 Days Out'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sentinel-save')));
+    await settle(tester);
+    expect(find.text('DANGER ZONE PUSH SENTINEL'), findsNothing);
+    expect(
+      find.textContaining('Push alerts are not active yet'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the sentinel preview and history never invent alerts', (
+    tester,
+  ) async {
+    await tallMore(tester);
+    await tester.tap(find.text('Push Sentinel Settings'));
+    await settle(tester);
+
+    await tester.tap(find.text('Lockscreen Preview'));
+    await tester.pump();
+    expect(find.textContaining('Nothing is sent'), findsOneWidget);
+    expect(find.text('Window: 30 days ahead'), findsOneWidget);
+
+    await tester.tap(find.text('History (0)'));
+    await tester.pump();
+    expect(find.byKey(const Key('sentinel-history-empty')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sentinel-cancel')));
+    await settle(tester);
+    expect(find.text('DANGER ZONE PUSH SENTINEL'), findsNothing);
+  });
+
+  testWidgets('Weekly Executive Digest opens a sheet with the button off', (
+    tester,
+  ) async {
+    await tallMore(tester);
+    await tester.tap(find.text('Weekly Executive Digest'));
+    await settle(tester);
+
+    expect(inSheet('Weekly Executive Digest'), findsOneWidget);
+    expect(find.byKey(const Key('digest-body')), findsOneWidget);
+    expect(find.text('Re-Generate Weekly Digest'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('digest-generate')))
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const Key('digest-close')));
+    await settle(tester);
+    expect(find.byKey(const Key('digest-body')), findsNothing);
   });
 }

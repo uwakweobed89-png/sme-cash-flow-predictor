@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/more/more_sheets.dart';
 import 'package:solvix/features/shell/count_badge.dart';
 import 'package:solvix/features/shell/shell_providers.dart';
 import 'package:solvix/shared/hard_widgets.dart';
@@ -32,51 +33,69 @@ class ShellHeader extends ConsumerWidget {
         size: HardShadowSize.panel,
         child: Row(
           children: [
-            _Initial(name: business.name),
-            SizedBox(width: spacing.s1),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    business.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 18,
-                    ),
-                  ),
-                  if (business.isDemo) ...[
-                    SizedBox(height: spacing.hairline),
-                    const ToneChip(label: 'Demo', tone: ChipTone.yellow),
-                  ],
-                  if (email != null && email.isNotEmpty) ...[
-                    SizedBox(height: spacing.hairline),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.verified_user_outlined,
-                          size: 14,
-                          color: _tokens.emerald,
-                        ),
-                        SizedBox(width: spacing.hairline),
-                        Expanded(
-                          child: Text(
-                            email,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _tokens.emerald,
-                              fontSize: _tokens.type.caption,
-                              fontWeight: FontWeight.w700,
+              child: Semantics(
+                button: true,
+                label: 'Profile',
+                child: InkWell(
+                  key: const Key('header-profile'),
+                  borderRadius: BorderRadius.circular(_tokens.radiusCard),
+                  onTap: () => showProfileSheet(context, business),
+                  child: Row(
+                    children: [
+                      _Initial(name: business.name),
+                      SizedBox(width: spacing.s1),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              business.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18,
+                              ),
                             ),
-                          ),
+                            if (business.isDemo) ...[
+                              SizedBox(height: spacing.hairline),
+                              const ToneChip(
+                                label: 'Demo',
+                                tone: ChipTone.yellow,
+                              ),
+                            ],
+                            if (email != null && email.isNotEmpty) ...[
+                              SizedBox(height: spacing.hairline),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.verified_user_outlined,
+                                    size: 14,
+                                    color: _tokens.emerald,
+                                  ),
+                                  SizedBox(width: spacing.hairline),
+                                  Expanded(
+                                    child: Text(
+                                      email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: _tokens.emerald,
+                                        fontSize: _tokens.type.caption,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ),
-                  ],
-                ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             SizedBox(width: spacing.s1),

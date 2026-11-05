@@ -102,36 +102,106 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       child: ListView(
         padding: EdgeInsets.all(spacing.s2),
         children: [
-          Text(
-            'Members & roles',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          SizedBox(height: spacing.hairline),
-          Text(
-            'Who can see this business, and what they can do',
-            style: TextStyle(color: _tokens.slate),
-          ),
-          SizedBox(height: spacing.s2),
-          AsyncView<List<TeamMember>>(
-            value: _members,
-            onRetry: _load,
-            ready: (rows) => Column(
+          SoftCard(
+            padding: EdgeInsets.all(spacing.s2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final row in rows) ...[
-                  _MemberRow(member: row, isSelf: row.userId == selfId),
-                  SizedBox(height: spacing.s1),
-                ],
+                Text(
+                  'Members & Roles',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: _tokens.type.title,
+                  ),
+                ),
+                SizedBox(height: spacing.hairline),
+                Text(
+                  'Role-based authorization enforced by API matrix (Owner, '
+                  'Admin, Accountant, Viewer)',
+                  style: TextStyle(
+                    color: _tokens.slate,
+                    fontSize: _tokens.type.bodySmall,
+                  ),
+                ),
+                SizedBox(height: spacing.s2),
+                AsyncView<List<TeamMember>>(
+                  value: _members,
+                  onRetry: _load,
+                  ready: (rows) => Column(
+                    children: [
+                      for (final row in rows) ...[
+                        _MemberRow(member: row, isSelf: row.userId == selfId),
+                        SizedBox(height: spacing.s1),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          SizedBox(height: spacing.s1),
-          Text(
-            'Inviting people and changing roles is not in the app yet.',
-            style: TextStyle(color: _tokens.slate, fontSize: 14),
-          ),
         ],
       ),
+    );
+  }
+}
+
+/// The blue Invite Member button next to the Back pill. Inviting people is
+/// not in the app yet, so it opens a short sheet that says so.
+class InviteMemberButton extends StatelessWidget {
+  const InviteMemberButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    return FilledButton.icon(
+      key: const Key('invite-member'),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        backgroundColor: _tokens.paper,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (sheetContext) => Padding(
+          padding: EdgeInsets.all(spacing.s3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Invite Member',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: _tokens.type.title,
+                ),
+              ),
+              SizedBox(height: spacing.s1),
+              Text(
+                'Inviting people and changing roles is not in the app yet.',
+                style: TextStyle(
+                  color: _tokens.slate,
+                  fontSize: _tokens.type.body,
+                ),
+              ),
+              SizedBox(height: spacing.s2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        backgroundColor: _tokens.sapphire,
+        foregroundColor: _tokens.card,
+      ),
+      icon: const Icon(Icons.add, size: 18),
+      label: const Text('Invite Member'),
     );
   }
 }
