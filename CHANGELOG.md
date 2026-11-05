@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-05 (Home, More and charts rebuilt from the owner's new videos; branch m6-flutter-app, not pushed or merged)
+- Home rebuilt from the video `Screen Recording 2026-11-05 142027`: business row, cash position card (balance, Safe or Below reserve, reserve floor, room above it), three quick actions (Run forecast, Simulate, Transactions), a 30 day forecast preview with legend-less chart, lowest point and reserve status, and the warning sentinel. Weekly flow and category charts moved off Home. Left out: Brief, Sparky card and floating pill, Upload Inv. (no feature behind them).
+- More rebuilt from the video `Screen Recording 2026-11-05 145808`: all 12 rows in the video's five groups with its Title Case names; rows with no server feature show Coming soon (Invoices, Digest, Audit Log, Push Sentinel). Weekly Executive Digest is a bottom sheet and Push Sentinel Settings a three tab dialog (Settings, Lockscreen Preview, History); both say push alerts and the digest are not available, and Save keeps choices for the visit only. Team and Permissions has the Members & Roles card and an Invite Member button that says inviting is not in the app yet.
+- Header card: avatar with a green dot, app chip, email, Telemetry line, Sparky AI pill (tap says not in the app yet; the name will change later), bell, gear; the identity area opens a profile sheet (email, role, Executive Profile, Notification Sentinel, Sign Out).
+- Executive Profile: the video's layout with Edit, download, camera, Upload Photo, Presets and delete buttons (each says it is not in the app yet) and every field; real values are the email, role (from GET members) and business name, the rest read Not set.
+- Charts page (Pre-Shaped Visualizations): new Forecast & band and Accuracy tabs (GET charts/forecast-accuracy; the server decides the verdict).
+- Shared forecast chart drawing moved to lib/features/forecast/forecast_line_data.dart. 456 tests pass, flutter analyze clean. Nothing seen on a phone; Edge run in progress.
+
 ## 2026-11-04 (video rebuild; branch m6-flutter-app, not pushed or merged)
 - More is now System & Data with groups, a Back to More frame, and pages: Transactions (direction tiles), Charts (cash position, money in and out, spending), Provider connections (Sync now), Team and permissions (read only), Business settings, Sign out. Header shows the signed-in email.
 - Forecast: previous and next day arrows, calendar legend, Rising days (was Inflow days), Start (D1) (was Today), stale forecast banner reads Runway not current.

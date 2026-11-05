@@ -271,3 +271,8 @@ Test weaknesses to fix:
 - [x] M7 Task 8 polish: reduced motion for charts, splash keys, error view (2026-11-04)
 - [ ] M7 reviewer findings (Sonnet, 2026-11-04): fix HIGH 1 to 3 and MEDIUM 4 to 9 test-first, log in docs/SECURITY_LOG.md; LOW: calendar tile size, Android back (PopScope), audit findsWidgets tests, onboarding dots keyboard access
 - [ ] Business Settings row subtitle should show the reserve; stop the Edge process and delete the solvix-edge-profile folder when the owner is done
+- [x] Home, More, header card, Executive Profile, Team page and Charts tabs rebuilt from the 2026-11-05 videos (456 tests, committed)
+- [ ] Owner picks the next section to match to the videos (Provider Connections, Business Settings, Transactions, Audit Log, Invoices pages are not yet matched)
+- [ ] Reviewer pass (Sonnet, separate agent) over today's Home and More code before any merge
+- [ ] Rename the Sparky AI pill when the owner chooses the new name
+- [ ] Stop the Edge run and delete the solvix-edge-profile folder when the owner is done
