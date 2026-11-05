@@ -99,7 +99,10 @@ Future<void> openTab(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('the banner on Home opens the Alerts tab', (tester) async {
+  testWidgets('the sentinel on Home opens the Alerts tab', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpShell(tester);
 
     await tester.tap(find.text(bannerText));
@@ -141,7 +144,12 @@ void main() {
     await pumpShell(tester);
     for (final key in ['home', 'forecast', 'simulate', 'alerts', 'more']) {
       await openTab(tester, key);
-      expect(find.text('Corner shop'), findsOneWidget, reason: key);
+      // Home also names the business in its own row under the header.
+      expect(
+        find.text('Corner shop'),
+        key == 'home' ? findsNWidgets(2) : findsOneWidget,
+        reason: key,
+      );
     }
   });
 
@@ -266,6 +274,9 @@ void main() {
   });
 
   testWidgets('the gear in the header opens More', (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpShell(tester);
 
     await tester.tap(find.byKey(const Key('header-gear')));
@@ -295,7 +306,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('top-button')), findsNothing);
-    expect(find.text('Corner shop'), findsOneWidget);
+    expect(find.text('Corner shop'), findsWidgets);
   });
 
   for (final width in [375.0, 768.0, 1440.0]) {
@@ -413,5 +424,82 @@ void main() {
 
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(find.text('Shell test purchase'), findsNothing);
+  });
+
+  testWidgets('More lists every row of the prototype in its group order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+
+    const inOrder = [
+      'FINANCIAL DATA',
+      'Transactions',
+      'Invoices & receivables',
+      'Pre-shaped visualizations',
+      'AI & EXECUTIVE BRIEFS',
+      'Weekly executive digest',
+      'INTEGRATIONS & OPEN BANKING',
+      'Provider connections',
+      'BUSINESS & GOVERNANCE',
+      'Business settings',
+      'Team & permissions',
+      'Audit log',
+      'ACCOUNT & PREFERENCES',
+      'Executive profile',
+      'Push sentinel settings',
+      'Sign out',
+    ];
+    var previousY = -1.0;
+    for (final label in inOrder) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget, reason: label);
+      final y = tester.getTopLeft(finder).dy;
+      expect(y, greaterThan(previousY), reason: label);
+      previousY = y;
+    }
+  });
+
+  testWidgets('rows with no feature behind them say Coming soon, no data', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+
+    expect(find.text('Coming soon'), findsNWidgets(4));
+    await tester.tap(find.text('Audit log'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Coming soon'), findsOneWidget);
+    expect(
+      find.textContaining('does not offer a way to read it'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to More'), findsOneWidget);
+  });
+
+  testWidgets('Executive profile shows the signed-in email and business', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+    await openTab(tester, 'more');
+    await tester.tap(find.text('Executive profile'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Signed in as'), findsOneWidget);
+    expect(find.text('Business'), findsOneWidget);
+    expect(find.text('NGN'), findsOneWidget);
   });
 }

@@ -8,14 +8,8 @@ import 'package:solvix/core/theme/theme.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/business/business.dart';
-import 'package:solvix/features/home/cash_flow_section.dart';
-import 'package:solvix/features/home/cash_position_card.dart';
-import 'package:solvix/features/home/categories_section.dart';
 import 'package:solvix/features/home/home_screen.dart';
 import 'package:solvix/shared/chart_summary.dart';
-import 'package:solvix/shared/hard_widgets.dart';
-import 'package:solvix/shared/soft_card.dart';
-import 'package:solvix/shared/tone_chip.dart';
 
 import '../../fake_api_client.dart';
 import '../../fake_auth_repository.dart';
@@ -24,7 +18,7 @@ const Business shop = Business(
   id: 'b1',
   name: 'Corner shop',
   currency: 'NGN',
-  operatingReserveKobo: 0,
+  operatingReserveKobo: 50000,
   isDemo: false,
 );
 
@@ -44,6 +38,37 @@ Json emptyPosition() => <String, Object?>{
   'points': <Object?>[],
 };
 
+Json forecastJson({
+  String state = 'ok',
+  int staleDays = 0,
+  String? breach,
+}) => <String, Object?>{
+  'state': state,
+  'stale_days': staleDays,
+  'reserve_kobo': 50000,
+  'first_breach_day': breach,
+  'actual': <Object?>[
+    <String, Object?>{'day': '2026-11-01', 'balance_kobo': 120000},
+    <String, Object?>{'day': '2026-11-02', 'balance_kobo': 120050},
+  ],
+  'forecast': state == 'ok'
+      ? <Object?>[
+          <String, Object?>{
+            'day': '2026-11-03',
+            'lower_kobo': 90000,
+            'median_kobo': 110000,
+            'upper_kobo': 130000,
+          },
+          <String, Object?>{
+            'day': '2026-11-04',
+            'lower_kobo': 60000,
+            'median_kobo': 80000,
+            'upper_kobo': 100000,
+          },
+        ]
+      : <Object?>[],
+};
+
 Json alertJson(String status, {String summary = 'Low cash soon.'}) =>
     <String, Object?>{
       'id': 'a1',
@@ -55,11 +80,13 @@ Json alertJson(String status, {String summary = 'Low cash soon.'}) =>
     };
 
 class Backend {
-  Backend({Object? position, List<Json>? alerts})
+  Backend({Object? position, List<Json>? alerts, Object? forecast})
     : position = position ?? okPosition(),
-      alerts = alerts ?? <Json>[];
+      alerts = alerts ?? <Json>[],
+      forecast = forecast ?? forecastJson();
 
   Object? position;
+  Object? forecast;
   List<Json> alerts;
   Object? alertsError;
   int positionCalls = 0;
@@ -72,29 +99,16 @@ class Backend {
       if (value is Exception) throw value;
       return value;
     }
+    if (call.method == 'GET' &&
+        call.path == '/businesses/b1/charts/forecast') {
+      final value = forecast;
+      if (value is Exception) throw value;
+      return value;
+    }
     if (call.method == 'GET' && call.path == '/businesses/b1/alerts') {
       final error = alertsError;
       if (error is Exception) throw error;
       return <String, Object?>{'alerts': alerts};
-    }
-    if (call.method == 'GET' &&
-        call.path == '/businesses/b1/charts/cash-flow') {
-      return <String, Object?>{
-        'state': 'empty',
-        'currency': 'NGN',
-        'period': 'week',
-        'periods': <Object?>[],
-      };
-    }
-    if (call.method == 'GET' &&
-        call.path == '/businesses/b1/charts/categories') {
-      return <String, Object?>{
-        'state': 'empty',
-        'currency': 'NGN',
-        'direction': 'out',
-        'days': 30,
-        'items': <Object?>[],
-      };
     }
     if (call.method == 'POST' && call.path == '/demo/business') {
       return <String, Object?>{
@@ -117,6 +131,9 @@ Future<void> pumpHome(
   Backend backend, {
   VoidCallback? onOpenAlerts,
 }) async {
+  tester.view.physicalSize = const Size(400, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -138,28 +155,107 @@ Future<void> pumpHome(
 }
 
 void main() {
-  testWidgets('ok shows the latest balance and a labelled line chart', (
+  testWidgets('shows the latest balance, reserve floor and room above it', (
+    tester,
+  ) async {
+    await pumpHome(tester, Backend());
+
+    expect(find.text(formatNaira(120050)), findsOneWidget);
+    expect(find.text('CASH POSITION'), findsOneWidget);
+    expect(find.text('Safe reserve'), findsOneWidget);
+    expect(find.text(formatNaira(50000)), findsOneWidget);
+    expect(find.text('+${formatNaira(70050)}'), findsOneWidget);
+  });
+
+  testWidgets('a balance under the reserve says Below reserve', (
+    tester,
+  ) async {
+    final backend = Backend(
+      position: <String, Object?>{
+        'state': 'ok',
+        'currency': 'NGN',
+        'points': <Object?>[
+          <String, Object?>{'day': '2026-11-02', 'balance_kobo': 20000},
+        ],
+      },
+    );
+    await pumpHome(tester, backend);
+
+    expect(find.text('Below reserve'), findsOneWidget);
+    expect(find.text('Safe reserve'), findsNothing);
+    expect(find.text('-${formatNaira(30000)}'), findsOneWidget);
+  });
+
+  testWidgets('the business row shows its name and currency', (tester) async {
+    await pumpHome(tester, Backend());
+
+    expect(find.text('Corner shop'), findsWidgets);
+    expect(find.text('Currency NGN'), findsOneWidget);
+    expect(find.text('Demo'), findsNothing);
+  });
+
+  testWidgets('has the three quick actions and no invoice upload', (
+    tester,
+  ) async {
+    await pumpHome(tester, Backend());
+
+    expect(find.text('Run forecast'), findsOneWidget);
+    expect(find.text('Simulate'), findsOneWidget);
+    expect(find.text('Transactions'), findsOneWidget);
+    expect(find.text('Upload Inv.'), findsNothing);
+  });
+
+  testWidgets('the trajectory preview shows a labelled chart and its low', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final backend = Backend();
-    await pumpHome(tester, backend);
+    await pumpHome(tester, Backend());
 
-    expect(find.text(formatNaira(120050)), findsOneWidget);
-    expect(find.byType(LineChart), findsOneWidget);
-    const expected =
-        'Cash balance over time. Latest balance ₦1,200.50 on 2 Nov 2026, '
-        'from 5 Aug 2026 to 2 Nov 2026.';
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == expected,
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('30-day trajectory preview'), findsOneWidget);
+    expect(find.byKey(const Key('home-trajectory-chart')), findsOneWidget);
+    expect(find.text('Experimental'), findsOneWidget);
+    expect(find.textContaining(formatNaira(80000)), findsWidgets);
+    expect(find.text('Above reserve for 30 days'), findsOneWidget);
     handle.dispose();
   });
 
-  testWidgets('asks for 90 days of the selected business and its alerts', (
+  testWidgets('a forecast breach is named, not promised', (tester) async {
+    final backend = Backend(forecast: forecastJson(breach: '2026-11-04'));
+    await pumpHome(tester, backend);
+
+    expect(find.text('Below reserve on 4 Nov 2026'), findsOneWidget);
+    expect(find.text('Above reserve for 30 days'), findsNothing);
+  });
+
+  testWidgets('an old forecast is not called current', (tester) async {
+    final backend = Backend(forecast: forecastJson(staleDays: 3));
+    await pumpHome(tester, backend);
+
+    expect(find.text('Forecast is 3 days old'), findsOneWidget);
+    expect(find.text('Above reserve for 30 days'), findsNothing);
+  });
+
+  testWidgets('no forecast invites the Forecast tab', (tester) async {
+    final backend = Backend(forecast: forecastJson(state: 'no_forecast'));
+    await pumpHome(tester, backend);
+
+    expect(
+      find.text('No forecast yet. Open Forecast to create one.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed forecast shows Retry and keeps the rest', (
+    tester,
+  ) async {
+    final backend = Backend(forecast: const NetworkException());
+    await pumpHome(tester, backend);
+
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text(formatNaira(120050)), findsOneWidget);
+  });
+
+  testWidgets('asks for 30 days of forecast and 90 of cash position', (
     tester,
   ) async {
     final backend = Backend();
@@ -169,10 +265,10 @@ void main() {
       (call) => call.path.endsWith('/charts/cash-position'),
     );
     expect(position.query, <String, String>{'days': '90'});
-    expect(
-      backend.api.calls.any((call) => call.path == '/businesses/b1/alerts'),
-      isTrue,
+    final forecast = backend.api.calls.firstWhere(
+      (call) => call.path.endsWith('/charts/forecast'),
     );
+    expect(forecast.query, <String, String>{'horizon_days': '30'});
   });
 
   testWidgets('empty state invites the demo business and creates it', (
@@ -182,7 +278,6 @@ void main() {
     await pumpHome(tester, backend);
 
     expect(find.text('No transactions yet'), findsOneWidget);
-    expect(find.byType(LineChart), findsNothing);
     await tester.tap(find.text('Try the demo business'));
     await tester.pump();
     await tester.pump();
@@ -217,9 +312,7 @@ void main() {
     expect(find.text(formatNaira(120050)), findsOneWidget);
   });
 
-  testWidgets('an unknown state or a malformed point is an error', (
-    tester,
-  ) async {
+  testWidgets('a malformed point is an error', (tester) async {
     final backend = Backend(
       position: <String, Object?>{
         'state': 'ok',
@@ -232,10 +325,9 @@ void main() {
     await pumpHome(tester, backend);
 
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.byType(LineChart), findsNothing);
   });
 
-  testWidgets('an open alert shows its summary verbatim and opens Alerts', (
+  testWidgets('the sentinel counts open alerts and opens Alerts', (
     tester,
   ) async {
     var opened = 0;
@@ -249,55 +341,48 @@ void main() {
     );
     await pumpHome(tester, backend, onOpenAlerts: () => opened++);
 
-    final banner = find.text(
+    expect(find.text('Active warning sentinel'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('sentinel-count')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    final row = find.text(
       'Your balance could fall below your reserve on 3 Nov 2026.',
     );
-    expect(banner, findsOneWidget);
-    await tester.tap(banner);
-    expect(opened, 1);
-  });
-
-  testWidgets('the alert banner is a soft row with a severity chip', (
-    tester,
-  ) async {
-    final backend = Backend(alerts: [alertJson('open')]);
-    await pumpHome(tester, backend);
-
+    expect(row, findsOneWidget);
     expect(find.text('Critical'), findsOneWidget);
-    expect(find.byType(ToneChip), findsOneWidget);
+    await tester.tap(row);
+    await tester.tap(find.text('All alerts'));
+    expect(opened, 2);
   });
 
-  testWidgets('Home sections use the soft surface, not the hard one', (
+  testWidgets('no open alerts says so, and acknowledged ones are not open', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(400, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final backend = Backend(alerts: [alertJson('open')]);
+    await pumpHome(tester, Backend(alerts: [alertJson('acknowledged')]));
+
+    expect(find.byKey(const Key('sentinel-empty')), findsOneWidget);
+    expect(find.text('Low cash soon.'), findsNothing);
+  });
+
+  testWidgets('a failed alerts call says so and keeps the balance', (
+    tester,
+  ) async {
+    final backend = Backend()..alertsError = const NetworkException();
     await pumpHome(tester, backend);
 
-    for (final section in [
-      CashPositionCard,
-      CashFlowSection,
-      CategoriesSection,
-    ]) {
-      expect(
-        find.descendant(
-          of: find.byType(section),
-          matching: find.byType(SoftCard),
-        ),
-        findsOneWidget,
-        reason: '$section',
-      );
-      expect(
-        find.descendant(
-          of: find.byType(section),
-          matching: find.byType(HardCard),
-        ),
-        findsNothing,
-        reason: '$section',
-      );
-    }
+    expect(find.byKey(const Key('sentinel-error')), findsOneWidget);
+    expect(find.byKey(const Key('sentinel-count')), findsNothing);
+    expect(find.text(formatNaira(120050)), findsOneWidget);
+  });
+
+  testWidgets('Home has no weekly flow or category charts', (tester) async {
+    await pumpHome(tester, Backend());
+
+    expect(find.byType(BarChart), findsNothing);
   });
 
   testWidgets('reduced motion turns the chart animation off', (tester) async {
@@ -319,22 +404,6 @@ void main() {
       tester.widget<LineChart>(find.byType(LineChart)).duration,
       isNot(Duration.zero),
     );
-  });
-
-  testWidgets('an acknowledged alert shows no banner', (tester) async {
-    final backend = Backend(alerts: [alertJson('acknowledged')]);
-    await pumpHome(tester, backend);
-
-    expect(find.text('Low cash soon.'), findsNothing);
-  });
-
-  testWidgets('a failed alerts call leaves the balance on screen', (
-    tester,
-  ) async {
-    final backend = Backend()..alertsError = const NetworkException();
-    await pumpHome(tester, backend);
-
-    expect(find.text(formatNaira(120050)), findsOneWidget);
   });
 
   test('plotValue converts kobo to a double only for plotting', () {

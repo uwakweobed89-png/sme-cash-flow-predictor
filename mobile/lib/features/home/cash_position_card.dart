@@ -34,7 +34,7 @@ class CashPositionCard extends ConsumerWidget {
         value: position,
         onRetry: () => ref.invalidate(cashPositionProvider(business.id)),
         isEmpty: (data) => data.isEmpty,
-        empty: const _EmptyPosition(),
+        empty: const EmptyCashPosition(),
         ready: (data) => _PositionChart(position: data),
       ),
     );
@@ -128,14 +128,15 @@ class _PositionChart extends StatelessWidget {
   }
 }
 
-class _EmptyPosition extends ConsumerStatefulWidget {
-  const _EmptyPosition();
+/// The invitation shown when a business has no transactions yet.
+class EmptyCashPosition extends ConsumerStatefulWidget {
+  const EmptyCashPosition({super.key});
 
   @override
-  ConsumerState<_EmptyPosition> createState() => _EmptyPositionState();
+  ConsumerState<EmptyCashPosition> createState() => _EmptyCashPositionState();
 }
 
-class _EmptyPositionState extends ConsumerState<_EmptyPosition> {
+class _EmptyCashPositionState extends ConsumerState<EmptyCashPosition> {
   bool _busy = false;
   String? _error;
 
