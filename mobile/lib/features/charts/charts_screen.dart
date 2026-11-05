@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/business/business.dart';
+import 'package:solvix/features/charts/accuracy_panel.dart';
+import 'package:solvix/features/charts/forecast_band_panel.dart';
 import 'package:solvix/features/home/cash_flow_section.dart';
 import 'package:solvix/features/home/cash_position_card.dart';
 import 'package:solvix/features/home/categories_section.dart';
@@ -9,17 +11,19 @@ import 'package:solvix/shared/soft_card.dart';
 const AppTokens _tokens = AppTokens.light;
 
 enum _ChartTab {
+  band('Forecast & band'),
   position('Cash position'),
   flow('Money in and out'),
-  spending('Spending');
+  spending('Spending'),
+  accuracy('Accuracy');
 
   const _ChartTab(this.label);
 
   final String label;
 }
 
-/// The charts the server draws from stored data, one tab each. The forecast
-/// chart lives on the Forecast tab.
+/// The charts the server draws from stored data, one tab each. The full
+/// forecast screen lives on the Forecast tab.
 class ChartsScreen extends StatefulWidget {
   const ChartsScreen({required this.business, super.key});
 
@@ -30,7 +34,7 @@ class ChartsScreen extends StatefulWidget {
 }
 
 class _ChartsScreenState extends State<ChartsScreen> {
-  _ChartTab _tab = _ChartTab.position;
+  _ChartTab _tab = _ChartTab.band;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +43,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
       padding: EdgeInsets.all(spacing.s2),
       children: [
         Text(
-          'Charts',
+          'Pre-shaped visualizations',
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(fontWeight: FontWeight.w900),
         ),
@@ -52,11 +56,12 @@ class _ChartsScreenState extends State<ChartsScreen> {
         SoftCard(
           padding: EdgeInsets.all(spacing.hairline),
           fill: _tokens.blueTint,
-          child: Row(
-            children: [
-              for (final tab in _ChartTab.values)
-                Expanded(
-                  child: Semantics(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final tab in _ChartTab.values)
+                  Semantics(
                     button: true,
                     selected: tab == _tab,
                     label: tab.label,
@@ -73,13 +78,17 @@ class _ChartsScreenState extends State<ChartsScreen> {
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(spacing.s1),
                           ),
-                          child: Center(
-                            child: Text(
-                              tab.label,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: spacing.s2,
+                            ),
+                            child: Center(
+                              child: Text(
+                                tab.label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           ),
@@ -87,15 +96,17 @@ class _ChartsScreenState extends State<ChartsScreen> {
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         SizedBox(height: spacing.s2),
         switch (_tab) {
+          _ChartTab.band => ForecastBandPanel(business: widget.business),
           _ChartTab.position => CashPositionCard(business: widget.business),
           _ChartTab.flow => CashFlowSection(business: widget.business),
           _ChartTab.spending => CategoriesSection(business: widget.business),
+          _ChartTab.accuracy => AccuracyPanel(business: widget.business),
         },
       ],
     );
