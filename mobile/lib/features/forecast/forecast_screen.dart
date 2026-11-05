@@ -10,6 +10,7 @@ import 'package:solvix/features/business/business.dart';
 import 'package:solvix/features/forecast/calendar_view.dart';
 import 'package:solvix/features/forecast/day_explorer.dart';
 import 'package:solvix/features/forecast/experimental_badge.dart';
+import 'package:solvix/features/forecast/forecast_actions.dart';
 import 'package:solvix/features/forecast/forecast_math.dart';
 import 'package:solvix/features/forecast/forecast_models.dart';
 import 'package:solvix/features/forecast/forecast_providers.dart';
@@ -64,19 +65,6 @@ class ForecastScreen extends ConsumerWidget {
         padding: EdgeInsets.all(spacing.s2),
         children: [
           ShellHeader(business: business),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Forecast',
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-              ),
-              const ExperimentalBadge(),
-            ],
-          ),
-          SizedBox(height: spacing.s2),
           if (chart.value case final data?) ...[
             RunwayBanner(chart: data, horizon: horizon),
             SizedBox(height: spacing.s2),
@@ -87,47 +75,119 @@ class ForecastScreen extends ConsumerWidget {
             selected: view,
             onSelected: (next) =>
                 ref.read(forecastViewProvider.notifier).select(next),
+            trailing: [
+              const AddEntryButton(),
+              BriefButton(business: business),
+            ],
           ),
           SizedBox(height: spacing.s2),
-          HardCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Forecast horizon',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                Text(
-                  'Choose how far ahead to look',
-                  style: TextStyle(color: _tokens.slate, fontSize: 14),
-                ),
-                SizedBox(height: spacing.s1),
-                HorizonSelector(
-                  selected: horizon,
-                  onSelected: (days) =>
-                      ref.read(forecastHorizonProvider.notifier).select(days),
-                ),
-                SizedBox(height: spacing.s2),
-                AsyncView<ForecastChart>(
-                  value: chart,
-                  onRetry: () => ref.invalidate(forecastChartProvider(key)),
-                  ready: (data) => data.hasForecast
-                      ? view == ForecastView.calendar
-                            ? CalendarView(chart: data)
-                            : _ForecastBody(
-                                business: business,
-                                horizon: horizon,
-                                chart: data,
-                              )
-                      : _NoForecast(business: business, horizon: horizon),
-                ),
-              ],
+          if (view == ForecastView.calendar)
+            AsyncView<ForecastChart>(
+              value: chart,
+              onRetry: () => ref.invalidate(forecastChartProvider(key)),
+              ready: (data) => data.hasForecast
+                  ? CalendarView(chart: data)
+                  : HardCard(
+                      child: _NoForecast(business: business, horizon: horizon),
+                    ),
+            )
+          else
+            HardCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _HorizonHeader(
+                    selected: horizon,
+                    onSelected: (days) =>
+                        ref.read(forecastHorizonProvider.notifier).select(days),
+                  ),
+                  SizedBox(height: spacing.s2),
+                  AsyncView<ForecastChart>(
+                    value: chart,
+                    onRetry: () => ref.invalidate(forecastChartProvider(key)),
+                    ready: (data) => data.hasForecast
+                        ? _ForecastBody(
+                            business: business,
+                            horizon: horizon,
+                            chart: data,
+                          )
+                        : _NoForecast(business: business, horizon: horizon),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
+    );
+  }
+}
+
+/// FORECAST HORIZON with the Experimental label where the prototype has its
+/// yellow chip, the planning-window line and the horizon switch (beside the
+/// title on a wide screen, below it on a narrow one).
+class _HorizonHeader extends StatelessWidget {
+  const _HorizonHeader({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  static const double _sideBySideWidth = 420;
+  static const double _selectorWidth = 200;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: spacing.s1,
+          runSpacing: spacing.hairline,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'FORECAST HORIZON',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: _tokens.type.bodySmall,
+              ),
+            ),
+            const ExperimentalBadge(),
+          ],
+        ),
+        SizedBox(height: spacing.hairline),
+        Text(
+          'Select your planning window to project runway',
+          style: TextStyle(color: _tokens.slate, fontSize: 14),
+        ),
+      ],
+    );
+    final selector = HorizonSelector(
+      selected: selected,
+      onSelected: onSelected,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= _sideBySideWidth) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: title),
+              SizedBox(width: spacing.s1),
+              SizedBox(width: _selectorWidth, child: selector),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title,
+            SizedBox(height: spacing.s1),
+            selector,
+          ],
+        );
+      },
     );
   }
 }

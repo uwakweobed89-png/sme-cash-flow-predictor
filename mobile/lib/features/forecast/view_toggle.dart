@@ -6,42 +6,65 @@ import 'package:solvix/shared/hard_widgets.dart';
 const AppTokens _tokens = AppTokens.light;
 
 /// The Trajectory | Calendar switch in its own hard bar, as in the
-/// prototype. The selected side is black with yellow text.
+/// prototype, with the add and Brief buttons on the right. The selected side
+/// is black with yellow text.
 class ViewToggle extends StatelessWidget {
   const ViewToggle({
     required this.selected,
     required this.onSelected,
+    this.trailing = const <Widget>[],
     super.key,
   });
 
   final ForecastView selected;
   final ValueChanged<ForecastView> onSelected;
+  final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context) {
     final spacing = _tokens.spacing;
     return HardCard(
-      padding: EdgeInsets.all(spacing.hairline),
+      padding: EdgeInsets.all(spacing.s1),
       child: Row(
         children: [
           Expanded(
-            child: _Side(
-              id: 'trajectory',
-              label: 'Trajectory',
-              icon: Icons.show_chart,
-              selected: selected == ForecastView.trajectory,
-              onTap: () => onSelected(ForecastView.trajectory),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: _tokens.tan,
+                borderRadius: BorderRadius.circular(_tokens.radiusCard),
+                border: Border.all(color: _tokens.hairlineBorder),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(spacing.hairline),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _Side(
+                        id: 'trajectory',
+                        label: 'Trajectory',
+                        icon: Icons.show_chart,
+                        selected: selected == ForecastView.trajectory,
+                        onTap: () => onSelected(ForecastView.trajectory),
+                      ),
+                    ),
+                    Expanded(
+                      child: _Side(
+                        id: 'calendar',
+                        label: 'Calendar',
+                        icon: Icons.calendar_today_outlined,
+                        selected: selected == ForecastView.calendar,
+                        onTap: () => onSelected(ForecastView.calendar),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          Expanded(
-            child: _Side(
-              id: 'calendar',
-              label: 'Calendar',
-              icon: Icons.calendar_today_outlined,
-              selected: selected == ForecastView.calendar,
-              onTap: () => onSelected(ForecastView.calendar),
-            ),
-          ),
+          for (final widget in trailing) ...[
+            SizedBox(width: spacing.s1),
+            widget,
+          ],
         ],
       ),
     );

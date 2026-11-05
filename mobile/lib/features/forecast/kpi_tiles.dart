@@ -17,11 +17,23 @@ const String _none = '—';
 
 /// What a tile shows, whatever the state of its data.
 class _TileContent {
-  const _TileContent(this.value, this.caption, {this.color});
+  const _TileContent(
+    this.value,
+    this.caption, {
+    this.color,
+    this.captionColor,
+    this.boldTail,
+  });
 
   final String value;
   final String caption;
   final Color? color;
+
+  /// Colours the caption, for example green on the cash tile.
+  final Color? captionColor;
+
+  /// Text shown in bold after the caption, such as the date of the low.
+  final String? boldTail;
 }
 
 /// Four tiles: cash now, the forecast low, and last week's actual money in
@@ -46,7 +58,8 @@ class KpiTiles extends ConsumerWidget {
       if (data.isEmpty) return const _TileContent(_none, 'No transactions yet');
       return _TileContent(
         formatNaira(data.points.last.balanceKobo),
-        'All accounts',
+        '↗ All accounts, latest',
+        captionColor: _tokens.emerald,
       );
     });
     final low = _fromAsync<ForecastChart>(chart, (data) {
@@ -54,7 +67,11 @@ class KpiTiles extends ConsumerWidget {
         return const _TileContent(_none, 'Not created yet');
       }
       final point = data.forecast[lowestBandIndex(data.forecast)];
-      return _TileContent(formatNaira(point.lowerKobo), formatDay(point.day));
+      return _TileContent(
+        formatNaira(point.lowerKobo),
+        'Date: ',
+        boldTail: formatDay(point.day),
+      );
     });
     final moneyIn = _fromAsync<CashFlow>(flow, (data) {
       if (data.isEmpty) return const _TileContent(_none, 'No transactions yet');
@@ -81,7 +98,8 @@ class KpiTiles extends ConsumerWidget {
               Expanded(
                 child: _KpiTile(
                   key: const Key('kpi-cash'),
-                  label: 'Available cash',
+                  label: 'Available Cash',
+                  dot: true,
                   content: cash,
                 ),
               ),
@@ -89,9 +107,9 @@ class KpiTiles extends ConsumerWidget {
               Expanded(
                 child: _KpiTile(
                   key: const Key('kpi-low'),
-                  label: 'Forecast low',
+                  label: '${horizon}D Projected Low',
                   content: low,
-                  icon: Icons.south_east,
+                  icon: Icons.local_fire_department_outlined,
                 ),
               ),
             ],
@@ -105,7 +123,7 @@ class KpiTiles extends ConsumerWidget {
               Expanded(
                 child: _KpiTile(
                   key: const Key('kpi-in'),
-                  label: 'Money in',
+                  label: 'Inflows',
                   content: moneyIn,
                 ),
               ),
@@ -113,7 +131,7 @@ class KpiTiles extends ConsumerWidget {
               Expanded(
                 child: _KpiTile(
                   key: const Key('kpi-out'),
-                  label: 'Money out',
+                  label: 'Outflows',
                   content: moneyOut,
                 ),
               ),
@@ -143,12 +161,16 @@ class _KpiTile extends StatelessWidget {
     required this.label,
     required this.content,
     this.icon,
+    this.dot = false,
     super.key,
   });
 
   final String label;
   final _TileContent content;
   final IconData? icon;
+
+  /// A small green dot at the top right, as on the cash tile.
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +196,14 @@ class _KpiTile extends StatelessWidget {
                 ),
               ),
               if (icon != null) Icon(icon, size: 18, color: _tokens.amber),
+              if (dot)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: _tokens.mint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox(width: 10, height: 10),
+                ),
             ],
           ),
           SizedBox(height: spacing.hairline),
@@ -192,11 +222,29 @@ class _KpiTile extends StatelessWidget {
             ),
           ),
           SizedBox(height: spacing.hairline),
-          Text(
-            content.caption,
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: content.caption),
+                if (content.boldTail != null)
+                  TextSpan(
+                    text: content.boldTail,
+                    style: TextStyle(
+                      color: _tokens.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+              ],
+            ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: _tokens.slate, fontSize: 12),
+            style: TextStyle(
+              color: content.captionColor ?? _tokens.slate,
+              fontSize: 12,
+              fontWeight: content.captionColor == null
+                  ? FontWeight.w400
+                  : FontWeight.w700,
+            ),
           ),
         ],
       ),

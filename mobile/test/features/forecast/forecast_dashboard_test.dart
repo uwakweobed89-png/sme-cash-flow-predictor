@@ -245,7 +245,7 @@ void main() {
       expect(inTile('kpi-cash', '₦4,800.00'), findsOneWidget);
       // The lowest band value is on 5 Nov, not on the dip day (4 Nov).
       expect(inTile('kpi-low', '₦1,500.00'), findsOneWidget);
-      expect(inTile('kpi-low', '5 Nov 2026'), findsOneWidget);
+      expect(inTile('kpi-low', 'Date: 5 Nov 2026'), findsOneWidget);
       expect(inTile('kpi-in', '+₦12,500.00'), findsOneWidget);
       expect(inTile('kpi-out', '-₦4,000.00'), findsOneWidget);
     });

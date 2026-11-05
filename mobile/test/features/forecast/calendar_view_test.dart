@@ -23,16 +23,16 @@ void main() {
   ) async {
     await pump(tester, Backend());
     expect(find.byKey(const Key('day-card')), findsOneWidget);
-    expect(find.text('Cash flow calendar'), findsNothing);
+    expect(find.text('CASH FLOW CALENDAR'), findsNothing);
 
     await openCalendar(tester);
-    expect(find.text('Cash flow calendar'), findsOneWidget);
+    expect(find.text('CASH FLOW CALENDAR'), findsOneWidget);
     expect(find.byKey(const Key('forecast-chart')), findsNothing);
 
     await tester.tap(find.byKey(const Key('view-trajectory')));
     await tester.pump();
     expect(find.byKey(const Key('forecast-chart')), findsOneWidget);
-    expect(find.text('Cash flow calendar'), findsNothing);
+    expect(find.text('CASH FLOW CALENDAR'), findsNothing);
   });
 
   testWidgets('the selected view is announced as selected', (tester) async {
@@ -114,9 +114,9 @@ void main() {
   testWidgets('filters keep only the matching days', (tester) async {
     await pump(tester, Backend());
     await openCalendar(tester);
-    expect(find.text('All days (5)'), findsOneWidget);
+    expect(find.text('All Days (5)'), findsOneWidget);
 
-    await tester.tap(find.text('Below reserve (2)'));
+    await tester.tap(find.text('Below Reserve (2)'));
     await tester.pump();
     expect(
       [
@@ -126,7 +126,7 @@ void main() {
       [false, true, true, false, false],
     );
 
-    await tester.tap(find.text('Rising days (2)'));
+    await tester.tap(find.text('Growth Days (2)'));
     await tester.pump();
     expect(
       [
@@ -136,7 +136,7 @@ void main() {
       [false, false, true, false, true],
     );
 
-    await tester.tap(find.text('All days (5)'));
+    await tester.tap(find.text('All Days (5)'));
     await tester.pump();
     expect(find.byKey(const Key('cal-day-1')), findsOneWidget);
     expect(find.byKey(const Key('cal-day-5')), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
     );
     await openCalendar(tester);
 
-    await tester.tap(find.text('Below reserve (0)'));
+    await tester.tap(find.text('Below Reserve (0)'));
     await tester.pump();
 
     expect(find.text('No days match this filter.'), findsOneWidget);
@@ -277,7 +277,7 @@ void main() {
     await pump(tester, Backend(chart: chartJson(none: true)));
     await openCalendar(tester);
 
-    expect(find.text('Cash flow calendar'), findsNothing);
+    expect(find.text('CASH FLOW CALENDAR'), findsNothing);
     expect(find.text('Create forecast'), findsOneWidget);
   });
 }

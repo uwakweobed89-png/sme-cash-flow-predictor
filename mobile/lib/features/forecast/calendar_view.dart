@@ -3,6 +3,8 @@ import 'package:solvix/core/dates.dart';
 import 'package:solvix/core/money.dart';
 import 'package:solvix/core/theme/tokens.dart';
 import 'package:solvix/features/forecast/day_explorer.dart';
+import 'package:solvix/features/forecast/forecast_actions.dart';
+import 'package:solvix/shared/hard_widgets.dart';
 import 'package:solvix/features/forecast/forecast_math.dart';
 import 'package:solvix/features/forecast/forecast_models.dart';
 
@@ -101,104 +103,200 @@ class _CalendarViewState extends State<CalendarView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Cash flow calendar',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w900),
-        ),
-        Text(
-          'Day by day, from the stored forecast',
-          style: TextStyle(color: _tokens.slate, fontSize: 14),
-        ),
-        SizedBox(height: spacing.s2),
-        Row(
-          children: [
-            Expanded(
-              child: _Stat(
-                id: 'days',
-                label: 'Days',
-                value: _daysText(days.length),
-                fill: _tokens.hairlineBorder,
-              ),
-            ),
-            SizedBox(width: spacing.s1),
-            Expanded(
-              child: _Stat(
-                id: 'below',
-                label: 'Below reserve',
-                value: _daysText(belowCount),
-                fill: belowCount == 0 ? _tokens.mintTint : _tokens.pinkTint,
-              ),
-            ),
-            SizedBox(width: spacing.s1),
-            Expanded(
-              child: _Stat(
-                id: 'inflow',
-                label: 'Rising days',
-                value: _daysText(inflowCount),
-                fill: _tokens.mintTint,
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: spacing.s2),
-        Wrap(
-          spacing: spacing.s1,
-          runSpacing: spacing.s1,
-          children: [
-            _FilterChip(
-              label: 'All days (${days.length})',
-              selected: _filter == _Filter.all,
-              onTap: () => setState(() => _filter = _Filter.all),
-            ),
-            _FilterChip(
-              label: 'Below reserve ($belowCount)',
-              selected: _filter == _Filter.below,
-              onTap: () => setState(() => _filter = _Filter.below),
-            ),
-            _FilterChip(
-              label: 'Rising days ($inflowCount)',
-              selected: _filter == _Filter.inflow,
-              onTap: () => setState(() => _filter = _Filter.inflow),
-            ),
-          ],
-        ),
-        SizedBox(height: spacing.s1),
-        const _Legend(),
-        SizedBox(height: spacing.s1),
-        if (shown.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: spacing.s2),
-            child: Text(
-              'No days match this filter.',
-              style: TextStyle(color: _tokens.slate, fontSize: 16),
-            ),
-          )
-        else
-          GridView.count(
-            crossAxisCount: _columns,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            childAspectRatio: 0.5,
+        HardCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final day in shown)
-                _DayTile(
-                  day: day,
-                  showMonth: day.number == 1 || day.point.day.day == 1,
-                  selected: day.number - 1 == selected,
-                  onTap: () => setState(() => _selected = day.number - 1),
-                ),
+              Row(
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: _tokens.yellowSoft,
+                      borderRadius: BorderRadius.circular(spacing.s1),
+                      border: Border.all(
+                        color: _tokens.ink,
+                        width: _tokens.outline,
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(
+                        Icons.calendar_today_outlined,
+                        color: _tokens.ink,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: spacing.s1),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CASH FLOW CALENDAR',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: _tokens.type.bodySmall,
+                          ),
+                        ),
+                        Text(
+                          'Day-by-day cash runway from the stored forecast',
+                          style: TextStyle(
+                            color: _tokens.slate,
+                            fontSize: _tokens.type.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: spacing.s1),
+                  FilledButton(
+                    key: const Key('calendar-add-entry'),
+                    onPressed: () => ScaffoldMessenger.maybeOf(context)
+                        ?.showSnackBar(
+                          const SnackBar(content: Text(addEntryNotAvailable)),
+                        ),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor: _tokens.ink,
+                      foregroundColor: _tokens.yellow,
+                    ),
+                    child: const Text('+ Add Entry'),
+                  ),
+                ],
+              ),
+              Divider(height: spacing.s3, color: _tokens.hairlineBorder),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Stat(
+                      id: 'days',
+                      label: 'Horizon',
+                      value: _daysText(days.length),
+                      fill: _tokens.hairlineBorder,
+                    ),
+                  ),
+                  SizedBox(width: spacing.s1),
+                  Expanded(
+                    child: _Stat(
+                      id: 'below',
+                      label: 'Below Floor',
+                      value: _daysText(belowCount),
+                      fill: belowCount == 0
+                          ? _tokens.mintTint
+                          : _tokens.pinkTint,
+                    ),
+                  ),
+                  SizedBox(width: spacing.s1),
+                  Expanded(
+                    child: _Stat(
+                      id: 'inflow',
+                      label: 'Cash Growth Days',
+                      value: _daysText(inflowCount),
+                      fill: _tokens.mintTint,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: spacing.s1),
+              Wrap(
+                spacing: spacing.s1,
+                runSpacing: spacing.s1,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'FILTER:',
+                    style: TextStyle(
+                      color: _tokens.slateLight,
+                      fontSize: _tokens.type.caption,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  _FilterChip(
+                    label: 'All Days (${days.length})',
+                    selected: _filter == _Filter.all,
+                    onTap: () => setState(() => _filter = _Filter.all),
+                  ),
+                  _FilterChip(
+                    label: 'Below Reserve ($belowCount)',
+                    selected: _filter == _Filter.below,
+                    onTap: () => setState(() => _filter = _Filter.below),
+                  ),
+                  _FilterChip(
+                    label: 'Growth Days ($inflowCount)',
+                    selected: _filter == _Filter.inflow,
+                    onTap: () => setState(() => _filter = _Filter.inflow),
+                  ),
+                ],
+              ),
             ],
           ),
-        SizedBox(height: spacing.s2),
-        Text(
-          'Tap a day to see its details.',
-          style: TextStyle(color: _tokens.slate, fontSize: 12),
         ),
-        SizedBox(height: spacing.s1),
-        ForecastDayCard(chart: widget.chart, index: selected),
+        SizedBox(height: spacing.s2),
+        HardCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.layers_outlined,
+                    size: 18,
+                    color: _tokens.sapphire,
+                  ),
+                  SizedBox(width: spacing.hairline),
+                  Expanded(
+                    child: Text(
+                      'INTERACTIVE DAILY CALENDAR MATRIX',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: _tokens.type.caption,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Tap a day to inspect it',
+                style: TextStyle(
+                  color: _tokens.slate,
+                  fontSize: _tokens.type.caption,
+                ),
+              ),
+              SizedBox(height: spacing.s1),
+              const _Legend(),
+              SizedBox(height: spacing.s1),
+              if (shown.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: spacing.s2),
+                  child: Text(
+                    'No days match this filter.',
+                    style: TextStyle(color: _tokens.slate, fontSize: 16),
+                  ),
+                )
+              else
+                GridView.count(
+                  crossAxisCount: _columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 0.5,
+                  children: [
+                    for (final day in shown)
+                      _DayTile(
+                        day: day,
+                        showMonth: day.number == 1 || day.point.day.day == 1,
+                        selected: day.number - 1 == selected,
+                        onTap: () => setState(() => _selected = day.number - 1),
+                      ),
+                  ],
+                ),
+              SizedBox(height: spacing.s2),
+              ForecastDayCard(chart: widget.chart, index: selected),
+            ],
+          ),
+        ),
       ],
     );
   }
