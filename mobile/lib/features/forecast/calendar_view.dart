@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:solvix/core/dates.dart';
 import 'package:solvix/core/money.dart';
 import 'package:solvix/core/theme/tokens.dart';
+import 'package:solvix/features/forecast/calendar_history.dart';
 import 'package:solvix/features/forecast/day_explorer.dart';
 import 'package:solvix/features/forecast/forecast_actions.dart';
 import 'package:solvix/shared/hard_widgets.dart';
+import 'package:solvix/shared/soft_card.dart';
+import 'package:solvix/shared/tone_chip.dart';
 import 'package:solvix/features/forecast/forecast_math.dart';
 import 'package:solvix/features/forecast/forecast_models.dart';
 
@@ -50,18 +54,30 @@ class _Day {
 /// The calendar: three counts, filters, a grid of day tiles and the card for
 /// the selected day. Built only from the stored forecast; there are no
 /// scheduled items yet, so no scheduled markers.
-class CalendarView extends StatefulWidget {
-  const CalendarView({required this.chart, super.key});
+class CalendarView extends ConsumerStatefulWidget {
+  const CalendarView({
+    required this.chart,
+    required this.businessId,
+    super.key,
+  });
 
   final ForecastChart chart;
+  final String businessId;
 
   @override
-  State<CalendarView> createState() => _CalendarViewState();
+  ConsumerState<CalendarView> createState() => _CalendarViewState();
 }
 
-class _CalendarViewState extends State<CalendarView> {
+class _CalendarViewState extends ConsumerState<CalendarView> {
   int _selected = 0;
   _Filter _filter = _Filter.all;
+
+  /// The month on show (first day, UTC); null until the first build picks the
+  /// month of the first forecast day.
+  DateTime? _month;
+
+  /// A past day picked in the month grid, or null when a forecast day is.
+  DateTime? _actualDay;
 
   @override
   void didUpdateWidget(CalendarView oldWidget) {
@@ -266,40 +282,243 @@ class _CalendarViewState extends State<CalendarView> {
               SizedBox(height: spacing.s1),
               const _Legend(),
               SizedBox(height: spacing.s1),
-              if (shown.isEmpty)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: spacing.s2),
-                  child: Text(
-                    'No days match this filter.',
-                    style: TextStyle(color: _tokens.slate, fontSize: 16),
+              if (_filter == _Filter.all)
+                ..._monthBrowser(days, selected)
+              else ...[
+                if (shown.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: spacing.s2),
+                    child: Text(
+                      'No days match this filter.',
+                      style: TextStyle(color: _tokens.slate, fontSize: 16),
+                    ),
+                  )
+                else
+                  GridView.count(
+                    crossAxisCount: _columns,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: 0.5,
+                    children: [
+                      for (final day in shown)
+                        _DayTile(
+                          day: day,
+                          showMonth: day.number == 1 || day.point.day.day == 1,
+                          selected: day.number - 1 == selected,
+                          onTap: () => setState(() {
+                            _selected = day.number - 1;
+                            _actualDay = null;
+                          }),
+                        ),
+                    ],
                   ),
-                )
-              else
-                GridView.count(
-                  crossAxisCount: _columns,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 0.5,
-                  children: [
-                    for (final day in shown)
-                      _DayTile(
-                        day: day,
-                        showMonth: day.number == 1 || day.point.day.day == 1,
-                        selected: day.number - 1 == selected,
-                        onTap: () => setState(() => _selected = day.number - 1),
-                      ),
-                  ],
-                ),
-              SizedBox(height: spacing.s2),
-              ForecastDayCard(chart: widget.chart, index: selected),
+                SizedBox(height: spacing.s2),
+                ForecastDayCard(chart: widget.chart, index: selected),
+              ],
             ],
           ),
         ),
       ],
     );
   }
+
+  /// The month navigation, the weekday-aligned grid of that month (past days
+  /// from the real balances, forecast days from the stored forecast) and the
+  /// card for the selected day.
+  List<Widget> _monthBrowser(List<_Day> days, int selected) {
+    final spacing = _tokens.spacing;
+    final firstForecast = _dateOnly(days.first.point.day);
+    final lastForecast = _dateOnly(days.last.point.day);
+    final firstDay = ref
+        .watch(calendarFirstDayProvider(widget.businessId))
+        .value;
+    final earliest = firstDay == null || !firstDay.isBefore(firstForecast)
+        ? firstForecast
+        : _dateOnly(firstDay);
+    final minMonth = DateTime.utc(earliest.year, earliest.month);
+    final maxMonth = DateTime.utc(lastForecast.year, lastForecast.month);
+    final month = _clampMonth(
+      _month ?? DateTime.utc(firstForecast.year, firstForecast.month),
+      minMonth,
+      maxMonth,
+    );
+    final byDate = <DateTime, _Day>{
+      for (final day in days) _dateOnly(day.point.day): day,
+    };
+    final AsyncValue<Map<DateTime, int>> history =
+        DateTime.utc(month.year, month.month).isBefore(firstForecast)
+        ? ref.watch(
+            calendarMonthProvider((
+              businessId: widget.businessId,
+              year: month.year,
+              month: month.month,
+              lastPast: firstForecast.subtract(const Duration(days: 1)),
+            )),
+          )
+        : const AsyncData<Map<DateTime, int>>(<DateTime, int>{});
+    final past = history.value ?? const <DateTime, int>{};
+    final first = DateTime.utc(month.year, month.month);
+    final length = DateTime.utc(month.year, month.month + 1, 0).day;
+    final leading = first.weekday - 1;
+    final cells = <Widget>[
+      for (var i = 0; i < leading; i++) const SizedBox.shrink(),
+      for (var d = 1; d <= length; d++)
+        _cell(DateTime.utc(month.year, month.month, d), byDate, past, selected),
+    ];
+    return [
+      Row(
+        children: [
+          IconButton(
+            key: const Key('cal-prev'),
+            tooltip: 'Previous month',
+            onPressed: month.isAfter(minMonth)
+                ? () => setState(
+                    () => _month = DateTime.utc(month.year, month.month - 1),
+                  )
+                : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: TextButton(
+              key: const Key('cal-month-picker'),
+              onPressed: () => _pickMonth(month, minMonth, maxMonth),
+              child: Text(
+                '${_months[month.month - 1]} ${month.year} ▾',
+                style: TextStyle(
+                  color: _tokens.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: _tokens.type.body,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('cal-next'),
+            tooltip: 'Next month',
+            onPressed: month.isBefore(maxMonth)
+                ? () => setState(
+                    () => _month = DateTime.utc(month.year, month.month + 1),
+                  )
+                : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+      Row(
+        children: [
+          for (final name in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+            Expanded(
+              child: Center(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: _tokens.slateLight,
+                    fontSize: _tokens.type.caption,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      SizedBox(height: spacing.hairline),
+      GridView.count(
+        crossAxisCount: _columns,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 0.5,
+        children: cells,
+      ),
+      if (history.isLoading) ...[
+        SizedBox(height: spacing.s1),
+        Text(
+          'Loading past days…',
+          key: const Key('cal-history-loading'),
+          style: TextStyle(color: _tokens.slate, fontSize: 12),
+        ),
+      ],
+      if (history.hasError) ...[
+        SizedBox(height: spacing.s1),
+        Text(
+          'Past balances could not be loaded. The forecast days still show.',
+          key: const Key('cal-history-error'),
+          style: TextStyle(color: _tokens.alertText, fontSize: 12),
+        ),
+      ],
+      SizedBox(height: spacing.s2),
+      if (_actualDay != null && past.containsKey(_actualDay))
+        _ActualDayCard(
+          day: _actualDay!,
+          balanceKobo: past[_actualDay]!,
+          previousKobo: past[_actualDay!.subtract(const Duration(days: 1))],
+        )
+      else
+        ForecastDayCard(chart: widget.chart, index: selected),
+    ];
+  }
+
+  Widget _cell(
+    DateTime date,
+    Map<DateTime, _Day> byDate,
+    Map<DateTime, int> past,
+    int selected,
+  ) {
+    final forecast = byDate[date];
+    if (forecast != null) {
+      return _DayTile(
+        day: forecast,
+        showMonth: false,
+        selected: _actualDay == null && forecast.number - 1 == selected,
+        onTap: () => setState(() {
+          _selected = forecast.number - 1;
+          _actualDay = null;
+        }),
+      );
+    }
+    final balance = past[date];
+    if (balance == null) return _EmptyTile(date: date);
+    final before = past[date.subtract(const Duration(days: 1))];
+    return _ActualTile(
+      date: date,
+      balanceKobo: balance,
+      changeKobo: before == null ? null : balance - before,
+      selected: _actualDay == date,
+      onTap: () => setState(() => _actualDay = date),
+    );
+  }
+
+  Future<void> _pickMonth(
+    DateTime current,
+    DateTime minMonth,
+    DateTime maxMonth,
+  ) async {
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: _tokens.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) =>
+          _MonthPicker(current: current, min: minMonth, max: maxMonth),
+    );
+    if (picked != null && mounted) {
+      setState(() => _month = picked);
+    }
+  }
+
+  DateTime _clampMonth(DateTime value, DateTime min, DateTime max) {
+    if (value.isBefore(min)) return min;
+    if (value.isAfter(max)) return max;
+    return value;
+  }
+
+  DateTime _dateOnly(DateTime value) =>
+      DateTime.utc(value.year, value.month, value.day);
 
   String _daysText(int count) => count == 1 ? '1 day' : '$count days';
 }
@@ -403,6 +622,7 @@ class _FilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final String label;
@@ -556,6 +776,291 @@ class _DayTile extends StatelessWidget {
           color: color,
           fontWeight: weight,
         ),
+      ),
+    );
+  }
+}
+
+/// A past day in the month grid: the real balance and change.
+class _ActualTile extends StatelessWidget {
+  const _ActualTile({
+    required this.date,
+    required this.balanceKobo,
+    required this.changeKobo,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DateTime date;
+  final int balanceKobo;
+  final int? changeKobo;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = changeKobo;
+    final spoken =
+        '${formatDay(date)}, actual balance ${formatNaira(balanceKobo)}'
+        '${change == null ? '' : ', change ${formatNaira(change)}'}';
+    return Semantics(
+      key: Key('cal-actual-${date.year}-${date.month}-${date.day}'),
+      button: true,
+      selected: selected,
+      label: spoken,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? _tokens.yellowSoft : _tokens.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? _tokens.ink : _tokens.ink,
+                width: selected ? _tokens.outline : 1,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${date.day}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatNairaCompact(balanceKobo),
+                      style: TextStyle(
+                        fontFamily: _tokens.type.figureFamily,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (change != null)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatNairaCompactSigned(change),
+                        style: TextStyle(
+                          fontFamily: _tokens.type.figureFamily,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: change < 0
+                              ? _tokens.alertText
+                              : _tokens.emerald,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A day with no balance: before the first transaction, or outside what the
+/// app has. Only the date shows.
+class _EmptyTile extends StatelessWidget {
+  const _EmptyTile({required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: Key('cal-empty-${date.year}-${date.month}-${date.day}'),
+      decoration: BoxDecoration(
+        color: _tokens.paper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _tokens.hairlineBorder),
+      ),
+      child: Center(
+        child: Text(
+          '${date.day}',
+          style: TextStyle(
+            color: _tokens.slateLight,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The card for a picked past day.
+class _ActualDayCard extends StatelessWidget {
+  const _ActualDayCard({
+    required this.day,
+    required this.balanceKobo,
+    required this.previousKobo,
+  });
+
+  final DateTime day;
+  final int balanceKobo;
+  final int? previousKobo;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    final change = previousKobo == null ? null : balanceKobo - previousKobo!;
+    final changeColor = change == null || change >= 0
+        ? _tokens.emerald
+        : _tokens.alertText;
+    return SoftCard(
+      key: const Key('actual-day-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: ToneChip(
+                  label: formatDay(day),
+                  tone: ChipTone.blue,
+                  icon: Icons.calendar_today_outlined,
+                ),
+              ),
+              const Spacer(),
+              const ToneChip(label: 'Actual', tone: ChipTone.grey),
+            ],
+          ),
+          SizedBox(height: spacing.s1),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatNaira(balanceKobo),
+                    style: TextStyle(
+                      fontFamily: _tokens.type.figureFamily,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              if (change != null) ...[
+                SizedBox(width: spacing.s1),
+                Text(
+                  '${formatNairaSigned(change)} that day',
+                  style: TextStyle(
+                    fontFamily: _tokens.type.figureFamily,
+                    fontSize: _tokens.type.bodySmall,
+                    fontWeight: FontWeight.w800,
+                    color: changeColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          SizedBox(height: spacing.hairline),
+          Text(
+            'The real end of day balance from your transactions.',
+            style: TextStyle(
+              color: _tokens.slate,
+              fontSize: _tokens.type.caption,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A year row and twelve month buttons. Months outside what the calendar has
+/// are switched off. Pops the first day of the month picked.
+class _MonthPicker extends StatefulWidget {
+  const _MonthPicker({
+    required this.current,
+    required this.min,
+    required this.max,
+  });
+
+  final DateTime current;
+  final DateTime min;
+  final DateTime max;
+
+  @override
+  State<_MonthPicker> createState() => _MonthPickerState();
+}
+
+class _MonthPickerState extends State<_MonthPicker> {
+  late int _year = widget.current.year;
+
+  bool _allowed(int month) {
+    final value = DateTime.utc(_year, month);
+    return !value.isBefore(widget.min) && !value.isAfter(widget.max);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = _tokens.spacing;
+    return Padding(
+      padding: EdgeInsets.all(spacing.s2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Pick a month',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: _tokens.type.title,
+            ),
+          ),
+          SizedBox(height: spacing.s1),
+          Wrap(
+            spacing: spacing.s1,
+            runSpacing: spacing.s1,
+            children: [
+              for (var year = widget.min.year; year <= widget.max.year; year++)
+                _FilterChip(
+                  key: Key('cal-year-$year'),
+                  label: '$year',
+                  selected: year == _year,
+                  onTap: () => setState(() => _year = year),
+                ),
+            ],
+          ),
+          SizedBox(height: spacing.s2),
+          Wrap(
+            spacing: spacing.s1,
+            runSpacing: spacing.s1,
+            children: [
+              for (var month = 1; month <= 12; month++)
+                Opacity(
+                  opacity: _allowed(month) ? 1 : 0.35,
+                  child: IgnorePointer(
+                    ignoring: !_allowed(month),
+                    child: _FilterChip(
+                      key: Key('cal-month-$month'),
+                      label: _months[month - 1],
+                      selected:
+                          _year == widget.current.year &&
+                          month == widget.current.month,
+                      onTap: () =>
+                          Navigator.of(context).pop(DateTime.utc(_year, month)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

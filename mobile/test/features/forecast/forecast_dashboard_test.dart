@@ -59,9 +59,10 @@ Json chartJson({
         ],
 };
 
-Json positionJson() => <String, Object?>{
+Json positionJson({String? firstDay}) => <String, Object?>{
   'state': 'ok',
   'currency': 'NGN',
+  'first_day': firstDay,
   'points': <Object?>[
     <String, Object?>{'day': '2026-11-01', 'balance_kobo': 500000},
     <String, Object?>{'day': '2026-11-02', 'balance_kobo': 480000},
@@ -94,10 +95,19 @@ class Backend {
   Json chart;
   bool failFlow = false;
 
+  /// The earliest transaction date the fake server reports.
+  String? firstDay;
+
+  /// Makes any from/to request fail, as an older server would.
+  bool failMonth = false;
+
   late final FakeApiClient api = FakeApiClient((call) async {
     if (call.path == '/businesses/b1/charts/forecast') return chart;
     if (call.path == '/businesses/b1/charts/cash-position') {
-      return positionJson();
+      if (failMonth && call.query.containsKey('from')) {
+        throw const ApiException(status: 400, code: 'x', message: 'boom');
+      }
+      return positionJson(firstDay: firstDay);
     }
     if (call.path == '/businesses/b1/charts/cash-flow') {
       if (failFlow) {

@@ -86,7 +86,7 @@ class ForecastScreen extends ConsumerWidget {
               value: chart,
               onRetry: () => ref.invalidate(forecastChartProvider(key)),
               ready: (data) => data.hasForecast
-                  ? CalendarView(chart: data)
+                  ? CalendarView(chart: data, businessId: business.id)
                   : HardCard(
                       child: _NoForecast(business: business, horizon: horizon),
                     ),

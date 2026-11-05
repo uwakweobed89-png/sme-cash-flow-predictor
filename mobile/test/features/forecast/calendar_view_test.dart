@@ -220,7 +220,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the first of a month and the first tile show the month', (
+  testWidgets('a forecast that crosses a month shows one month at a time', (
     tester,
   ) async {
     final chart = chartJson();
@@ -241,15 +241,21 @@ void main() {
     await pump(tester, Backend(chart: chart));
     await openCalendar(tester);
 
-    expect(inTile('cal-day-1', 'Nov'), findsOneWidget);
-    expect(inTile('cal-day-2', 'Nov'), findsNothing);
-    expect(inTile('cal-day-3', 'Dec'), findsOneWidget);
-    expect(inTile('cal-day-4', 'Dec'), findsNothing);
+    expect(find.text('Nov 2026 ▾'), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-1')), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-2')), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-3')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('cal-next')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Dec 2026 ▾'), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-3')), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-4')), findsOneWidget);
+    expect(find.byKey(const Key('cal-day-1')), findsNothing);
   });
 
-  testWidgets('90 tiles fit at 360 dp and need no horizontal scroll', (
-    tester,
-  ) async {
+  testWidgets('90 forecast days fit at 360 dp, month by month', (tester) async {
     final chart = chartJson();
     chart['forecast'] = <Object?>[
       for (var i = 0; i < 90; i++)
@@ -266,9 +272,21 @@ void main() {
     ];
     await pump(tester, Backend(chart: chart), size: const Size(360, 2400));
     await openCalendar(tester);
-
     expect(tester.takeException(), isNull);
+
+    // 90 days from 3 Nov end on 31 Jan 2027: Dec and Jan are two taps away.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('cal-next')));
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('Jan 2027 ▾'), findsOneWidget);
     expect(find.byKey(const Key('cal-day-90')), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('cal-next'))).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('with no forecast the calendar shows the empty state', (
