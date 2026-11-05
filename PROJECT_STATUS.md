@@ -384,3 +384,10 @@ The AI Studio export is a React/Vite web prototype with hardcoded charts, an in-
 - Still Coming soon: Audit Log (no read route), Invoices and Receivables (M10), Weekly Executive Digest (M11), Push Sentinel settings (M8). The owner rejected the first M8 plan; no M8 work started.
 - Not yet matched to a video: Provider Connections, Business Settings, Transactions, Audit Log, Invoices pages. Next action: the owner picks the next section to rebuild.
 - Edge testing: run `flutter run -d edge --web-port 5555 --dart-define-from-file=env.json` with the no-CORS flag and a throwaway profile; stop the dartvm process on port 5555 and close the Edge windows using solvix-edge-profile before relaunching. Stop it and delete the profile folder when done.
+
+## Forecast tab and calendar history (2026-11-05, branch m6-flutter-app, NOT pushed or merged)
+- Done: Forecast tab matched to the prototype video (df119ea) and the calendar month browser with the server change for any date range (21b2144 and the Flutter commit after it). 473 Flutter tests pass, analyze clean, Go charts tests pass (go build and go vet clean for the whole module). Mutation checks ran on the server span cap and the not after yesterday rule.
+- NOT verified: the new server route on Neon or Render (not deployed; the live app shows the forecast days and a "Past balances could not be loaded" note until the branch is merged and pushed), the query plan with years of data, a phone, the reviewer pass on any of today's code.
+- Decision pending: how to test live (push master and let Render deploy after CI, or run the API locally against Neon). Gmail tracking: nothing exists in the repo; it needs its own plan before code.
+- Next action: owner decides how to test the new route; then reviewer pass and push with the owner's go-ahead.
+

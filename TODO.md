@@ -276,3 +276,8 @@ Test weaknesses to fix:
 - [ ] Reviewer pass (Sonnet, separate agent) over today's Home and More code before any merge
 - [ ] Rename the Sparky AI pill when the owner chooses the new name
 - [ ] Stop the Edge run and delete the solvix-edge-profile folder when the owner is done
+- [x] Forecast tab matched to the video; calendar month browser; cash-position from/to and first_day (2026-11-05)
+- [ ] Decide how to test the new cash-position range live (merge and push for a Render deploy, or run the API locally against Neon) and check the query plan with a few years of data
+- [ ] Calendar: scheduled-item dots and the Scheduled Payroll chip wait for M9 (scheduled items)
+- [ ] Plan Gmail transaction tracking before any code (Google sign-in permission, parsing, stored data, deletion, what the user sees); touches auth and personal data
+
