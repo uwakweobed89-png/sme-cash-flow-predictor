@@ -12,7 +12,16 @@ import (
 const (
 	MinPositionDays = 7
 	MaxPositionDays = 365
+
+	// MaxRangeDays is the most days one from/to request may cover (a year, leap year included).
+	MaxRangeDays = 366
+
+	dateLayout = "2006-01-02"
 )
+
+// earliestRangeDay is the first date a from/to request may start on. It is a sanity floor, not a data limit:
+// the calendar learns how far back a business really goes from first_day.
+var earliestRangeDay = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // BalancePoint is the end-of-day balance of all live accounts on Day.
 type BalancePoint struct {
@@ -20,12 +29,21 @@ type BalancePoint struct {
 	BalanceKobo int64     `json:"balance_kobo"`
 }
 
-// CashPosition is the daily balance series ending on asOf.
+// CashPosition is a daily balance series. FirstDay is the date (YYYY-MM-DD) of the business's earliest live
+// transaction, or null when it has none, so a client knows how far back the history goes.
 type CashPosition struct {
 	State    State          `json:"state"`
 	Currency string         `json:"currency"`
 	Points   []BalancePoint `json:"points"`
+	FirstDay *string        `json:"first_day"`
 }
+
+// firstDaySQL finds the earliest transaction on a live account of the business. The business id is the only
+// input and is bound as a parameter; transactions_listing_idx (business_id, posted_on) serves it.
+const firstDaySQL = `
+	SELECT min(t.posted_on) FROM transactions t
+	JOIN financial_accounts a ON a.id = t.account_id
+	WHERE t.business_id = $1 AND a.deleted_at IS NULL`
 
 // positionSQL builds the window's daily balances in one statement (one snapshot). The balance before the
 // window is opening balances plus every earlier transaction; each day then adds that day's net flow. The
@@ -59,13 +77,42 @@ func (s *Service) CashPosition(ctx context.Context, businessID uuid.UUID, days i
 	if days < MinPositionDays || days > MaxPositionDays {
 		return CashPosition{}, ErrInvalid
 	}
-	points, err := s.balanceSeries(ctx, businessID, s.asOf(), days)
+	return s.position(ctx, businessID, s.asOf(), days)
+}
+
+// CashPositionRange returns the end-of-day balance for every day from from to to, both included. Both must be
+// dates (the time of day is ignored), from must not be after to, to must not be after yesterday UTC, from must
+// not be before 2000-01-01 and the window may cover at most MaxRangeDays days. Anything else is ErrInvalid.
+func (s *Service) CashPositionRange(ctx context.Context, businessID uuid.UUID, from, to time.Time) (CashPosition, error) {
+	from = from.UTC().Truncate(24 * time.Hour)
+	to = to.UTC().Truncate(24 * time.Hour)
+	if from.After(to) || to.After(s.asOf()) || from.Before(earliestRangeDay) {
+		return CashPosition{}, ErrInvalid
+	}
+	days := int(to.Sub(from).Hours()/24) + 1
+	if days > MaxRangeDays {
+		return CashPosition{}, ErrInvalid
+	}
+	return s.position(ctx, businessID, to, days)
+}
+
+// position builds the series ending on end and adds the business's first transaction date.
+func (s *Service) position(ctx context.Context, businessID uuid.UUID, end time.Time, days int) (CashPosition, error) {
+	points, err := s.balanceSeries(ctx, businessID, end, days)
 	if err != nil {
 		return CashPosition{}, err
 	}
 	out := CashPosition{State: StateEmpty, Currency: currency, Points: []BalancePoint{}}
 	if len(points) > 0 {
 		out.State, out.Points = StateOK, points
+	}
+	var first *time.Time
+	if err := s.pool.QueryRow(ctx, firstDaySQL, businessID).Scan(&first); err != nil {
+		return CashPosition{}, fmt.Errorf("cash position first day: %w", err)
+	}
+	if first != nil {
+		text := first.UTC().Format(dateLayout)
+		out.FirstDay = &text
 	}
 	return out, nil
 }
