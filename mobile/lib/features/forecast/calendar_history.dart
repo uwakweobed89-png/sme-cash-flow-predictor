@@ -4,6 +4,8 @@ import 'package:solvix/core/dates.dart';
 import 'package:solvix/features/auth/auth_providers.dart';
 import 'package:solvix/features/home/home_models.dart';
 
+final DateTime _serverFloor = DateTime.utc(2000);
+
 String _isoDay(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-'
@@ -53,7 +55,10 @@ final calendarMonthProvider =
     ) async {
       final monthStart = DateTime.utc(key.year, key.month);
       final monthEnd = DateTime.utc(key.year, key.month + 1, 0);
-      final from = monthStart.subtract(const Duration(days: 1));
+      // The day before the month gives its first day a change; the server
+      // does not read before 2000-01-01.
+      final dayBefore = monthStart.subtract(const Duration(days: 1));
+      final from = dayBefore.isBefore(_serverFloor) ? _serverFloor : dayBefore;
       final to = monthEnd.isAfter(key.lastPast) ? key.lastPast : monthEnd;
       if (to.isBefore(from)) return const <DateTime, int>{};
       final json = await ref

@@ -331,9 +331,10 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
     final spacing = _tokens.spacing;
     final firstForecast = _dateOnly(days.first.point.day);
     final lastForecast = _dateOnly(days.last.point.day);
-    final firstDay = ref
-        .watch(calendarFirstDayProvider(widget.businessId))
-        .value;
+    final firstDayAsync = ref.watch(
+      calendarFirstDayProvider(widget.businessId),
+    );
+    final firstDay = firstDayAsync.value;
     final earliest = firstDay == null || !firstDay.isBefore(firstForecast)
         ? firstForecast
         : _dateOnly(firstDay);
@@ -433,6 +434,25 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         childAspectRatio: 0.5,
         children: cells,
       ),
+      if (firstDayAsync.hasError) ...[
+        SizedBox(height: spacing.s1),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Could not check how far back your history goes.',
+                key: const Key('cal-firstday-error'),
+                style: TextStyle(color: _tokens.alertText, fontSize: 12),
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  ref.invalidate(calendarFirstDayProvider(widget.businessId)),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ],
       if (history.isLoading) ...[
         SizedBox(height: spacing.s1),
         Text(
@@ -456,10 +476,19 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           balanceKobo: past[_actualDay]!,
           previousKobo: past[_actualDay!.subtract(const Duration(days: 1))],
         )
+      else if (_inMonth(days[selected].point.day, month))
+        ForecastDayCard(chart: widget.chart, index: selected)
       else
-        ForecastDayCard(chart: widget.chart, index: selected),
+        Text(
+          'Tap a day to see its details.',
+          key: const Key('cal-pick-hint'),
+          style: TextStyle(color: _tokens.slate, fontSize: 12),
+        ),
     ];
   }
+
+  bool _inMonth(DateTime day, DateTime month) =>
+      day.year == month.year && day.month == month.month;
 
   Widget _cell(
     DateTime date,

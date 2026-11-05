@@ -156,4 +156,73 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('cal-month-picker')), findsOneWidget);
   });
+
+  testWidgets('a past month does not show a forecast day card from another '
+      'month', (tester) async {
+    final backend = Backend()..firstDay = '2022-03-10';
+    await pump(tester, backend);
+    await openCalendar(tester);
+    expect(find.byKey(const Key('day-card')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('cal-prev')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Oct 2026 ▾'), findsOneWidget);
+    expect(find.byKey(const Key('day-card')), findsNothing);
+    expect(find.byKey(const Key('cal-pick-hint')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('cal-next')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('day-card')), findsOneWidget);
+    expect(find.byKey(const Key('cal-pick-hint')), findsNothing);
+  });
+
+  testWidgets('a failed first_day lookup says so and can be retried', (
+    tester,
+  ) async {
+    final backend = Backend()..failFirstDay = true;
+    await pump(tester, backend);
+    await openCalendar(tester);
+
+    expect(find.byKey(const Key('cal-firstday-error')), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    backend
+      ..failFirstDay = false
+      ..firstDay = '2022-03-10';
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('cal-firstday-error')), findsNothing);
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('cal-prev'))).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('the first month asked for never starts before 2000-01-01', (
+    tester,
+  ) async {
+    final backend = Backend()..firstDay = '2000-01-15';
+    await pump(tester, backend);
+    await openCalendar(tester);
+
+    await tester.tap(find.byKey(const Key('cal-month-picker')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('cal-year-2000')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('cal-month-1')));
+    await settle(tester);
+
+    expect(find.text('Jan 2000 ▾'), findsOneWidget);
+    final froms = backend.api.calls
+        .where((call) => call.query.containsKey('from'))
+        .map((call) => call.query['from'])
+        .toList();
+    expect(froms, contains('2000-01-01'));
+    expect(froms.where((from) => from!.compareTo('2000-01-01') < 0), isEmpty);
+  });
 }

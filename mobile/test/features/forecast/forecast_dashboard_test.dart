@@ -101,9 +101,15 @@ class Backend {
   /// Makes any from/to request fail, as an older server would.
   bool failMonth = false;
 
+  /// Makes the request that reads first_day fail.
+  bool failFirstDay = false;
+
   late final FakeApiClient api = FakeApiClient((call) async {
     if (call.path == '/businesses/b1/charts/forecast') return chart;
     if (call.path == '/businesses/b1/charts/cash-position') {
+      if (failFirstDay && call.query['days'] == '7') {
+        throw const ApiException(status: 500, code: 'x', message: 'boom');
+      }
       if (failMonth && call.query.containsKey('from')) {
         throw const ApiException(status: 400, code: 'x', message: 'boom');
       }
